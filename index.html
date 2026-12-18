@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>کالا به کالا | سامانه معاوضه</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Tahoma, Arial, sans-serif;
+      background: #f5f8fa;
+      color: #263746;
+    }
+    header {
+      background: white;
+      padding: 18px 6%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 12px #0000000c;
+    }
+    .logo { color: #168b83; font-size: 23px; font-weight: bold; }
+    .hero {
+      text-align: center;
+      padding: 55px 20px;
+      background: linear-gradient(135deg,#e1f4f1,#e8f0fb);
+    }
+    .hero h1 { font-size: 30px; margin: 0 0 15px; }
+    .hero p { color: #61717d; line-height: 2; }
+    .btn {
+      display: inline-block;
+      background: #168b83;
+      color: white;
+      padding: 13px 22px;
+      border-radius: 9px;
+      text-decoration: none;
+      margin-top: 12px;
+    }
+    main { max-width: 1050px; margin: 35px auto; padding: 0 18px; }
+    h2 { font-size: 21px; }
+    .categories {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(130px,1fr));
+      gap: 12px;
+    }
+    .category, .ad {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px #00000009;
+    }
+    .category { text-align: center; }
+    .icon { font-size: 28px; }
+    .ads {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
+      gap: 15px;
+    }
+    .ad p { color: #647481; line-height: 1.8; }
+    footer { text-align: center; padding: 25px; color: #77838d; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">کالا به کالا</div>
+    <span>معاوضه آسان، انتخاب آزاد</span>
+  </header>
+
+  <section class="hero">
+    <h1>چیزی که داری، با چیزی که می‌خوای عوض کن!</h1>
+    <p>بدون خرید و فروش پیچیده، کالای خودت را برای معاوضه معرفی کن.</p>
+    <a class="btn" href="#ads">دیدن آگهی‌ها</a>
+  </section>
+
+  <main>
+    <h2>دسته‌بندی‌ها</h2>
+    <div class="categories">
+      <div class="category"><div class="icon">🏠</div>ملک و زمین</div>
+      <div class="category"><div class="icon">🚗</div>خودرو</div>
+      <div class="category"><div class="icon">📱</div>موبایل و دیجیتال</div>
+      <div class="category"><div class="icon">🛋️</div>لوازم منزل</div>
+      <div class="category"><div class="icon">🚜</div>کشاورزی و صنعتی</div>
+      <div class="category"><div class="icon">🏪</div>مغازه و کسب‌وکار</div>
+    </div>
+
+    <section id="ads">
+      <h2>نمونه آگهی‌ها</h2>
+      <div class="ads">
+        <div class="ad">
+          <h3>خودرو سواری</h3>
+          <p>معاوضه با خودرو دیگر یا ملک، با توافق طرفین.</p>
+        </div>
+        <div class="ad">
+          <h3>زمین مسکونی</h3>
+          <p>معاوضه با خودرو یا کالای ارزشمند.</p>
+        </div>
+        <div class="ad">
+          <h3>گوشی هوشمند</h3>
+          <p>معاوضه با گوشی دیگر یا کالای دیجیتال.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>کالا به کالا | نسخه اولیه</footer>
+</body>
+</html>
