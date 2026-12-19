@@ -2,227 +2,193 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#087f78">
-<title>کالا به کالا | دنیای معاوضه</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f5f8fa;color:#243746}
-button,input,textarea,select{font:inherit}
-header{background:#fff;padding:16px 5%;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 15px #142b3a10;position:sticky;top:0;z-index:5}
-.logo{font-size:23px;font-weight:bold;color:#087f78}
-.logo span{color:#263d50}
-nav a{color:#405466;text-decoration:none;margin:0 10px;font-size:14px}
-.btn{border:0;border-radius:10px;padding:12px 19px;background:#087f78;color:white;cursor:pointer;font-weight:bold}
-.btn:hover{background:#066b65}
-.btn-light{background:#e8f5f2;color:#087f78}
-.hero{padding:65px 20px;text-align:center;background:linear-gradient(130deg,#e1f4ef,#e9f0fb)}
-.hero h1{font-size:clamp(25px,5vw,39px);line-height:1.7;margin:0}
-.hero p{color:#607381;line-height:2;margin:8px auto 20px}
-.search{max-width:570px;margin:25px auto 0;display:flex;gap:8px;background:white;padding:7px;border-radius:13px;box-shadow:0 5px 25px #18394a12}
-.search input{flex:1;min-width:0;border:0;outline:0;padding:10px}
-main{max-width:1100px;margin:35px auto;padding:0 18px}
-.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:17px}
-h2{font-size:21px}
-.categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:13px}
-.category{background:white;border:1px solid #e8eef0;border-radius:14px;padding:19px 8px;text-align:center;cursor:pointer;transition:.2s}
-.category:hover{border-color:#087f78;transform:translateY(-3px)}
-.category .icon{font-size:30px;display:block;margin-bottom:9px}
-.category small{color:#758591}
-.ads{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
-.ad{background:white;border:1px solid #e8eef0;border-radius:14px;padding:19px}
-.ad h3{margin:0 0 10px}
-.ad p{color:#657682;line-height:1.9;font-size:14px}
-.tag{display:inline-block;background:#e8f5f2;color:#087f78;padding:6px 10px;border-radius:20px;font-size:12px;margin:3px}
-.ad .city{color:#87949d;font-size:12px}
-.empty{color:#71818c;text-align:center;padding:25px;display:none}
-footer{background:#203747;color:#dce7eb;text-align:center;padding:30px 15px;margin-top:55px;line-height:2}
-.modal{display:none;position:fixed;inset:0;background:#10253699;z-index:10;overflow:auto;padding:20px}
-.modal.show{display:flex;align-items:flex-start;justify-content:center}
-.dialog{background:white;border-radius:18px;padding:23px;width:100%;max-width:570px;margin:auto}
-.dialog h2{margin-top:0}
-.field{margin:14px 0}
-.field label{display:block;font-size:14px;font-weight:bold;margin-bottom:7px}
-.field input,.field textarea,.field select{width:100%;border:1px solid #dce5e9;border-radius:9px;padding:12px;background:white;outline-color:#087f78}
-.field textarea{min-height:75px;resize:vertical}
-.hint{font-size:12px;color:#788892;line-height:1.8}
-.actions{display:flex;gap:9px;margin-top:18px}
-.actions button{flex:1}
-.notice{background:#eef7f5;border-radius:10px;padding:12px;color:#38645f;font-size:12px;line-height:1.9}
-@media(max-width:600px){nav{display:none}.hero{padding:45px 17px}.section-head{align-items:flex-start;flex-direction:column}.search{flex-wrap:wrap}.search input{width:100%;flex-basis:100%}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#087f78">
+  <title>کالا به کالا | دنیای معاوضه</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f5f8f7;color:#243b3a;line-height:1.8}
+    header{background:#fff;border-bottom:1px solid #e5eeeb;padding:15px 5%;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+    .logo{font-size:23px;font-weight:bold;color:#087f78}
+    .logo span{color:#7bbd9e}
+    button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:11px 18px}
+    .primary{background:#087f78;color:white}
+    .primary:hover{background:#066a64}
+    .hero{padding:55px 20px;text-align:center;background:linear-gradient(135deg,#e1f3ed,#e5f2f7)}
+    .hero h1{font-size:clamp(25px,4vw,39px);margin:0 0 12px;color:#176b65}
+    .hero p{margin:0 auto 24px;max-width:650px;color:#526b68}
+    .search{display:flex;gap:8px;max-width:650px;margin:auto}
+    input{font:inherit;border:1px solid #dce8e4;border-radius:12px;padding:13px 15px;min-width:0;width:100%;background:#fff}
+    main{max-width:1100px;margin:35px auto;padding:0 18px}
+    h2{font-size:22px;margin:0 0 18px}
+    .categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin-bottom:38px}
+    .category{background:#fff;border:1px solid #e5eeeb;border-radius:15px;padding:17px 10px;text-align:center;color:#315b56;cursor:pointer}
+    .category:hover,.category.active{border-color:#79bda4;background:#eaf6f0}
+    .category b{display:block;font-size:25px;margin-bottom:5px}
+    .ads{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:15px}
+    .ad{background:#fff;border:1px solid #e5eeeb;border-radius:16px;padding:18px;box-shadow:0 4px 14px #183d3510}
+    .ad h3{margin:0 0 8px;font-size:18px;color:#176b65}
+    .ad p{margin:6px 0;color:#60716e;font-size:14px;overflow-wrap:anywhere}
+    .tag{display:inline-block;background:#e9f5ef;color:#28765f;border-radius:20px;padding:3px 10px;font-size:12px;margin-bottom:8px}
+    .state{background:#fff;border:1px solid #e5eeeb;border-radius:14px;padding:22px;text-align:center;color:#60716e}
+    .notice{background:#fff8e8;border:1px solid #f1dfb5;color:#795b20;padding:15px;border-radius:13px;margin:25px 0}
+    footer{text-align:center;background:#eaf2ef;color:#71817d;padding:25px;margin-top:55px;font-size:13px}
+    @media(max-width:520px){.search{flex-direction:column}.search button{width:100%}.hero{padding:40px 16px}}
+  </style>
 </head>
 <body>
-<header>
-  <div class="logo">کالا <span>به کالا</span></div>
-  <nav>
-    <a href="#categories">دسته‌بندی‌ها</a>
-    <a href="#ads">آگهی‌ها</a>
-  </nav>
-  <button class="btn" onclick="openForm()">ثبت آگهی رایگان</button>
-</header>
+  <header>
+    <div class="logo">کالا <span>به</span> کالا</div>
+    <button class="primary" id="registerBtn">ثبت آگهی رایگان</button>
+  </header>
 
-<section class="hero">
-  <h1>چیزی که داری، با چیزی که می‌خوای عوض کن!</h1>
-  <p>کالایت را معرفی کن، پیشنهادهای معاوضه را پیدا کن و معامله‌ای دوطرفه بساز.</p>
-  <button class="btn" onclick="openForm()">+ ثبت آگهی رایگان</button>
-  <div class="search">
-    <input id="searchInput" placeholder="دنبال چه کالایی هستی؟" oninput="filterAds()">
-    <button class="btn" onclick="filterAds()">جست‌وجو</button>
-  </div>
-</section>
+  <section class="hero">
+    <h1>چیزی که داری، با چیزی که می‌خوای عوض کن!</h1>
+    <p>اینجا می‌تونی برای معاوضه کالاها و دارایی‌هات آگهی پیدا کنی؛ از ملک و خودرو تا لوازم منزل و تجهیزات.</p>
+    <div class="search">
+      <input id="searchInput" type="search" placeholder="دنبال چه چیزی می‌گردی؟">
+      <button class="primary" id="searchBtn">جست‌وجو</button>
+    </div>
+  </section>
 
-<main>
-<section id="categories">
-  <div class="section-head"><h2>دسته‌بندی‌ها</h2><span class="hint">انتخاب کن و آگهی‌های مرتبط را ببین</span></div>
-  <div class="categories">
-    <div class="category" onclick="chooseCategory('ملک و زمین')"><span class="icon">🏠</span>ملک و زمین</div>
-    <div class="category" onclick="chooseCategory('خودرو')"><span class="icon">🚗</span>خودرو</div>
-    <div class="category" onclick="chooseCategory('موبایل و دیجیتال')"><span class="icon">📱</span>موبایل و دیجیتال</div>
-    <div class="category" onclick="chooseCategory('لوازم منزل')"><span class="icon">🛋️</span>لوازم منزل</div>
-    <div class="category" onclick="chooseCategory('کشاورزی و صنعتی')"><span class="icon">🚜</span>کشاورزی و صنعتی</div>
-    <div class="category" onclick="chooseCategory('مغازه و کسب‌وکار')"><span class="icon">🏪</span>مغازه و کسب‌وکار</div>
-    <div class="category" onclick="chooseCategory('سایر')"><span class="icon">📦</span>سایر کالاها</div>
-  </div>
-</section>
+  <main>
+    <section>
+      <h2>دسته‌بندی‌ها</h2>
+      <div class="categories" id="categories">
+        <button class="category active" data-category=""><b>🏷️</b>همه آگهی‌ها</button>
+        <button class="category" data-category="ملک و زمین"><b>🏡</b>ملک و زمین</button>
+        <button class="category" data-category="خودرو"><b>🚗</b>خودرو</button>
+        <button class="category" data-category="موبایل و دیجیتال"><b>📱</b>موبایل و دیجیتال</button>
+        <button class="category" data-category="لوازم منزل"><b>🛋️</b>لوازم منزل</button>
+        <button class="category" data-category="کشاورزی و صنعتی"><b>🚜</b>کشاورزی و صنعتی</button>
+        <button class="category" data-category="مغازه و کسب‌وکار"><b>🏪</b>مغازه و کسب‌وکار</button>
+        <button class="category" data-category="سایر کالاها"><b>📦</b>سایر کالاها</button>
+      </div>
+    </section>
 
-<section id="ads" style="margin-top:42px">
-  <div class="section-head">
-    <h2>آگهی‌های معاوضه</h2>
-    <button class="btn btn-light" onclick="openForm()">ثبت آگهی جدید +</button>
-  </div>
-  <div class="ads" id="adList">
-    <article class="ad" data-search="خودرو سواری ماشین ملک خودرو">
-      <span class="tag">خودرو</span><h3>خودرو سواری</h3>
-      <p>معاوضه با خودروی دیگر یا ملک، با توافق طرفین.</p>
-      <div class="city">📍 نمونه آگهی</div>
-    </article>
-    <article class="ad" data-search="زمین مسکونی ملک زمین خودرو">
-      <span class="tag">ملک و زمین</span><h3>زمین مسکونی</h3>
-      <p>معاوضه با خودرو یا کالای ارزشمند.</p>
-      <div class="city">📍 نمونه آگهی</div>
-    </article>
-    <article class="ad" data-search="گوشی موبایل دیجیتال">
-      <span class="tag">موبایل و دیجیتال</span><h3>گوشی هوشمند</h3>
-      <p>معاوضه با گوشی دیگر یا کالای دیجیتال.</p>
-      <div class="city">📍 نمونه آگهی</div>
-    </article>
-  </div>
-  <div class="empty" id="empty">آگهی‌ای با این عبارت پیدا نشد.</div>
-</section>
-</main>
+    <section>
+      <h2>آگهی‌های معاوضه</h2>
+      <div id="adsList" class="ads">
+        <div class="state">در حال دریافت آگهی‌ها...</div>
+      </div>
+    </section>
 
-<footer>
-  <strong>کالا به کالا</strong><br>
-  معاوضه آسان، انتخاب آزاد<br>
-  <span class="hint">نسخه اولیه سامانه معاوضه کالا و دارایی</span>
-</footer>
+    <div class="notice">
+      ثبت آگهی جدید به‌زودی فعال می‌شود. در حال حاضر این نسخه فقط آگهی‌های فعال ذخیره‌شده در سامانه را نمایش می‌دهد.
+    </div>
+  </main>
 
-<div class="modal" id="formModal">
-<div class="dialog">
-  <div class="section-head">
-    <h2>ثبت آگهی رایگان</h2>
-    <button class="btn btn-light" onclick="closeForm()">بستن ✕</button>
-  </div>
-  <div class="notice">ثبت آگهی رایگان است. اطلاعات ضروری را وارد کن؛ لازم نیست همه جزئیات را همین ابتدا بنویسی.</div>
-  <form id="adForm">
-    <div class="field">
-      <label>چه چیزی برای معاوضه داری؟ *</label>
-      <input id="title" required maxlength="70" placeholder="مثلاً آپارتمان دوخوابه یا خودروی سواری">
-    </div>
-    <div class="field">
-      <label>دسته‌بندی *</label>
-      <select id="category" required>
-        <option value="">انتخاب دسته‌بندی</option>
-        <option>ملک و زمین</option><option>خودرو</option>
-        <option>موبایل و دیجیتال</option><option>لوازم منزل</option>
-        <option>کشاورزی و صنعتی</option><option>مغازه و کسب‌وکار</option><option>سایر</option>
-      </select>
-    </div>
-    <div class="field">
-      <label>در عوض چه چیزی می‌خواهی؟ *</label>
-      <textarea id="wanted" required placeholder="مثلاً خودرو یا زمین یا کالای دیجیتال"></textarea>
-      <div class="hint">می‌توانی چند گزینه جایگزین بنویسی؛ لازم نیست همه آن‌ها را دریافت کنی.</div>
-    </div>
-    <div class="field">
-      <label>توضیحات بیشتر (اختیاری)</label>
-      <textarea id="details" placeholder="وضعیت کالا، مشخصات و شرایط معاوضه..."></textarea>
-    </div>
-    <div class="field">
-      <label>مابه‌التفاوت نقدی</label>
-      <select id="cash">
-        <option>توافقی</option><option>مابه‌التفاوت دریافت می‌کنم</option>
-        <option>مابه‌التفاوت پرداخت می‌کنم</option><option>بدون مابه‌التفاوت</option>
-      </select>
-    </div>
-    <div class="field">
-      <label>استان و شهر</label>
-      <input id="city" placeholder="مثلاً خوزستان، مسجدسلیمان">
-    </div>
-    <div class="field">
-      <label>شماره تماس (اختیاری در این نمونه)</label>
-      <input id="phone" type="tel" inputmode="tel" placeholder="شماره موبایل">
-      <div class="hint">در نسخه نهایی، تأیید شماره موبایل به شکل امن اضافه می‌شود.</div>
-    </div>
-    <div class="notice">توجه: این نسخه آزمایشی است. آگهی ثبت‌شده فعلاً فقط در همین صفحه و تا زمان تازه‌سازی آن نمایش داده می‌شود و برای عموم ذخیره یا منتشر نمی‌شود.</div>
-    <div class="actions">
-      <button class="btn" type="submit">ثبت آزمایشی آگهی</button>
-      <button class="btn btn-light" type="button" onclick="closeForm()">انصراف</button>
-    </div>
-  </form>
-</div>
-</div>
+  <footer>© کالا به کالا — بستری برای معاوضه آسان‌تر</footer>
 
-<script>
-const modal=document.getElementById('formModal');
-function openForm(){modal.classList.add('show')}
-function closeForm(){modal.classList.remove('show')}
-function chooseCategory(name){
- document.getElementById('category').value=name;
- openForm();
-}
-function filterAds(){
- const q=document.getElementById('searchInput').value.trim().toLowerCase();
- let count=0;
- document.querySelectorAll('#adList .ad').forEach(card=>{
-  const match=card.innerText.toLowerCase().includes(q)||(card.dataset.search||'').includes(q);
-  card.style.display=match?'block':'none';
-  if(match)count++;
- });
- document.getElementById('empty').style.display=count?'none':'block';
-}
-document.getElementById('adForm').addEventListener('submit',function(e){
- e.preventDefault();
- const title=document.getElementById('title').value.trim();
- const category=document.getElementById('category').value;
- const wanted=document.getElementById('wanted').value.trim();
- const details=document.getElementById('details').value.trim();
- const cash=document.getElementById('cash').value;
- const city=document.getElementById('city').value.trim();
- if(!title||!category||!wanted)return;
- const card=document.createElement('article');
- card.className='ad';
- [category,title].forEach((value,i)=>{
-  const el=document.createElement(i?'h3':'span');
-  el.textContent=value;
-  if(!i)el.className='tag';
-  card.appendChild(el);
- });
- const p=document.createElement('p');
- p.textContent='در عوض: '+wanted+(details?' — '+details:'');
- card.appendChild(p);
- const info=document.createElement('div');
- info.className='city';
- info.textContent='📍 '+(city||'شهر مشخص نشده')+' | '+cash;
- card.appendChild(info);
- document.getElementById('adList').prepend(card);
- this.reset();
- closeForm();
- document.getElementById('ads').scrollIntoView({behavior:'smooth'});
- alert('آگهی به‌صورت آزمایشی به همین صفحه اضافه شد.');
-});
-modal.addEventListener('click',function(e){if(e.target===modal)closeForm()});
-</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
+
+    const adsList = document.getElementById('adsList');
+    const searchInput = document.getElementById('searchInput');
+    let allAds = [];
+    let selectedCategory = '';
+
+    function showState(message) {
+      adsList.replaceChildren();
+      const box = document.createElement('div');
+      box.className = 'state';
+      box.textContent = message;
+      adsList.appendChild(box);
+    }
+
+    function addText(parent, tag, className, value) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      element.textContent = value || '';
+      parent.appendChild(element);
+      return element;
+    }
+
+    function renderAds() {
+      const term = searchInput.value.trim().toLocaleLowerCase('fa');
+      const filtered = allAds.filter(ad => {
+        const matchesCategory = !selectedCategory || ad.category === selectedCategory;
+        const searchable = [
+          ad.title, ad.description, ad.category, ad.city,
+          ad.province, ad.offered_item, ad.wanted_items
+        ].filter(Boolean).join(' ').toLocaleLowerCase('fa');
+        return matchesCategory && searchable.includes(term);
+      });
+
+      adsList.replaceChildren();
+
+      if (!filtered.length) {
+        showState(allAds.length
+          ? 'آگهی‌ای با این مشخصات پیدا نشد.'
+          : 'هنوز آگهی فعالی ثبت نشده است. وقتی آگهی فعال داشته باشیم، اینجا نمایش داده می‌شود.');
+        return;
+      }
+
+      filtered.forEach(ad => {
+        const card = document.createElement('article');
+        card.className = 'ad';
+
+        addText(card, 'span', 'tag', ad.category || 'بدون دسته‌بندی');
+        addText(card, 'h3', '', ad.title || ad.offered_item || 'آگهی معاوضه');
+        if (ad.description) addText(card, 'p', '', ad.description);
+        if (ad.offered_item) addText(card, 'p', '', 'دارای: ' + ad.offered_item);
+        if (ad.wanted_items) addText(card, 'p', '', 'خواسته: ' + ad.wanted_items);
+
+        const location = [ad.city, ad.province].filter(Boolean).join('، ');
+        if (location) addText(card, 'p', '', '📍 ' + location);
+
+        if (ad.cash_difference !== null && ad.cash_difference !== undefined && ad.cash_difference !== '') {
+          const amount = Number(ad.cash_difference).toLocaleString('fa-IR');
+          addText(card, 'p', '', 'مابه‌التفاوت نقدی: ' + amount);
+        }
+
+        adsList.appendChild(card);
+      });
+    }
+
+    async function loadAds() {
+      if (!window.supabase) {
+        showState('ارتباط با کتابخانه سامانه برقرار نشد. صفحه را دوباره بارگذاری کن.');
+        return;
+      }
+
+      try {
+        const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+        const { data, error } = await client
+          .from('ads')
+          .select('id,title,description,category,city,province,offered_item,wanted_items,cash_difference,created_at')
+          .eq('status', 'active')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        allAds = data || [];
+        renderAds();
+      } catch (error) {
+        console.error('Supabase error:', error);
+        showState('فعلاً دریافت آگهی‌ها ممکن نشد. لطفاً کمی بعد دوباره امتحان کن.');
+      }
+    }
+
+    document.getElementById('searchBtn').addEventListener('click', renderAds);
+    searchInput.addEventListener('input', renderAds);
+
+    document.getElementById('categories').addEventListener('click', event => {
+      const button = event.target.closest('button[data-category]');
+      if (!button) return;
+      selectedCategory = button.dataset.category;
+      document.querySelectorAll('.category').forEach(item => item.classList.remove('active'));
+      button.classList.add('active');
+      renderAds();
+    });
+
+    document.getElementById('registerBtn').addEventListener('click', () => {
+      alert('ثبت آگهی به‌زودی فعال می‌شود. فعلاً در حال آماده‌سازی بخش ثبت امن آگهی هستیم.');
+    });
+
+    loadAds();
+  </script>
 </body>
 </html>
