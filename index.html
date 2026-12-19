@@ -33,14 +33,45 @@
     .tag{display:inline-block;background:#e9f5ef;color:#28765f;border-radius:20px;padding:3px 10px;font-size:12px;margin-bottom:8px}
     .state{background:#fff;border:1px solid #e5eeeb;border-radius:14px;padding:22px;text-align:center;color:#60716e}
     .notice{background:#fff8e8;border:1px solid #f1dfb5;color:#795b20;padding:15px;border-radius:13px;margin:25px 0}
-    footer{text-align:center;background:#eaf2ef;color:#71817d;padding:25px;margin-top:55px;font-size:13px}
+    footer{text-align:center
+           ;background:#eaf2ef;color:#71817d;padding:25px;margin-top:55px;font-size:13px}
     @media(max-width:520px){.search{flex-direction:column}.search button{width:100%}.hero{padding:40px 16px}}
+ label {
+  display: block;
+  margin: 12px 0 6px;
+  font-weight: bold;
+  color: #315b56;
+}
+
+select, textarea {
+  font: inherit;
+  border: 1px solid #dce8e4;
+  border-radius: 12px;
+  padding: 13px 15px;
+  width: 100%;
+  background: #fff;
+  color: #243b3a;
+}
+
+textarea {
+  resize: vertical;
+}
+
+#adForm button {
+  margin-top: 18px;
+}
+
+#adFormSection {
+  box-shadow: 0 4px 14px #183d3510;
+  border: 1px solid #e5eeeb;
+}
   </style>
 </head>
 <body>
   <header>
     <div class="logo">کالا <span>به</span> کالا</div>
     <button class="primary" id="registerBtn">ثبت آگهی رایگان</button>
+                                                              
   </header>
 
   <section class="hero">
@@ -77,6 +108,55 @@
     <div class="notice">
       ثبت آگهی جدید به‌زودی فعال می‌شود. در حال حاضر این نسخه فقط آگهی‌های فعال ذخیره‌شده در سامانه را نمایش می‌دهد.
     </div>
+<section id="adFormSection" style="display:none; margin:30px auto; padding:24px; background:white; border-radius:16px; max-width:700px;">
+  <h2>ثبت آگهی معاوضه</h2>
+  <p>مشخصات کالایی که برای معاوضه داری رو وارد کن.</p>
+
+  <form id="adForm">
+    <label>عنوان آگهی</label>
+    <input type="text" id="adTitle" placeholder="مثلاً معاوضه لپ‌تاپ با گوشی" required>
+
+    <label>دسته‌بندی</label>
+    <select id="adCategory" required>
+      <option value="">انتخاب دسته‌بندی</option>
+      <option>املاک و زمین</option>
+      <option>خودرو</option>
+      <option>موبایل و دیجیتال</option>
+      <option>لوازم منزل</option>
+      <option>تجهیزات صنعتی</option>
+      <option>کشاورزی</option>
+      <option>مغازه و کسب‌وکار</option>
+      <option>سایر</option>
+    </select>
+
+    <label>استان</label>
+    <input type="text" id="adProvince" placeholder="مثلاً تهران" required>
+
+    <label>شهر</label>
+    <input type="text" id="adCity" placeholder="مثلاً تهران" required>
+
+    <label>چه چیزی برای معاوضه داری؟</label>
+    <input type="text" id="adOffered" required>
+
+    <label>در عوض چه چیزی می‌خواهی؟</label>
+    <textarea id="adWanted" rows="3" required></textarea>
+
+    <label>توضیحات آگهی</label>
+    <textarea id="adDescription" rows="4"></textarea>
+
+    <label>مابه‌التفاوت نقدی</label>
+    <select id="cashDirection">
+      <option value="none">بدون مابه‌التفاوت</option>
+      <option value="pay">من پرداخت می‌کنم</option>
+      <option value="receive">من دریافت می‌کنم</option>
+    </select>
+
+    <input type="number" id="cashAmount" min="0" placeholder="مبلغ به تومان">
+
+    <button class="primary" type="submit">بررسی اطلاعات آگهی</button>
+    <p id="formMessage"></p>
+  </form>
+</section>
   </main>
 
   <footer>© کالا به کالا — بستری برای معاوضه آسان‌تر</footer>
@@ -184,10 +264,21 @@
       renderAds();
     });
 
-    document.getElementById('registerBtn').addEventListener('click', () => {
-      alert('ثبت آگهی به‌زودی فعال می‌شود. فعلاً در حال آماده‌سازی بخش ثبت امن آگهی هستیم.');
-    });
+   document.getElementById('registerBtn').addEventListener('click', () => {
+  const formSection = document.getElementById('adFormSection');
+  formSection.style.display = 'block';
+  formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 
+  document.getElementById('adForm').addEventListener('submit', event => {
+  event.preventDefault();
+
+  const message = document.getElementById('formMessage');
+  message.textContent = 'اطلاعات فرم کامل شد. برای ثبت نهایی، ابتدا باید تأیید شماره موبایل و ذخیره‌سازی امن فعال شود. فعلاً آگهی منتشر نشده است.';
+  message.style.color = '#087f78';
+  message.style.marginTop = '15px';
+  message.style.fontWeight = 'bold';
+});
     loadAds();
   </script>
 </body>
