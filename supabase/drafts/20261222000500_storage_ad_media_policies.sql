@@ -6,6 +6,8 @@
 -- Never INSERT/UPDATE storage.buckets or storage.objects with SQL.
 --
 -- Object path: <auth-user-uuid>/<ad-bigint-id>/<random-file-uuid>.<extension>
+-- No public SELECT policy is created. Active media is delivered only through
+-- short-lived signed URLs created by a trusted server-side function.
 -- No UPDATE policy is created: overwrite/upsert and move are intentionally denied.
 -- The metadata table enforces at most 8 linked media records per ad. Upload
 -- orchestration must clean up unlinked objects; do not treat browser MIME as proof.
@@ -76,20 +78,9 @@ with check (
   )
 );
 
--- Public visibility requires a metadata row and an active parent ad.
--- These predicates use only columns granted to anon by the companion draft.
-create policy ad_media_storage_public_read_published
-on storage.objects for select to anon, authenticated
-using (
-  bucket_id = 'ad-media'
-  and exists (
-    select 1
-    from public.ad_media m
-    join public.ads a on a.id = m.ad_id
-    where m.storage_path = name
-      and a.status = 'active'
-  )
-);
+-- There is deliberately NO anon/public SELECT policy. Even active media
+-- remains private in Storage and is served via short-lived signed URLs from
+-- a trusted Edge Function after checking active status and metadata.
 
 -- Owners may inspect their own files while the parent ad exists, regardless
 -- of publication status. The folder UUID must match the authenticated user.
@@ -138,6 +129,6 @@ commit;
 -- A cannot upload into B's folder, another ad's folder, or an active ad.
 -- B cannot read/delete A's draft object; anon cannot read draft objects.
 -- After trusted moderation activates an ad and matching ad_media metadata
--- exists, anon can download that object. Verify listing separately because
--- SELECT governs both listing and downloads.
+-- exists, the trusted media-signing function may issue a short-lived signed
+-- URL. Direct anon download and listing remain denied. Verify both separately.
 -- Overwrite/upsert and move are denied because no UPDATE policy exists.
