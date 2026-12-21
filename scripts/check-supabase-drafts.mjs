@@ -5,6 +5,7 @@ const root = new URL('../', import.meta.url);
 const db = readFileSync(new URL('supabase/drafts/20261222000400_harden_ads_and_add_ad_media.sql', root), 'utf8');
 const storage = readFileSync(new URL('supabase/drafts/20261222000500_storage_ad_media_policies.sql', root), 'utf8');
 const plan = readFileSync(new URL('docs/phase1-security-hardening-test-plan.md', root), 'utf8');
+const mediaDelivery = readFileSync(new URL('docs/media-upload-finalization-and-delivery-design.md', root), 'utf8');
 
 assert.match(db, /DRAFT ONLY/i, 'Database SQL must remain clearly marked as draft');
 assert.match(db, /alter column status set default 'draft'/i, 'New ads must default to draft');
