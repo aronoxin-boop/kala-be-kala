@@ -8,14 +8,14 @@ on:
       - "index.html"
       - "scripts/**"
       - "supabase/drafts/**"
-      - "docs/phase1-security-hardening-test-plan.md"
+      - "docs/**"
       - ".github/workflows/static-checks.yml"
   pull_request:
     paths:
       - "index.html"
       - "scripts/**"
       - "supabase/drafts/**"
-      - "docs/phase1-security-hardening-test-plan.md"
+      - "docs/**"
       - ".github/workflows/static-checks.yml"
 
 permissions:
