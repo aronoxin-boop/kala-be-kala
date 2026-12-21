@@ -1,0 +1,31 @@
+name: Static quality checks
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "index.html"
+      - "scripts/**"
+      - ".github/workflows/static-checks.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "scripts/**"
+      - ".github/workflows/static-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run dependency-free static checks
+        run: node scripts/check-static.mjs
