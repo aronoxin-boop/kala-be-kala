@@ -14,6 +14,8 @@ on:
     paths:
       - "index.html"
       - "scripts/**"
+      - "supabase/drafts/**"
+      - "docs/phase1-security-hardening-test-plan.md"
       - ".github/workflows/static-checks.yml"
 
 permissions:
