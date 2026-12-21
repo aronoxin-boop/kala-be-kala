@@ -7,6 +7,8 @@ on:
     paths:
       - "index.html"
       - "scripts/**"
+      - "supabase/drafts/**"
+      - "docs/phase1-security-hardening-test-plan.md"
       - ".github/workflows/static-checks.yml"
   pull_request:
     paths:
@@ -29,3 +31,5 @@ jobs:
           node-version: 22
       - name: Run dependency-free static checks
         run: node scripts/check-static.mjs
+      - name: Check Supabase security draft guardrails
+        run: node scripts/check-supabase-drafts.mjs
