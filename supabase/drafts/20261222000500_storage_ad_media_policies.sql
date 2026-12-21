@@ -41,33 +41,65 @@ with check (
   )
 );
 
--- One SELECT policy governs private-bucket downloads and listing. It permits
--- an owner to access their own ad files and everyone to access only files
--- whose metadata is linked to an active ad.
-create policy ad_media_storage_read_owner_or_published
+-- Public policy deliberately references only columns granted to anon.
+create policy ad_media_storage_public_read_published
 on storage.objects for select to anon, authenticated
 using (
   bucket_id = 'ad-media'
-  and (
-    (
-      (storage.foldername(name))[1] = (select auth.uid()::text)
-      and exists (
-        select 1 from public.ads a
-        where a.id = case
-          when (storage.foldername(name))[2] ~ '^[1-9][0-9]*$'
-          then ((storage.foldername(name))[2])::bigint
-          else null
-        end
-          and a.owner_id = (select auth.uid())
-      )
-    )
-    or exists (
-      select 1
-      from public.ad_media m
-      join public.ads a on a.id = m.ad_id
-      where m.storage_path = name
-        and a.status = 'active'
-    )
+  and exists (
+    select 1
+    from public.ad_media m
+    join public.ads a on a.id = m.ad_id
+    where m.storage_path = name
+      and a.status = 'active'
+  )
+);
+
+-- Separate owner policy can safely inspect owner_id because only authenticated
+-- callers receive SELECT(owner_id) on public.ads.
+create policy ad_media_storage_owner_read
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'ad-media'
+  and (storage.foldername(name))[1] = (select auth.uid()::text)
+  and exists (
+    select 1 from public.ads a
+    where a.id = case
+      when (storage.foldername(name))[2] ~ '^[1-9][0-9]*
+
+create policy ad_media_storage_owner_delete_draft
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'ad-media'
+  and (storage.foldername(name))[1] = (select auth.uid()::text)
+  and exists (
+    select 1 from public.ads a
+    where a.id = case
+      when (storage.foldername(name))[2] ~ '^[1-9][0-9]*$'
+      then ((storage.foldername(name))[2])::bigint
+      else null
+    end
+      and a.owner_id = (select auth.uid())
+      and a.status = 'draft'
+  )
+);
+
+commit;
+
+-- ISOLATED TESTS REQUIRED:
+-- anon upload denied; A can upload only to A's own draft ad path.
+-- A cannot upload into B's folder, another ad's folder, or an active ad.
+-- B cannot read/delete A's draft object.
+-- anon and B cannot read draft objects.
+-- after trusted moderation sets status=active and metadata exists, anon can
+-- download the corresponding file. Verify list behavior separately because
+-- SELECT governs both listing and downloads.
+-- overwrite/upsert and move are denied because no UPDATE policy exists.
+
+      then ((storage.foldername(name))[2])::bigint
+      else null
+    end
+      and a.owner_id = (select auth.uid())
   )
 );
 
