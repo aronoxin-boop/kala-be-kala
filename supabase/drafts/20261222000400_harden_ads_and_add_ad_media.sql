@@ -39,7 +39,12 @@ with check (owner_id = (select auth.uid()));
 
 -- Remove broad table-level grants. SELECT remains row-filtered by existing RLS.
 revoke all privileges on table public.ads from anon, authenticated;
-grant select on table public.ads to anon, authenticated;
+-- Public columns only; do not expose owner_id to anonymous callers.
+grant select (id, title, description, category, city, province, offered_item,
+              wanted_items, cash_difference, status, created_at, updated_at)
+  on public.ads to anon, authenticated;
+-- Owner UUID is available only to signed-in clients that need owner-scoped UI.
+grant select (owner_id) on public.ads to authenticated;
 grant insert (title, description, category, city, province, offered_item,
               wanted_items, cash_difference, status, owner_id)
   on public.ads to authenticated;
