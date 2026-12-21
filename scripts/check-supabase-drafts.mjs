@@ -26,7 +26,7 @@ assert.match(storage, /ad_media_storage_public_read_published/i, 'Published medi
 assert.match(storage, /ad_media_storage_owner_read/i, 'Owner reads need a separate authenticated policy');
 assert.match(storage, /ad_media_storage_owner_delete_draft/i, 'Owner deletion must be draft-scoped');
 assert.doesNotMatch(storage, /for update\s+to\s+(anon|authenticated)/i, 'No Storage UPDATE/overwrite policy may be created');
-assert.match(plan, /JWT واقعی دو کاربر و anon/i, 'The test plan must require real-user JWT tests');
+assert.match(plan, /JWT واقعی A و B و anon/i, 'The test plan must require real-user JWT tests');
 assert.match(plan, /هیچ SQL، bucket، policy یا تنظیمی روی پروژه اصلی اجرا نشده/i, 'The plan must disclose that production was not changed');
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
