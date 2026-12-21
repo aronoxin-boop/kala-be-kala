@@ -32,6 +32,7 @@ assert.match(html, /files\.length\s*>\s*8/, 'The form must cap media selection a
 assert.match(html, /50\s*\*\s*1024\s*\*\s*1024/, 'The form must cap each media file at 50 MiB');
 assert.match(html, /URL\.revokeObjectURL/, 'Temporary media URLs must be released');
 assert.match(html, /reportValidity\(\)/, 'Native form validation must run before preview');
+assert.match(html, /form\.querySelectorAll\('input,select,textarea'\)\.forEach\(field=>field\.setCustomValidity\(''\)\)/, 'Reset must clear stale custom validation errors');
 assert.match(html, /textContent\s*=/, 'User-facing status/content should use safe text assignment');
 assert.doesNotMatch(html, /\.innerHTML\s*=|insertAdjacentHTML\s*\(/i, 'Unsafe HTML string insertion is not allowed');
 
