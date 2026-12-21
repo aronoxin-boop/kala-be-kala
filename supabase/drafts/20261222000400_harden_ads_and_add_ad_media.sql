@@ -86,8 +86,8 @@ create index ad_media_ad_sort_idx on public.ad_media(ad_id, sort_order, created_
 alter table public.ad_media enable row level security;
 revoke all privileges on table public.ad_media from public, anon, authenticated;
 grant select on public.ad_media to anon, authenticated;
-grant insert (ad_id, storage_path, mime_type, byte_size, sort_order)
-  on public.ad_media to authenticated;
+-- Metadata rows are inserted only by the trusted server-side finalize function
+-- after it verifies the uploaded object's bytes and ownership. No client INSERT.
 grant delete on public.ad_media to authenticated;
 
 create policy ad_media_public_read_published on public.ad_media
@@ -99,10 +99,8 @@ for select to authenticated
 using (exists (select 1 from public.ads a
   where a.id=ad_id and a.owner_id=(select auth.uid())));
 
-create policy ad_media_owner_insert_draft on public.ad_media
-for insert to authenticated
-with check (exists (select 1 from public.ads a
-  where a.id=ad_id and a.owner_id=(select auth.uid()) and a.status='draft'));
+-- No client INSERT policy: a trusted server-side finalize function creates
+-- metadata only after validating the actual object content.
 
 create policy ad_media_owner_delete_draft on public.ad_media
 for delete to authenticated
