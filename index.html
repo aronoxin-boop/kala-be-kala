@@ -120,8 +120,8 @@ textarea {
 
     <div class="notice">نسخه آزمایشی در حال توسعه است؛ آگهی‌های این فرم هنوز در سامانه منتشر نمی‌شوند.</div>
 <section id="adFormSection" class="panel" hidden>
-  <h2>ثبت آگهی معاوضه</h2><p class="muted">دارایی‌ات را معرفی کن و مشخص کن چه چیزهایی را در عوض می‌پذیری.</p>
-  <form id="adForm">
+  <h2 id="adFormTitle">ثبت آگهی معاوضه</h2><p class="muted">دارایی‌ات را معرفی کن و مشخص کن چه چیزهایی را در عوض می‌پذیری.</p>
+  <form id="adForm" aria-labelledby="adFormTitle">
     <div class="form-grid">
       <div><label for="adTitle">عنوان آگهی</label><input id="adTitle" maxlength="100" required placeholder="مثلاً معاوضه زمین کشاورزی با خودرو"></div>
       <div><label for="adCategory">دسته‌بندی</label><select id="adCategory" required><option value="">انتخاب دسته‌بندی</option><option>ملک و زمین</option><option>خودرو</option><option>موبایل و دیجیتال</option><option>لوازم منزل</option><option>کشاورزی و صنعتی</option><option>مغازه و کسب‌وکار</option><option>سایر کالاها</option></select></div>
