@@ -18,13 +18,14 @@
 --   DROP TABLE IF EXISTS public.listings;
 --   DROP TABLE IF EXISTS public.categories;
 --   DROP TABLE IF EXISTS public.profiles;
---   DROP FUNCTION IF EXISTS private.touch_updated_at();
+--   DROP FUNCTION IF EXISTS kala_private.touch_updated_at();
 --   DROP SCHEMA IF EXISTS private;
 --   This draft does not install its own migration-history entry.
 
 begin;
 
-create schema if not exists private;
+create schema if not exists kala_private;
+revoke all on schema kala_private from public, anon, authenticated;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -105,7 +106,7 @@ create index if not exists listing_wants_category_idx
   on public.listing_wants (category_id)
   where category_id is not null;
 
-create or replace function private.touch_updated_at()
+create or replace function kala_private.touch_updated_at()
 returns trigger
 language plpgsql
 set search_path = pg_catalog
@@ -114,22 +115,23 @@ begin
   new.updated_at := pg_catalog.now();
   return new;
 end;
-$$;
+$;
+revoke all on function kala_private.touch_updated_at() from public, anon, authenticated;
 
 drop trigger if exists profiles_touch_updated_at on public.profiles;
 create trigger profiles_touch_updated_at
 before update on public.profiles
-for each row execute function private.touch_updated_at();
+for each row execute function kala_private.touch_updated_at();
 
 drop trigger if exists listings_touch_updated_at on public.listings;
 create trigger listings_touch_updated_at
 before update on public.listings
-for each row execute function private.touch_updated_at();
+for each row execute function kala_private.touch_updated_at();
 
 drop trigger if exists listing_cash_terms_touch_updated_at on public.listing_cash_terms;
 create trigger listing_cash_terms_touch_updated_at
 before update on public.listing_cash_terms
-for each row execute function private.touch_updated_at();
+for each row execute function kala_private.touch_updated_at();
 
 -- Seed stable category slugs; names can be edited without changing IDs.
 insert into public.categories (slug, name_fa, sort_order) values
