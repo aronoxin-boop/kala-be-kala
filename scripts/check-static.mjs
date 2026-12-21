@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
@@ -18,10 +17,10 @@ const requiredIds = [
 ];
 
 for (const id of requiredIds) {
-  assert.match(html, new RegExp('\\bid="' + id + '"'), `Required UI element is missing: ${id}`);
+  assert.ok(html.includes('id="' + id + '"'), `Required UI element is missing: ${id}`);
 }
 
-const inlineScripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+const inlineScripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
 assert.ok(inlineScripts.length > 0, 'At least one inline application script is required');
 
 for (const [index, match] of inlineScripts.entries()) {
