@@ -17,6 +17,7 @@ assert.match(db, /byte_size bigint not null check \(byte_size between 1 and 5242
 assert.match(db, /pg_advisory_xact_lock/i, 'The 8-file cap must be concurrency-safe');
 assert.match(db, /v_count >= 8/i, 'The 8-file cap must be enforced server-side');
 assert.match(db, /security invoker/i, 'The media-limit trigger must not use SECURITY DEFINER');
+assert.match(db, /grant select, insert on public\.ad_media to service_role/i, 'Only the trusted server role may create validated media metadata');
 assert.doesNotMatch(db, /insert\s+into\s+storage\.(buckets|objects)|update\s+storage\.(buckets|objects)|delete\s+from\s+storage\.(buckets|objects)/i, 'Storage metadata must not be mutated directly with SQL');
 
 assert.match(storage, /DRAFT ONLY/i, 'Storage SQL must remain clearly marked as draft');
