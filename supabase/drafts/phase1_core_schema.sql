@@ -157,7 +157,7 @@ grant update (display_name, avatar_path, bio) on public.profiles to authenticate
 grant select on table public.categories to anon, authenticated;
 
 grant select on table public.listings to anon, authenticated;
-grant insert (owner_id, category_id, title, description, province_code, city_code)
+grant insert (owner_id, category_id, title, description, province_code, city_code, status)
   on public.listings to authenticated;
 grant update (category_id, title, description, province_code, city_code, expires_at)
   on public.listings to authenticated;
@@ -203,9 +203,10 @@ create policy listings_public_active_read
 create policy listings_owner_read
   on public.listings for select to authenticated
   using ((select auth.uid()) = owner_id);
-create policy listings_owner_insert_draft
+create policy listings_owner_insert_unpublished
   on public.listings for insert to authenticated
-  with check ((select auth.uid()) = owner_id and status = 'draft'
+  with check ((select auth.uid()) = owner_id
+    and status in ('draft','pending_review')
     and published_at is null and deleted_at is null);
 create policy listings_owner_update
   on public.listings for update to authenticated
