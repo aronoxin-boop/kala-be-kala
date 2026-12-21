@@ -137,8 +137,8 @@ textarea {
       <div><label for="cashDirection">وضعیت مابه‌التفاوت</label><select id="cashDirection"><option value="none">بدون مابه‌التفاوت</option><option value="pay">مابه‌التفاوت پرداخت می‌کنم</option><option value="receive">مابه‌التفاوت دریافت می‌کنم</option></select></div>
       <div id="cashAmountWrap" hidden><label for="cashAmount">مبلغ (تومان)</label><input type="number" id="cashAmount" min="1" step="1" inputmode="numeric"></div>
     </div>
-    <label for="mediaFiles">تصاویر و ویدئوهای دارایی</label><input id="mediaFiles" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple>
-    <p class="hint">فعلاً فقط پیش‌نمایش محلی فعال است؛ بارگذاری امن پس از راه‌اندازی Storage انجام می‌شود. حداکثر ۸ فایل و ۵۰ مگابایت برای هر فایل.</p>
+    <label for="mediaFiles">تصاویر و ویدئوهای دارایی</label><input id="mediaFiles" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple aria-describedby="mediaHint">
+    <p class="hint" id="mediaHint">فعلاً فقط پیش‌نمایش محلی فعال است؛ بارگذاری امن پس از راه‌اندازی Storage انجام می‌شود. حداکثر ۸ فایل و ۵۰ مگابایت برای هر فایل.</p>
     <div id="mediaPreview" class="media-preview" aria-live="polite"></div>
     <div class="form-grid"><button class="primary" type="submit">بررسی و پیش‌نمایش آگهی</button><button class="secondary" type="button" id="clearDraftBtn">پاک کردن فرم</button></div><p id="formMessage" role="status" aria-live="polite"></p><div id="draftPreview" class="draft-preview" hidden></div>
   </form>
