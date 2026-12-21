@@ -65,6 +65,18 @@ textarea {
   box-shadow: 0 4px 14px #183d3510;
   border: 1px solid #e5eeeb;
 }
+
+    .panel{max-width:760px;margin:30px auto;padding:24px;background:#fff;border:1px solid #e5eeeb;border-radius:18px;box-shadow:0 4px 14px #183d3510}
+    .muted,.hint{color:#647773;font-size:14px}.hint{font-size:12px}
+    .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+    .wanted-list{display:grid;gap:8px}.wanted-row{display:flex;gap:8px}.wanted-row input{flex:1}
+    .remove-want{background:#fbeeee;color:#9a4545;padding:6px 14px}.secondary{background:#eaf6f0;color:#176b65;margin-top:8px}
+    .media-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:12px 0}
+    .media-item{border:1px solid #e5eeeb;border-radius:12px;padding:7px;overflow:hidden;font-size:11px;color:#526b68}
+    .media-item img,.media-item video{width:100%;height:90px;object-fit:cover;border-radius:8px;background:#edf3f1}
+    .draft-preview{margin-top:18px;padding:16px;border:1px dashed #79bda4;border-radius:12px;background:#f5fbf7}
+    [hidden]{display:none!important}
+    @media(max-width:560px){.form-grid{grid-template-columns:1fr}.panel{padding:17px;margin:22px 10px}}
   </style>
 </head>
 <body>
@@ -105,56 +117,29 @@ textarea {
       </div>
     </section>
 
-    <div class="notice">
-      ثبت آگهی جدید به‌زودی فعال می‌شود. در حال حاضر این نسخه فقط آگهی‌های فعال ذخیره‌شده در سامانه را نمایش می‌دهد.
-    </div>
-<section id="adFormSection" style="display:none; margin:30px auto; padding:24px; background:white; border-radius:16px; max-width:700px;">
-  <h2>ثبت آگهی معاوضه</h2>
-  <p>مشخصات کالایی که برای معاوضه داری رو وارد کن.</p>
-
+    <div class="notice">نسخه آزمایشی در حال توسعه است؛ آگهی‌های این فرم هنوز در سامانه منتشر نمی‌شوند.</div>
+<section id="adFormSection" class="panel" hidden>
+  <h2>ثبت آگهی معاوضه</h2><p class="muted">دارایی‌ات را معرفی کن و مشخص کن چه چیزهایی را در عوض می‌پذیری.</p>
   <form id="adForm">
-    <label>عنوان آگهی</label>
-    <input type="text" id="adTitle" placeholder="مثلاً معاوضه لپ‌تاپ با گوشی" required>
-
-    <label>دسته‌بندی</label>
-    <select id="adCategory" required>
-      <option value="">انتخاب دسته‌بندی</option>
-      <option>املاک و زمین</option>
-      <option>خودرو</option>
-      <option>موبایل و دیجیتال</option>
-      <option>لوازم منزل</option>
-      <option>تجهیزات صنعتی</option>
-      <option>کشاورزی</option>
-      <option>مغازه و کسب‌وکار</option>
-      <option>سایر</option>
-    </select>
-
-    <label>استان</label>
-    <input type="text" id="adProvince" placeholder="مثلاً تهران" required>
-
-    <label>شهر</label>
-    <input type="text" id="adCity" placeholder="مثلاً تهران" required>
-
-    <label>چه چیزی برای معاوضه داری؟</label>
-    <input type="text" id="adOffered" required>
-
-    <label>در عوض چه چیزی می‌خواهی؟</label>
-    <textarea id="adWanted" rows="3" required></textarea>
-
-    <label>توضیحات آگهی</label>
-    <textarea id="adDescription" rows="4"></textarea>
-
-    <label>مابه‌التفاوت نقدی</label>
-    <select id="cashDirection">
-      <option value="none">بدون مابه‌التفاوت</option>
-      <option value="pay">من پرداخت می‌کنم</option>
-      <option value="receive">من دریافت می‌کنم</option>
-    </select>
-
-    <input type="number" id="cashAmount" min="0" placeholder="مبلغ به تومان">
-
-    <button class="primary" type="submit">بررسی اطلاعات آگهی</button>
-    <p id="formMessage"></p>
+    <div class="form-grid">
+      <div><label for="adTitle">عنوان آگهی</label><input id="adTitle" maxlength="100" required placeholder="مثلاً معاوضه زمین کشاورزی با خودرو"></div>
+      <div><label for="adCategory">دسته‌بندی</label><select id="adCategory" required><option value="">انتخاب دسته‌بندی</option><option>ملک و زمین</option><option>خودرو</option><option>موبایل و دیجیتال</option><option>لوازم منزل</option><option>کشاورزی و صنعتی</option><option>مغازه و کسب‌وکار</option><option>سایر کالاها</option></select></div>
+      <div><label for="adProvince">استان</label><input id="adProvince" required maxlength="60" placeholder="مثلاً خوزستان"></div>
+      <div><label for="adCity">شهر</label><input id="adCity" required maxlength="60" placeholder="مثلاً مسجدسلیمان"></div>
+    </div>
+    <label for="adOffered">چه دارایی‌ای برای معاوضه داری؟</label><input id="adOffered" required maxlength="160">
+    <label>در عوض چه چیزهایی را می‌پذیری؟</label>
+    <div id="wantedList" class="wanted-list"><div class="wanted-row"><input class="wanted-input" maxlength="160" required placeholder="خواسته اول"><button type="button" class="remove-want" disabled aria-label="حذف خواسته">×</button></div></div>
+    <button type="button" id="addWantBtn" class="secondary">＋ افزودن خواسته دیگر</button>
+    <label for="adDescription">توضیحات تکمیلی</label><textarea id="adDescription" rows="4" maxlength="3000"></textarea>
+    <div class="form-grid">
+      <div><label for="cashDirection">وضعیت مابه‌التفاوت</label><select id="cashDirection"><option value="none">بدون مابه‌التفاوت</option><option value="pay">مابه‌التفاوت پرداخت می‌کنم</option><option value="receive">مابه‌التفاوت دریافت می‌کنم</option></select></div>
+      <div id="cashAmountWrap" hidden><label for="cashAmount">مبلغ (تومان)</label><input type="number" id="cashAmount" min="1" step="1" inputmode="numeric"></div>
+    </div>
+    <label for="mediaFiles">تصاویر و ویدئوهای دارایی</label><input id="mediaFiles" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple>
+    <p class="hint">فعلاً فقط پیش‌نمایش محلی فعال است؛ بارگذاری امن پس از راه‌اندازی Storage انجام می‌شود. حداکثر ۸ فایل و ۵۰ مگابایت برای هر فایل.</p>
+    <div id="mediaPreview" class="media-preview" aria-live="polite"></div>
+    <button class="primary" type="submit">بررسی و پیش‌نمایش آگهی</button><p id="formMessage" role="status" aria-live="polite"></p><div id="draftPreview" class="draft-preview" hidden></div>
   </form>
 </section>
   </main>
@@ -165,121 +150,27 @@ textarea {
   <script>
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
-
-    const adsList = document.getElementById('adsList');
-    const searchInput = document.getElementById('searchInput');
-    let allAds = [];
-    let selectedCategory = '';
-
-    function showState(message) {
-      adsList.replaceChildren();
-      const box = document.createElement('div');
-      box.className = 'state';
-      box.textContent = message;
-      adsList.appendChild(box);
+    const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
+    let allAds=[],selectedCategory='',mediaUrls=[];
+    function showState(message){adsList.replaceChildren();const box=document.createElement('div');box.className='state';box.textContent=message;adsList.appendChild(box);}
+    function addText(parent,tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value||'';parent.appendChild(el);return el;}
+    function renderAds(){
+      const term=searchInput.value.trim().toLocaleLowerCase('fa');
+      const filtered=allAds.filter(ad=>{const match=!selectedCategory||ad.category===selectedCategory;const words=[ad.title,ad.description,ad.category,ad.city,ad.province,ad.offered_item,ad.wanted_items].filter(Boolean).join(' ').toLocaleLowerCase('fa');return match&&words.includes(term);});
+      adsList.replaceChildren();if(!filtered.length){showState(allAds.length?'آگهی‌ای با این مشخصات پیدا نشد.':'هنوز آگهی فعالی ثبت نشده است.');return;}
+      filtered.forEach(ad=>{const card=document.createElement('article');card.className='ad';addText(card,'span','tag',ad.category||'بدون دسته‌بندی');addText(card,'h3','',ad.title||ad.offered_item||'آگهی معاوضه');if(ad.description)addText(card,'p','',ad.description);if(ad.offered_item)addText(card,'p','','دارای: '+ad.offered_item);if(ad.wanted_items)addText(card,'p','','خواسته: '+ad.wanted_items);const loc=[ad.city,ad.province].filter(Boolean).join('، ');if(loc)addText(card,'p','','📍 '+loc);if(ad.cash_difference!==null&&ad.cash_difference!==undefined&&ad.cash_difference!=='')addText(card,'p','','مابه‌التفاوت نقدی: '+Number(ad.cash_difference).toLocaleString('fa-IR'));adsList.appendChild(card);});
     }
-
-    function addText(parent, tag, className, value) {
-      const element = document.createElement(tag);
-      if (className) element.className = className;
-      element.textContent = value || '';
-      parent.appendChild(element);
-      return element;
-    }
-
-    function renderAds() {
-      const term = searchInput.value.trim().toLocaleLowerCase('fa');
-      const filtered = allAds.filter(ad => {
-        const matchesCategory = !selectedCategory || ad.category === selectedCategory;
-        const searchable = [
-          ad.title, ad.description, ad.category, ad.city,
-          ad.province, ad.offered_item, ad.wanted_items
-        ].filter(Boolean).join(' ').toLocaleLowerCase('fa');
-        return matchesCategory && searchable.includes(term);
-      });
-
-      adsList.replaceChildren();
-
-      if (!filtered.length) {
-        showState(allAds.length
-          ? 'آگهی‌ای با این مشخصات پیدا نشد.'
-          : 'هنوز آگهی فعالی ثبت نشده است. وقتی آگهی فعال داشته باشیم، اینجا نمایش داده می‌شود.');
-        return;
-      }
-
-      filtered.forEach(ad => {
-        const card = document.createElement('article');
-        card.className = 'ad';
-
-        addText(card, 'span', 'tag', ad.category || 'بدون دسته‌بندی');
-        addText(card, 'h3', '', ad.title || ad.offered_item || 'آگهی معاوضه');
-        if (ad.description) addText(card, 'p', '', ad.description);
-        if (ad.offered_item) addText(card, 'p', '', 'دارای: ' + ad.offered_item);
-        if (ad.wanted_items) addText(card, 'p', '', 'خواسته: ' + ad.wanted_items);
-
-        const location = [ad.city, ad.province].filter(Boolean).join('، ');
-        if (location) addText(card, 'p', '', '📍 ' + location);
-
-        if (ad.cash_difference !== null && ad.cash_difference !== undefined && ad.cash_difference !== '') {
-          const amount = Number(ad.cash_difference).toLocaleString('fa-IR');
-          addText(card, 'p', '', 'مابه‌التفاوت نقدی: ' + amount);
-        }
-
-        adsList.appendChild(card);
-      });
-    }
-
-    async function loadAds() {
-      if (!window.supabase) {
-        showState('ارتباط با کتابخانه سامانه برقرار نشد. صفحه را دوباره بارگذاری کن.');
-        return;
-      }
-
-      try {
-        const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-        const { data, error } = await client
-          .from('ads')
-          .select('id,title,description,category,city,province,offered_item,wanted_items,cash_difference,created_at')
-          .eq('status', 'active')
-          .order('created_at', { ascending: false });
-
-        if (error) throw error;
-        allAds = data || [];
-        renderAds();
-      } catch (error) {
-        console.error('Supabase error:', error);
-        showState('فعلاً دریافت آگهی‌ها ممکن نشد. لطفاً کمی بعد دوباره امتحان کن.');
-      }
-    }
-
-    document.getElementById('searchBtn').addEventListener('click', renderAds);
-    searchInput.addEventListener('input', renderAds);
-
-    document.getElementById('categories').addEventListener('click', event => {
-      const button = event.target.closest('button[data-category]');
-      if (!button) return;
-      selectedCategory = button.dataset.category;
-      document.querySelectorAll('.category').forEach(item => item.classList.remove('active'));
-      button.classList.add('active');
-      renderAds();
-    });
-
-   document.getElementById('registerBtn').addEventListener('click', () => {
-  const formSection = document.getElementById('adFormSection');
-  formSection.style.display = 'block';
-  formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-
-  document.getElementById('adForm').addEventListener('submit', event => {
-  event.preventDefault();
-
-  const message = document.getElementById('formMessage');
-  message.textContent = 'اطلاعات فرم کامل شد. برای ثبت نهایی، ابتدا باید تأیید شماره موبایل و ذخیره‌سازی امن فعال شود. فعلاً آگهی منتشر نشده است.';
-  message.style.color = '#087f78';
-  message.style.marginTop = '15px';
-  message.style.fontWeight = 'bold';
-});
-    loadAds();
+    async function loadAds(){if(!window.supabase){showState('ارتباط با کتابخانه سامانه برقرار نشد.');return;}try{const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);const {data,error}=await client.from('ads').select('id,title,description,category,city,province,offered_item,wanted_items,cash_difference,created_at').eq('status','active').order('created_at',{ascending:false});if(error)throw error;allAds=data||[];renderAds();}catch(error){console.error('Supabase error:',error);showState('فعلاً دریافت آگهی‌ها ممکن نشد.');}}
+    document.getElementById('searchBtn').addEventListener('click',renderAds);searchInput.addEventListener('input',renderAds);
+    document.getElementById('categories').addEventListener('click',event=>{const btn=event.target.closest('button[data-category]');if(!btn)return;selectedCategory=btn.dataset.category;document.querySelectorAll('.category').forEach(x=>x.classList.remove('active'));btn.classList.add('active');renderAds();});
+    document.getElementById('registerBtn').addEventListener('click',()=>{const section=document.getElementById('adFormSection');section.hidden=false;section.scrollIntoView({behavior:'smooth',block:'start'});});
+    const wantedList=document.getElementById('wantedList');
+    function refreshRemove(){const rows=[...wantedList.querySelectorAll('.wanted-row')];rows.forEach(row=>row.querySelector('.remove-want').disabled=rows.length===1);}
+    document.getElementById('addWantBtn').addEventListener('click',()=>{if(wantedList.children.length>=5)return;const row=document.createElement('div');row.className='wanted-row';const input=document.createElement('input');input.className='wanted-input';input.maxLength=160;input.required=true;input.placeholder='خواسته دیگر';const remove=document.createElement('button');remove.type='button';remove.className='remove-want';remove.textContent='×';remove.setAttribute('aria-label','حذف خواسته');remove.addEventListener('click',()=>{row.remove();refreshRemove();});row.append(input,remove);wantedList.appendChild(row);refreshRemove();input.focus();});
+    document.getElementById('cashDirection').addEventListener('change',event=>{const wrap=document.getElementById('cashAmountWrap'),amount=document.getElementById('cashAmount');wrap.hidden=event.target.value==='none';amount.required=!wrap.hidden;if(wrap.hidden)amount.value='';});
+    document.getElementById('mediaFiles').addEventListener('change',event=>{mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];const preview=document.getElementById('mediaPreview');preview.replaceChildren();const files=[...event.target.files];if(files.length>8){event.target.value='';addText(preview,'p','','حداکثر ۸ فایل انتخاب کن.');return;}for(const file of files){if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(file.type)||file.size>50*1024*1024){event.target.value='';preview.replaceChildren();addText(preview,'p','','فرمت فایل پشتیبانی نمی‌شود یا حجم آن بیشتر از ۵۰ مگابایت است.');return;}const url=URL.createObjectURL(file);mediaUrls.push(url);const item=document.createElement('div');item.className='media-item';const media=file.type.startsWith('image/')?document.createElement('img'):document.createElement('video');media.src=url;if(media.tagName==='VIDEO')media.controls=true;item.append(media,document.createTextNode(file.name));preview.appendChild(item);}});
+    document.getElementById('adForm').addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;const wants=[...document.querySelectorAll('.wanted-input')].map(x=>x.value.trim()).filter(Boolean);const dir=document.getElementById('cashDirection').value,amount=document.getElementById('cashAmount').value;const data={title:document.getElementById('adTitle').value.trim(),offered:document.getElementById('adOffered').value.trim(),wants,city:document.getElementById('adCity').value.trim(),province:document.getElementById('adProvince').value.trim(),cash:dir==='none'?'بدون مابه‌التفاوت':(dir==='pay'?'پرداخت ':'دریافت ')+Number(amount).toLocaleString('fa-IR')+' تومان',files:[...document.getElementById('mediaFiles').files].map(x=>x.name)};const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=false;addText(preview,'h3','',data.title);addText(preview,'p','','دارایی: '+data.offered);addText(preview,'p','','خواسته‌ها: '+wants.join('، '));addText(preview,'p','','موقعیت: '+data.city+'، '+data.province);addText(preview,'p','','مابه‌التفاوت: '+data.cash);if(data.files.length)addText(preview,'p','','فایل‌ها: '+data.files.join('، '));const msg=document.getElementById('formMessage');msg.textContent='پیش‌نمایش آماده شد؛ اطلاعات هنوز ذخیره یا منتشر نشده‌اند. اتصال امن ثبت آگهی در مرحله بعد انجام می‌شود.';msg.style.cssText='color:#087f78;margin-top:15px;font-weight:bold';preview.scrollIntoView({behavior:'smooth',block:'nearest'});});
+    window.addEventListener('beforeunload',()=>mediaUrls.forEach(URL.revokeObjectURL));loadAds();
   </script>
 </body>
 </html>
