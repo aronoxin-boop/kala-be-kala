@@ -1,1 +1,1 @@
-PATCH_CONTENT_PLACEHOLDER
+document.getElementById('clearDraftBtn').addEventListener('click',()=>{const form=document.getElementById('adForm');form.reset();form.querySelectorAll('input,select,textarea').forEach(field=>field.setCustomValidity(''));[...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());
