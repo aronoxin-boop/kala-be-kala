@@ -159,7 +159,7 @@ grant insert (id, display_name, avatar_path, bio)
 grant update (display_name, avatar_path, bio)
   on public.profiles to authenticated;
 
-grant select (id, slug, name_fa, parent_id, sort_order)
+grant select (id, slug, name_fa, parent_id, is_active, sort_order)
   on public.categories to anon, authenticated;
 
 grant select (id, category_id, title, description, province_code, city_code,
