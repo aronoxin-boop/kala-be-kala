@@ -36,6 +36,8 @@ assert.match(html, /form\.querySelectorAll\('input,select,textarea'\)\.forEach\(
 assert.match(html, /textContent\s*=/, 'User-facing status/content should use safe text assignment');
 assert.match(html, /:focus-visible\s*\{[^}]*outline:/, 'Keyboard focus must remain visibly indicated');
 assert.match(html, /aria-label="خواسته اول معاوضه"/, 'The first swap-want input must have an accessible name');
+assert.match(html, /aria-describedby="mediaHint"/, 'The media input must reference its usage guidance');
+assert.match(html, /id="mediaHint"/, 'Media guidance must have a stable accessible target');
 assert.match(html, /setAttribute\('aria-label','خواسته دیگر معاوضه'\)/, 'Dynamically added swap-want inputs must have accessible names');
 assert.match(html, /getElementById\('adTitle'\)\.focus\(\{preventScroll:true\}\)/, 'Opening the listing form must move focus to its first field');
 assert.doesNotMatch(html, /\.innerHTML\s*=|insertAdjacentHTML\s*\(/i, 'Unsafe HTML string insertion is not allowed');
