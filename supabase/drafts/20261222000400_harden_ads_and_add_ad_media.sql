@@ -88,6 +88,7 @@ revoke all privileges on table public.ad_media from public, anon, authenticated;
 grant select on public.ad_media to anon, authenticated;
 -- Metadata rows are inserted only by the trusted server-side finalize function
 -- after it verifies the uploaded object's bytes and ownership. No client INSERT.
+grant select, insert on public.ad_media to service_role;
 grant delete on public.ad_media to authenticated;
 
 create policy ad_media_public_read_published on public.ad_media
