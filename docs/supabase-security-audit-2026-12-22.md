@@ -17,15 +17,17 @@
 
 ## ۱. مجوزهای واقعی جدول‌های فعلی
 
-مالک هر دو جدول `postgres` است. ACL ثبت‌شده:
+مالک هر دو جدول `postgres` است. در آزمون مستقیم `has_table_privilege`، مجوز مؤثر نقش‌ها چنین گزارش شد:
 
-- `ads`: نقش `anon` مجوزهای `TRUNCATE`, `REFERENCES`, `TRIGGER`, `MAINTAIN` دارد؛ مجوزهای `SELECT`, `INSERT`, `UPDATE`, `DELETE` در ACL صریح آن برای anon وجود ندارد.
-- `ads`: نقش `authenticated` مجوزهای کامل CRUD و نیز `TRUNCATE`, `REFERENCES`, `TRIGGER`, `MAINTAIN` دارد.
-- `ad_contacts`: نقش `anon` همان مجوزهای اضافی `TRUNCATE`, `REFERENCES`, `TRIGGER`, `MAINTAIN` را دارد؛ CRUD ندارد.
-- `ad_contacts`: نقش `authenticated` مجوزهای کامل CRUD و نیز مجوزهای اضافی بالا را دارد.
-- `service_role` روی `ads` مجوزهای کامل دارد؛ روی `ad_contacts` ACL صریح مشاهده‌شده محدودتر است. نقش `postgres` مالک جدول‌هاست.
+- `ads`: نقش `anon` مجوزهای `SELECT`, `INSERT`, `UPDATE`, `DELETE` و `TRUNCATE` دارد.
+- `ads`: نقش `authenticated` نیز مجوزهای `SELECT`, `INSERT`, `UPDATE`, `DELETE` و `TRUNCATE` دارد.
+- `ad_contacts`: نقش `anon` مجوز CRUD ندارد، اما `TRUNCATE` دارد.
+- `ad_contacts`: نقش `authenticated` مجوزهای CRUD و `TRUNCATE` دارد.
+- `service_role` و مالک `postgres` دسترسی‌های مدیریتی/گسترده دارند.
 
-**نکته:** `TRUNCATE` تحت RLS قرار نمی‌گیرد. بنابراین اعطای آن به نقش‌های کلاینتی ضروری نیست و باید در سخت‌سازی برداشته شود. این یافته به‌تنهایی به معنی امکان خواندن یا حذف ردیفی داده‌ها توسط anon نیست.
+**توجه به اختلاف خروجی‌ها:** متن خام ACL در همان بررسی، برای برخی نقش‌ها فقط `Dxtm` را نشان می‌داد، در حالی که `has_table_privilege` و `aclexplode` برای `ads` مجوزهای CRUD بیشتری گزارش کردند. به همین علت، پیش از اجرای migration باید منشأ اختلاف با بررسی grantهای ارثی، مجوزهای schema و خروجی اتصال واقعی PostgREST روشن شود. تا رفع این اختلاف، این گزارش مبنای کافی برای اجرای خودکار تغییر مجوز نیست.
+
+`TRUNCATE` تحت RLS قرار نمی‌گیرد. بنابراین اعطای آن به نقش‌های کلاینتی ضروری نیست و باید در سخت‌سازی برداشته شود. وجود مجوز SQL نیز به‌تنهایی به معنی عبور از RLS برای عملیات ردیفی نیست؛ آزمون عملی با نقش‌های واقعی API لازم است.
 
 ## ۲. مجوزهای پیش‌فرض برای اشیای آینده
 
