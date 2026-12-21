@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const root = new URL('../', import.meta.url);
+const db = readFileSync(new URL('supabase/drafts/20261222000400_harden_ads_and_add_ad_media.sql', root), 'utf8');
+const storage = readFileSync(new URL('supabase/drafts/20261222000500_storage_ad_media_policies.sql', root), 'utf8');
+const plan = readFileSync(new URL('docs/phase1-security-hardening-test-plan.md', root), 'utf8');
+
+assert.match(db, /DRAFT ONLY/i, 'Database SQL must remain clearly marked as draft');
+assert.match(db, /alter column status set default 'draft'/i, 'New ads must default to draft');
+assert.match(db, /with check \(owner_id = \(select auth\.uid\(\)\) and status = 'draft'\)/i, 'Client inserts must be restricted to owned drafts');
+assert.match(db, /grant update \([\s\S]*?cash_difference\)\s+on public\.ads to authenticated/i, 'Ad UPDATE must be column-scoped');
+const adsUpdateGrant = db.match(/grant update \(([\s\S]*?)\)\s+on public\.ads to authenticated/i)?.[1] ?? '';
+assert.doesNotMatch(adsUpdateGrant, /\b(status|owner_id)\b/i, 'Clients must not update status or owner_id');
+assert.match(db, /grant select \(owner_id\) on public\.ads to authenticated/i, 'owner_id must not be exposed to anon');
+assert.match(db, /byte_size bigint not null check \(byte_size between 1 and 52428800\)/i, 'Metadata must enforce the 50 MiB file cap');
+assert.match(db, /pg_advisory_xact_lock/i, 'The 8-file cap must be concurrency-safe');
+assert.match(db, /v_count >= 8/i, 'The 8-file cap must be enforced server-side');
+assert.match(db, /security invoker/i, 'The media-limit trigger must not use SECURITY DEFINER');
+assert.doesNotMatch(db, /insert\s+into\s+storage\.(buckets|objects)|update\s+storage\.(buckets|objects)|delete\s+from\s+storage\.(buckets|objects)/i, 'Storage metadata must not be mutated directly with SQL');
+
+assert.match(storage, /DRAFT ONLY/i, 'Storage SQL must remain clearly marked as draft');
+assert.match(storage, /bucket_id = 'ad-media'/i, 'Policies must be scoped to the intended bucket');
+assert.match(storage, /ad_media_storage_owner_upload/i, 'An owner-only upload policy is required');
+assert.match(storage, /ad_media_storage_public_read_published/i, 'Published media needs a separate public read policy');
+assert.match(storage, /ad_media_storage_owner_read/i, 'Owner reads need a separate authenticated policy');
+assert.match(storage, /ad_media_storage_owner_delete_draft/i, 'Owner deletion must be draft-scoped');
+assert.doesNotMatch(storage, /for update\s+to\s+(anon|authenticated)/i, 'No Storage UPDATE/overwrite policy may be created');
+assert.match(plan, /JWT واقعی A و B/i, 'The test plan must require real-user JWT tests');
+assert.match(plan, /هیچ SQL، bucket، policy یا تنظیمی روی پروژه اصلی اجرا نشده/i, 'The plan must disclose that production was not changed');
+
+console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
