@@ -1,0 +1,77 @@
+# Hardening آزمایشی دیتابیس و Storage
+
+> وضعیت: فقط پیش‌نویس؛ هیچ SQL، bucket، policy یا تنظیمی روی پروژه اصلی اجرا نشده است.
+
+## فایل‌های پیش‌نویس
+
+- `supabase/drafts/20261222000400_harden_ads_and_add_ad_media.sql`
+  - سخت‌سازی جدول فعلی `public.ads` با کلید bigint.
+  - وضعیت پیش‌فرض آگهی جدید `draft`.
+  - درج از سمت کاربر فقط با وضعیت draft.
+  - مجوز UPDATE فقط برای ستون‌های محتوایی؛ `status` و `owner_id` قابل تغییر نیستند.
+  - محدودکردن SELECT عمومی به ستون‌های غیرمالکیتی؛ `owner_id` فقط برای authenticated.
+  - ساخت `public.ad_media` با محدودیت MIME، حجم 50 MiB و مسیر UUID.
+  - سقف ۸ ردیف رسانه برای هر آگهی با advisory transaction lock.
+
+- `supabase/drafts/20261222000500_storage_ad_media_policies.sql`
+  - policyهای مستقل برای upload، read و delete در `storage.objects`.
+  - مسیر مالک/آگهی/UUID؛ آپلود فقط در آگهی draft متعلق به همان کاربر.
+  - خواندن عمومی فقط وقتی metadata به آگهی active متصل باشد.
+  - بدون UPDATE policy؛ overwrite و move مجاز نیست.
+
+## نکته مهم درباره bucket
+
+Bucket را با SQL نسازید و جدول‌های داخلی `storage.buckets` یا `storage.objects` را مستقیم تغییر ندهید. طبق راهنمای فعلی Supabase، bucket از Storage API یا داشبورد ساخته و تنظیم می‌شود:
+
+- ID: `ad-media`
+- Public: خاموش (private)
+- File size limit: 50 MiB
+- Allowed MIME: `image/jpeg`, `image/png`, `image/webp`, `video/mp4`, `video/webm`
+
+## ترتیب اجرای آزمایشی
+
+1. یک Supabase local یا محیط آزمایشی دورریختنی آماده شود؛ پروژه اصلی هدف آزمون نیست.
+2. ابتدا پیش‌نویس 004 اجرا شود.
+3. دو حساب Auth مستقل A و B ساخته شوند.
+4. آزمون‌های جدول آگهی، ستون‌ها، contacts و سقف ۸ رسانه اجرا شوند.
+5. Bucket خصوصی با تنظیمات بالا از Storage API ساخته شود.
+6. پیش‌نویس 005 اجرا شود.
+7. آزمون‌های upload/download/delete با JWT واقعی A و B و anon اجرا شوند.
+8. مجوزهای مؤثر، policyها، خطاهای Advisor و رفتار Data API بازبینی شوند.
+
+## ماتریس آزمون اجباری
+
+| سناریو | نتیجه مورد انتظار |
+|---|---|
+| anon درج/ویرایش/حذف آگهی | رد |
+| anon خواندن contact | رد |
+| A درج آگهی با status=active | رد |
+| A درج آگهی با status=draft و owner_id خودش | مجاز |
+| A تغییر status یا owner_id آگهی | رد در سطح column privilege |
+| B خواندن/ویرایش/حذف draft متعلق به A | رد |
+| A درج media برای draft خودش | مجاز |
+| A درج media برای آگهی B یا آگهی active | رد |
+| فایل با MIME/اندازه/مسیر نامعتبر | رد |
+| رسانه نهم برای یک آگهی، حتی در درج همزمان | رد |
+| anon یا B خواندن فایل draft متعلق به A | رد |
+| anon خواندن فایل آگهی active با metadata معتبر | مجاز |
+| overwrite/upsert یا move | رد |
+| حذف آگهی و پاک‌سازی فایل‌های Storage | نیازمند job قابل retry؛ هنوز پیاده‌سازی نشده |
+
+## محدودیت‌ها و ریسک‌های باز
+
+- این SQL هنوز در PostgreSQL محلی اجرا/کامپایل نشده و هیچ تست JWT انجام نشده؛ بنابراین پیش‌نویس محسوب می‌شود، نه migration تأییدشده.
+- Bucket creation و محدودیت‌های آن خارج از SQL انجام می‌شود.
+- انتشار آگهی به یک مسیر trusted moderation نیاز دارد؛ فعلاً عمداً هیچ client role امکان فعال‌کردن آگهی ندارد.
+- بررسی محتوای واقعی فایل و اسکن بدافزار قبل از انتشار عمومی هنوز طراحی/پیاده‌سازی نشده است؛ MIME مرورگر قابل اعتماد قطعی نیست.
+- پاک‌سازی فایل orphan پس از حذف metadata یا آگهی به job قابل retry نیاز دارد.
+- policyهای Storage و RLS جدول metadata مستقل‌اند و هر دو باید جداگانه با نقش‌های واقعی آزمایش شوند.
+- چون SELECT در Storage هم دانلود و هم listing را پوشش می‌دهد، رفتار list باید جداگانه آزموده و در صورت نیاز با helperهای operation-aware محدود شود.
+
+## منابع رسمی بررسی‌شده
+
+- Supabase Storage access control: https://supabase.com/docs/guides/storage/security/access-control
+- Supabase Storage buckets: https://supabase.com/docs/guides/storage/buckets/fundamentals
+- Supabase Storage permissions: https://supabase.com/docs/guides/storage/security/permissions
+- Supabase column-level privileges: https://supabase.com/docs/guides/database/postgres/column-level-security
+- Supabase Storage schema: https://supabase.com/docs/guides/storage/schema/design
