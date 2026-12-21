@@ -42,6 +42,14 @@
 - یک ستون داخلی آزمایشی در محیط تست اضافه شود؛ تا زمانی که GRANT صریح داده نشده، نباید از Data API قابل خواندن باشد. همچنین دسترسی‌های لازم policyهای بین‌جدولی باید با آزمون API تأیید شوند.
 - بررسی شود هیچ‌یک از جدول‌های عمومی برای SELECT از مجوز جدولی استفاده نکنند؛ مجوزها باید ستونی باشند تا ستون‌های آتی خودکار افشا نشوند.
 
+## آزمون تکمیلی default privileges
+
+- در یک تراکنش کنترل‌شده، با نقش سازنده واقعی migration (فعلاً `postgres`) یک جدول، sequence و function آزمایشی در `public` ساخته شود؛ سپس مجوزهای مؤثر `anon`، `authenticated` و `service_role` با `has_table_privilege`، `has_sequence_privilege` و `has_function_privilege` بررسی و در پایان `ROLLBACK` شود.
+- برای جدول جدید، هیچ نقش API نباید TRUNCATE/REFERENCES/TRIGGER/MAINTAIN بگیرد؛ CRUD فقط با GRANT صریح و RLS فعال.
+- برای sequence جدید، نقش‌های API نباید UPDATE بگیرند؛ فقط نقش موردنیاز و صرفاً USAGE با GRANT صریح.
+- برای function جدید، EXECUTE نباید از PUBLIC به ارث برسد؛ دسترسی فقط با GRANT صریح به نقش لازم.
+- این آزمون قبلاً یک بار انجام شد و نشان داد function جدید بدون لغو default PUBLIC برای anon و authenticated قابل اجراست؛ نسخه به‌روزشده پیش‌نویس این مورد را پوشش می‌دهد. اجرای دوباره پس از اعمال migration الزامی است.
+
 ## ۳. آزمون‌های دستکاری و سوءاستفاده
 
 1. A در درخواست درج آگهی، UUID کاربر B را به‌عنوان `owner_id` بفرستد؛ باید رد شود.
