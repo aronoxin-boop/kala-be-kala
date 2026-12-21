@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const root = new URL('../', import.meta.url);
+const html = readFileSync(new URL('index.html', root), 'utf8');
+
+assert.match(html, /<!doctype html>/i, 'HTML5 doctype is required');
+assert.match(html, /<html[^>]*lang="fa"[^>]*dir="rtl"/i, 'The document must be Persian RTL');
+
+const requiredIds = [
+  'adsList', 'searchInput', 'searchBtn', 'categories', 'registerBtn',
+  'adForm', 'adTitle', 'adCategory', 'adProvince', 'adCity',
+  'adOffered', 'wantedList', 'addWantBtn', 'cashDirection',
+  'cashAmount', 'mediaFiles', 'mediaPreview', 'clearDraftBtn',
+  'draftPreview', 'formMessage'
+];
+
+for (const id of requiredIds) {
+  assert.match(html, new RegExp('\\bid="' + id + '"'), `Required UI element is missing: ${id}`);
+}
+
+const inlineScripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+assert.ok(inlineScripts.length > 0, 'At least one inline application script is required');
+
+for (const [index, match] of inlineScripts.entries()) {
+  new vm.Script(match[1], { filename: `index.html:inline-script-${index + 1}` });
+}
+
+assert.match(html, /wantedList\.children\.length\s*>=\s*5/, 'The form must cap swap wants at five');
+assert.match(html, /files\.length\s*>\s*8/, 'The form must cap media selection at eight files');
+assert.match(html, /50\s*\*\s*1024\s*\*\s*1024/, 'The form must cap each media file at 50 MiB');
+assert.match(html, /URL\.revokeObjectURL/, 'Temporary media URLs must be released');
+assert.match(html, /reportValidity\(\)/, 'Native form validation must run before preview');
+assert.match(html, /textContent\s*=/, 'User-facing status/content should use safe text assignment');
+assert.doesNotMatch(html, /\.innerHTML\s*=|insertAdjacentHTML\s*\(/i, 'Unsafe HTML string insertion is not allowed');
+
+console.log('Static checks passed: HTML shell, required form controls, inline JavaScript syntax, validation, media limits, URL cleanup, and safe text rendering.');
