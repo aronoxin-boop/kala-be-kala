@@ -19,7 +19,7 @@
 --   DROP TABLE IF EXISTS public.categories;
 --   DROP TABLE IF EXISTS public.profiles;
 --   DROP FUNCTION IF EXISTS kala_private.touch_updated_at();
---   DROP SCHEMA IF EXISTS private;
+--   DROP SCHEMA IF EXISTS kala_private;
 --   This draft does not install its own migration-history entry.
 
 begin;
@@ -115,7 +115,7 @@ begin
   new.updated_at := pg_catalog.now();
   return new;
 end;
-$;
+$$;
 revoke all on function kala_private.touch_updated_at() from public, anon, authenticated;
 
 drop trigger if exists profiles_touch_updated_at on public.profiles;
