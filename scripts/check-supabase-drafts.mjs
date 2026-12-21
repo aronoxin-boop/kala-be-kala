@@ -22,14 +22,15 @@ assert.doesNotMatch(db, /insert\s+into\s+storage\.(buckets|objects)|update\s+sto
 assert.match(storage, /DRAFT ONLY/i, 'Storage SQL must remain clearly marked as draft');
 assert.match(storage, /bucket_id = 'ad-media'/i, 'Policies must be scoped to the intended bucket');
 assert.match(storage, /ad_media_storage_owner_upload/i, 'An owner-only upload policy is required');
-assert.match(storage, /ad_media_storage_public_read_published/i, 'Published media needs a separate public read policy');
+assert.doesNotMatch(storage, /create policy\s+ad_media_storage_public_read_published/i, 'Private Storage must not allow direct public reads');
+assert.match(storage, /short-lived signed URLs/i, 'Published media must be delivered through signed URLs');
 assert.match(storage, /ad_media_storage_owner_read/i, 'Owner reads need a separate authenticated policy');
 assert.match(storage, /ad_media_storage_owner_delete_draft/i, 'Owner deletion must be draft-scoped');
 assert.doesNotMatch(storage, /for update\s+to\s+(anon|authenticated)/i, 'No Storage UPDATE/overwrite policy may be created');
 assert.match(plan, /JWT واقعی A و B و anon/i, 'The test plan must require real-user JWT tests');
 assert.match(plan, /هیچ SQL، bucket، policy یا تنظیمی روی پروژه اصلی اجرا نشده/i, 'The plan must disclose that production was not changed');
 
-assert.equal((storage.match(/create policy /gi) ?? []).length, 4, 'Storage must define exactly four complete policies without duplicated fragments');
+assert.equal((storage.match(/create policy /gi) ?? []).length, 3, 'Storage must define exactly three owner-scoped policies without public reads or duplicated fragments');
 assert.equal((storage.match(/^commit;$/gim) ?? []).length, 1, 'Storage draft must contain exactly one transaction commit');
 assert.match(storage, /v_bucket\.public is distinct from false/i, 'Storage bucket must be verified as private before policies are created');
 assert.match(storage, /v_bucket\.file_size_limit is distinct from 52428800/i, 'Storage bucket must enforce the 50 MiB upload cap');
