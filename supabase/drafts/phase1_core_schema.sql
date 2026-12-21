@@ -150,31 +150,40 @@ set name_fa = excluded.name_fa, sort_order = excluded.sort_order;
 revoke all on table public.profiles, public.categories, public.listings,
   public.listing_wants, public.listing_cash_terms from public, anon, authenticated;
 
-grant select on table public.profiles to anon, authenticated;
-grant insert (id, display_name, avatar_path, bio) on public.profiles to authenticated;
-grant update (display_name, avatar_path, bio) on public.profiles to authenticated;
+-- Use column-level SELECT grants rather than table-level SELECT.
+-- This prevents accidental exposure if private/internal columns are added later.
+grant select (display_name, avatar_path, bio)
+  on public.profiles to anon, authenticated;
+grant insert (id, display_name, avatar_path, bio)
+  on public.profiles to authenticated;
+grant update (display_name, avatar_path, bio)
+  on public.profiles to authenticated;
 
-grant select on table public.categories to anon, authenticated;
+grant select (id, slug, name_fa, parent_id, sort_order)
+  on public.categories to anon, authenticated;
 
-grant select on table public.listings to anon, authenticated;
+grant select (id, category_id, title, description, province_code, city_code,
+              status, published_at, expires_at, created_at, updated_at)
+  on public.listings to anon, authenticated;
 grant insert (owner_id, category_id, title, description, province_code, city_code, status)
   on public.listings to authenticated;
 grant update (category_id, title, description, province_code, city_code, expires_at)
   on public.listings to authenticated;
 
-grant select on table public.listing_wants to anon, authenticated;
+grant select (id, listing_id, category_id, want_type, description, priority, created_at)
+  on public.listing_wants to anon, authenticated;
 grant insert (listing_id, category_id, want_type, description, priority)
   on public.listing_wants to authenticated;
 grant update (category_id, want_type, description, priority)
   on public.listing_wants to authenticated;
 grant delete on table public.listing_wants to authenticated;
 
-grant select on table public.listing_cash_terms to anon, authenticated;
+grant select (listing_id, direction, amount_minor, currency_code, updated_at)
+  on public.listing_cash_terms to anon, authenticated;
 grant insert (listing_id, direction, amount_minor, currency_code)
   on public.listing_cash_terms to authenticated;
 grant update (direction, amount_minor, currency_code)
   on public.listing_cash_terms to authenticated;
-
 alter table public.profiles enable row level security;
 alter table public.categories enable row level security;
 alter table public.listings enable row level security;
