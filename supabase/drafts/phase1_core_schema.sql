@@ -163,8 +163,12 @@ grant select (id, slug, name_fa, parent_id, sort_order)
   on public.categories to anon, authenticated;
 
 grant select (id, category_id, title, description, province_code, city_code,
-              status, published_at, expires_at, created_at, updated_at)
+              status, published_at, expires_at, created_at, updated_at, deleted_at)
   on public.listings to anon, authenticated;
+-- RLS policies on child tables query these columns in public.listings.
+-- owner_id is available only to authenticated callers; deleted_at is needed
+-- by the public visibility predicate. RLS still filters which rows are visible.
+grant select (owner_id) on public.listings to authenticated;
 grant insert (owner_id, category_id, title, description, province_code, city_code, status)
   on public.listings to authenticated;
 grant update (category_id, title, description, province_code, city_code, expires_at)
