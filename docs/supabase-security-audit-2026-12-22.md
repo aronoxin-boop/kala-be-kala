@@ -55,11 +55,11 @@ ACL صریح برای `anon` و `authenticated` شامل SELECT, UPDATE, USAGE �
 
 - جدول‌ها: `TRUNCATE`, `REFERENCES`, `TRIGGER`, `MAINTAIN` برای نقش‌های API.
 - sequenceها: مجوز `UPDATE` برای نقش‌های API.
-- برای functionهای آینده در `public`، ACL مختص schema فقط اجرای مالک (`postgres`) را نشان می‌دهد؛ اما آزمون تراکنشی نشان داد نقش‌های API از مجوز پیش‌فرض سراسری PostgreSQL یعنی `EXECUTE TO PUBLIC` بهره می‌برند. بنابراین باید اجرای پیش‌فرض برای `PUBLIC` نیز در محدوده functionهای ساخته‌شده توسط `postgres` و schema `public` لغو شود.
+- برای functionهای آینده در `public`، ACL مختص schema فقط اجرای مالک (`postgres`) را نشان می‌دهد؛ اما آزمون تراکنشی ایجاد function جدید پس از اعمال revoke مختص schema نشان داد `anon` و `authenticated` همچنان `EXECUTE` مؤثر دارند. علت، مجوز پیش‌فرض سراسری PostgreSQL برای `PUBLIC` است. حذف آن نیازمند تغییر default ACL سراسری نقش `postgres` است که روی تمام schemaها اثر می‌گذارد؛ این اقدام فعلاً به‌دلیل دامنه اثر گسترده در پیش‌نویس محدود اجرا نشده است. برای توابع جدید public باید در همان migration، بلافاصله پس از ساخت تابع، `REVOKE EXECUTE FROM PUBLIC` و سپس grantهای حداقلی موردنیاز اعمال شود.
 
 برای اشیای ساخته‌شده توسط `supabase_admin` نیز default ACL گسترده‌تری مشاهده شد که شامل CRUD و اجرای function برای نقش‌های API است؛ اما `supabase_admin` یک نقش مدیریتی superuser است و هیچ‌یک از جدول‌های برنامه فعلی را مالک نیست. default ACL این نقش در این مرحله دست‌نخورده می‌ماند.
 
-برای محدودکردن فقط default ACLهای مربوط به `postgres` در `public`، یک پیش‌نویس جداگانه تهیه شده است. این پیش‌نویس هنوز اجرا نشده و مجوزهای اضافی جدول‌ها و sequenceهای آینده و نیز `EXECUTE` پیش‌فرض توابع از طریق `PUBLIC` را هدف می‌گیرد. پس از اجرا نیز باید مالکیت اشیای جدید و مجوزهای موردنیاز هر جدول/sequence به‌صورت جداگانه آزموده شود.
+برای محدودکردن default ACLهای مربوط به `postgres` در `public`، یک پیش‌نویس محدود تهیه شده است. آزمون تراکنشی تأیید کرد که revokeهای مختص schema، مجوزهای اضافی جدول‌ها و sequenceهای آینده را حذف می‌کنند. همان آزمون ثابت کرد revoke مختص schema برای `EXECUTE TO PUBLIC` کافی نیست؛ حذف این مجوز نیازمند default revoke سراسری است و به همین دلیل فعلاً از migration محدود کنار گذاشته شده است. توابع جدید باید در migration خودشان به‌صورت صریح از `PUBLIC` محروم شوند.
 
 ## ۴. RLS و policyها
 
@@ -87,7 +87,7 @@ ACL صریح برای `anon` و `authenticated` شامل SELECT, UPDATE, USAGE �
 
 1. snapshot از ACLها، default ACLها، policyها، مالکیت اشیا و migrationها ثبت شد.
 2. پیش‌نویس migration برای محدودکردن مجوزهای جدول‌های فعلی تهیه شده است؛ این migration هنوز اجرا نشده.
-3. پیش‌نویس جداگانه برای محدودکردن default privileges نقش `postgres` در schema `public` تهیه شده؛ هنوز اجرا نشده است. default ACL نقش مدیریتی `supabase_admin` دست‌نخورده می‌ماند.
+3. پیش‌نویس جداگانه و محدود برای default privileges نقش `postgres` در schema `public` تهیه شده؛ هنوز اجرا نشده است. آزمون تراکنشی آن برای جدول‌ها و sequenceها موفق بود. موضوع اجرای پیش‌فرض توابع به‌علت اثر سراسری PostgreSQL جدا نگه داشته شده است. default ACL نقش مدیریتی `supabase_admin` دست‌نخورده می‌ماند.
 4. مجوز حداقلی هدف: anon فقط SELECT روی `ads`؛ authenticated فقط CRUD موردنیاز که RLS مالکیت را enforce می‌کند؛ `ad_contacts` برای anon بدون مجوز؛ sequence فقط USAGE برای authenticated.
 5. آزمون با anon و دو کاربر آزمایشی مستقل؛ بررسی SELECT/INSERT/UPDATE/DELETE/TRUNCATE و دسترسی Storage.
 6. اجرای Advisor و بازبینی ACLها و policyها پس از اصلاح.
