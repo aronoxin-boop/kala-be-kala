@@ -37,6 +37,8 @@ assert.match(html, /textContent\s*=/, 'User-facing status/content should use saf
 assert.match(html, /:focus-visible\s*\{[^}]*outline:/, 'Keyboard focus must remain visibly indicated');
 assert.match(html, /aria-label="خواسته اول معاوضه"/, 'The first swap-want input must have an accessible name');
 assert.match(html, /aria-describedby="mediaHint"/, 'The media input must reference its usage guidance');
+assert.match(html, /<form id="adForm" aria-labelledby="adFormTitle">/, 'The listing form must expose an accessible name');
+assert.match(html, /<h2 id="adFormTitle">ثبت آگهی معاوضه<\/h2>/, 'The listing form heading must label the form');
 assert.match(html, /id="mediaHint"/, 'Media guidance must have a stable accessible target');
 assert.match(html, /setAttribute\('aria-label','خواسته دیگر معاوضه'\)/, 'Dynamically added swap-want inputs must have accessible names');
 assert.match(html, /getElementById\('adTitle'\)\.focus\(\{preventScroll:true\}\)/, 'Opening the listing form must move focus to its first field');
