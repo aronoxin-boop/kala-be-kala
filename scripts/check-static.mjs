@@ -34,6 +34,10 @@ assert.match(html, /URL\.revokeObjectURL/, 'Temporary media URLs must be release
 assert.match(html, /reportValidity\(\)/, 'Native form validation must run before preview');
 assert.match(html, /form\.querySelectorAll\('input,select,textarea'\)\.forEach\(field=>field\.setCustomValidity\(''\)\)/, 'Reset must clear stale custom validation errors');
 assert.match(html, /textContent\s*=/, 'User-facing status/content should use safe text assignment');
+assert.match(html, /:focus-visible\s*\{[^}]*outline:/, 'Keyboard focus must remain visibly indicated');
+assert.match(html, /aria-label="خواسته اول معاوضه"/, 'The first swap-want input must have an accessible name');
+assert.match(html, /setAttribute\('aria-label','خواسته دیگر معاوضه'\)/, 'Dynamically added swap-want inputs must have accessible names');
+assert.match(html, /getElementById\('adTitle'\)\.focus\(\{preventScroll:true\}\)/, 'Opening the listing form must move focus to its first field');
 assert.doesNotMatch(html, /\.innerHTML\s*=|insertAdjacentHTML\s*\(/i, 'Unsafe HTML string insertion is not allowed');
 
 console.log('Static checks passed: HTML shell, required form controls, inline JavaScript syntax, validation, media limits, URL cleanup, and safe text rendering.');
