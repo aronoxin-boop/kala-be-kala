@@ -31,10 +31,10 @@ assert.match(plan, /هیچ SQL، bucket، policy یا تنظیمی روی پرو
 
 assert.equal((storage.match(/create policy /gi) ?? []).length, 4, 'Storage must define exactly four complete policies without duplicated fragments');
 assert.equal((storage.match(/^commit;$/gim) ?? []).length, 1, 'Storage draft must contain exactly one transaction commit');
-assert.match(storage, /v_bucket\\.public is distinct from false/i, 'Storage bucket must be verified as private before policies are created');
-assert.match(storage, /v_bucket\\.file_size_limit is distinct from 52428800/i, 'Storage bucket must enforce the 50 MiB upload cap');
+assert.match(storage, /v_bucket\.public is distinct from false/i, 'Storage bucket must be verified as private before policies are created');
+assert.match(storage, /v_bucket\.file_size_limit is distinct from 52428800/i, 'Storage bucket must enforce the 50 MiB upload cap');
 assert.match(storage, /allowed_mime_types/i, 'Storage bucket MIME allowlist must be verified');
-assert.match(storage, /storage\\.filename\\(name\\) ~\\* '[^']*mp4\\|webm/i, 'Upload paths must use a constrained UUID filename and media extension');
-assert.match(storage, /a\\.owner_id = \\(select auth\\.uid\\(\\)\\)/i, 'Storage owner policies must bind paths to the authenticated ad owner');
+assert.match(storage, /storage\.filename\(name\) ~\* '[^']*mp4\|webm/i, 'Upload paths must use a constrained UUID filename and media extension');
+assert.match(storage, /a\.owner_id = \(select auth\.uid\(\)\)/i, 'Storage owner policies must bind paths to the authenticated ad owner');
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
