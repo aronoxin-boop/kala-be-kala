@@ -51,11 +51,15 @@ ACL صریح برای `anon` و `authenticated` شامل SELECT, UPDATE, USAGE �
 
 ## ۳. مجوزهای پیش‌فرض برای اشیای آینده
 
-در `pg_default_acl`، برای اشیای ساخته‌شده توسط `postgres` در schema `public`، مجوزهای اضافی روی جدول‌های آینده برای نقش‌های API مشاهده شد؛ از جمله TRUNCATE, REFERENCES, TRIGGER, MAINTAIN. برای sequenceها نیز تنظیمات پیش‌فرض جداگانه وجود دارد.
+در snapshot تازه، `current_user = postgres` بود و هر دو جدول برنامه‌ای `ads` و `ad_contacts` نیز مالک `postgres` دارند. در `pg_default_acl` برای اشیای آینده‌ای که `postgres` در schema `public` ایجاد می‌کند، مجوزهای اضافی زیر دیده شد:
 
-برای اشیای ساخته‌شده توسط `supabase_admin` نیز default ACL گسترده‌تری مشاهده شد که شامل مجوزهای CRUD و اجرای function برای نقش‌های API است.
+- جدول‌ها: `TRUNCATE`, `REFERENCES`, `TRIGGER`, `MAINTAIN` برای نقش‌های API.
+- sequenceها: مجوز `UPDATE` برای نقش‌های API.
+- برای functionهای آینده در `public`، ACL ثبت‌شده فقط اجرای مالک (`postgres`) را نشان می‌دهد.
 
-این تنظیمات ممکن است بخشی از پیکربندی مدیریت‌شده Supabase باشند. فعلاً تغییر داده نشوند. ابتدا باید روشن شود کدام مالک واقعاً migrationها و اشیای برنامه را ایجاد می‌کند و تغییر هر default ACL چه اثری بر PostgREST، ابزارهای مدیریتی و migrationهای آتی خواهد داشت. راهکار مطلوب، کمینه‌سازی مجوزها برای مالک واقعی ایجادکننده اشیا و سپس اعطای مجوزهای لازم به‌صورت صریح است.
+برای اشیای ساخته‌شده توسط `supabase_admin` نیز default ACL گسترده‌تری مشاهده شد که شامل CRUD و اجرای function برای نقش‌های API است؛ اما `supabase_admin` یک نقش مدیریتی superuser است و هیچ‌یک از جدول‌های برنامه فعلی را مالک نیست. default ACL این نقش در این مرحله دست‌نخورده می‌ماند.
+
+برای محدودکردن فقط default ACLهای مربوط به `postgres` در `public`، یک پیش‌نویس جداگانه تهیه شده است. این پیش‌نویس هنوز اجرا نشده و فقط مجوزهای اضافی جدول‌ها و sequenceهای آینده را هدف می‌گیرد. پس از اجرا نیز باید مالکیت اشیای جدید و مجوزهای موردنیاز هر جدول/sequence به‌صورت جداگانه آزموده شود.
 
 ## ۴. RLS و policyها
 
@@ -83,7 +87,7 @@ ACL صریح برای `anon` و `authenticated` شامل SELECT, UPDATE, USAGE �
 
 1. snapshot از ACLها، default ACLها، policyها، مالکیت اشیا و migrationها ثبت شد.
 2. پیش‌نویس migration برای محدودکردن مجوزهای جدول‌های فعلی تهیه شده است؛ این migration هنوز اجرا نشده.
-3. default privileges برای `postgres` و `supabase_admin` فعلاً دست‌نخورده بماند تا اثر تغییر روشن شود.
+3. پیش‌نویس جداگانه برای محدودکردن default privileges نقش `postgres` در schema `public` تهیه شده؛ هنوز اجرا نشده است. default ACL نقش مدیریتی `supabase_admin` دست‌نخورده می‌ماند.
 4. مجوز حداقلی هدف: anon فقط SELECT روی `ads`؛ authenticated فقط CRUD موردنیاز که RLS مالکیت را enforce می‌کند؛ `ad_contacts` برای anon بدون مجوز؛ sequence فقط USAGE برای authenticated.
 5. آزمون با anon و دو کاربر آزمایشی مستقل؛ بررسی SELECT/INSERT/UPDATE/DELETE/TRUNCATE و دسترسی Storage.
 6. اجرای Advisor و بازبینی ACLها و policyها پس از اصلاح.
