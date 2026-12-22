@@ -11,8 +11,8 @@ alter table public.listings
 alter table public.listings
   drop constraint if exists listings_title_check,
   drop constraint if exists listings_description_check,
-  drop constraint if exists listings_province_code_check,
-  drop constraint if exists listings_city_code_check,
+  drop constraint if exists listings_province_name_check,
+  drop constraint if exists listings_city_name_check,
   drop constraint if exists listings_offered_item_check;
 
 alter table public.listings
@@ -20,10 +20,10 @@ alter table public.listings
     check (char_length(btrim(title)) between 5 and 100),
   add constraint listings_description_check
     check (char_length(description) <= 3000),
-  add constraint listings_province_code_check
-    check (char_length(btrim(province_code)) between 2 and 60),
-  add constraint listings_city_code_check
-    check (char_length(btrim(city_code)) between 2 and 60),
+  add constraint listings_province_name_check
+    check (char_length(btrim(province_name)) between 2 and 60),
+  add constraint listings_city_name_check
+    check (char_length(btrim(city_name)) between 2 and 60),
   add constraint listings_offered_item_check
     check (char_length(btrim(offered_item)) between 2 and 160);
 
@@ -31,7 +31,7 @@ alter table public.listings
 revoke insert on table public.listings, public.listing_wants,
   public.listing_cash_terms from public, anon, authenticated;
 revoke insert (owner_id, category_id, title, offered_item, description,
-  province_code, city_code, status) on public.listings from authenticated;
+  province_name, city_name, status) on public.listings from authenticated;
 revoke insert (listing_id, category_id, want_type, description, priority)
   on public.listing_wants from authenticated;
 revoke insert (listing_id, direction, amount_minor, currency_code)
@@ -110,7 +110,7 @@ begin
 
   insert into public.listings (
     owner_id, category_id, title, offered_item, description,
-    province_code, city_code, status, published_at, deleted_at
+    province_name, city_name, status, published_at, deleted_at
   ) values (
     v_user_id, v_category_id, btrim(p_title), btrim(p_offered_item),
     p_description, btrim(p_province), btrim(p_city), 'draft', null, null
