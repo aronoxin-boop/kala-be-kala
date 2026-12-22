@@ -118,6 +118,19 @@ Deno.serve(async (req: Request) => {
     const { data: authData, error: authError } = await admin.auth.getUser(bearer[1]);
     if (authError || !authData.user) return json(401, { error: "unauthorized" }, origin, allowedOrigins);
 
+    // Consume an atomic per-user quota only after Auth has verified the JWT.
+    // This does not trust caller-supplied identity or spoofable IP headers.
+    const { data: quotaAllowed, error: quotaError } = await admin.rpc(
+      "consume_ad_media_delete_quota",
+      { p_user_id: authData.user.id },
+    );
+    if (quotaError) return json(503, { error: "media_delete_temporarily_unavailable" }, origin, allowedOrigins);
+    if (quotaAllowed !== true) {
+      const limited = json(429, { error: "rate_limit_exceeded" }, origin, allowedOrigins);
+      limited.headers.set("Retry-After", "60");
+      return limited;
+    }
+
     // The claim RPC verifies owner + draft status and changes state to deleting.
     // It is retryable: if Storage deletion succeeded but final DB cleanup failed,
     // the same owner can retry and finish the operation.
