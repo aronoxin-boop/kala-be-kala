@@ -102,3 +102,14 @@ test("rejects fractional and unsafe cash amounts before Auth or RPC", async () =
     assert.equal(calls.length, 0);
   }
 });
+
+
+test("fails closed when media is selected but upload is not implemented", async () => {
+  const { client, calls } = fakeClient();
+  const file = { type: "image/jpeg", size: 1024, name: "photo.jpg" };
+  await assert.rejects(
+    () => createListingDraftService(client).createDraft({ ...valid, files: [file] }),
+    /آپلود عکس و ویدئو هنوز فعال نشده/,
+  );
+  assert.deepEqual(calls, []);
+});
