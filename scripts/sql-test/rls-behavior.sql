@@ -17,7 +17,7 @@ SELECT id AS a_ad_id FROM public.ads WHERE title='A draft'
 
 -- Anonymous users see no drafts and cannot read contact data or private objects.
 SET SESSION AUTHORIZATION anon;
-DO $$$
+DO $$
 DECLARE n integer;
 BEGIN
   SELECT count(*) INTO n FROM public.ads WHERE status='draft';
@@ -34,7 +34,7 @@ RESET SESSION AUTHORIZATION;
 -- Diagnostic assertions below intentionally fail with role/RLS context when isolation is incorrect.
 SET SESSION AUTHORIZATION authenticated;
 SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
-DO $$$
+DO $$
 DECLARE n integer;
 BEGIN
   -- Earlier RPC tests intentionally create additional draft ads. Assert visibility
@@ -82,7 +82,7 @@ VALUES ('ad-media',
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 
 -- A cannot directly delete an object after it has been finalized into metadata.
-DO $$$
+DO $$
 DECLARE n integer;
 BEGIN
   DELETE FROM storage.objects
@@ -92,7 +92,7 @@ BEGIN
   IF n <> 0 THEN RAISE EXCEPTION 'A unexpectedly deleted finalized media'; END IF;
 END $$;
 
-DO $$$
+DO $$
 BEGIN
   BEGIN
     INSERT INTO storage.objects (bucket_id,name,owner_id)
