@@ -11,6 +11,10 @@ INSERT INTO public.ads (title,status,owner_id) VALUES
   ('B draft','draft','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
   ('Public active','active','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
+-- Capture the fixture's generated ID; earlier SQL tests may have consumed ID 1.
+SELECT id AS a_ad_id FROM public.ads WHERE title='A draft'
+  AND owner_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' ORDER BY id DESC LIMIT 1 \gset
+
 -- Anonymous users see no drafts and cannot read contact data or private objects.
 SET SESSION AUTHORIZATION anon;
 DO $$
@@ -43,9 +47,9 @@ BEGIN
   IF n <> 0 THEN
     RAISE EXCEPTION 'A can see B private fixture draft (count=%)', n;
   END IF;
-  UPDATE public.ads SET title='A updated title' WHERE id=1;
+  UPDATE public.ads SET title='A updated title' WHERE id=:'a_ad_id';
   BEGIN
-    UPDATE public.ads SET status='active' WHERE id=1;
+    UPDATE public.ads SET status='active' WHERE id=:'a_ad_id';
     RAISE EXCEPTION 'A unexpectedly updated status';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -60,7 +64,7 @@ END $$;
 -- A may upload only to its own draft ad folder.
 INSERT INTO storage.objects (bucket_id,name,owner_id)
 VALUES ('ad-media',
-        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/1/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg',
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/' || :'a_ad_id' || '/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg',
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 
 -- A cannot directly delete an object after it has been finalized into metadata.
@@ -94,12 +98,12 @@ DO $$
 DECLARE n integer;
 BEGIN
   SELECT count(*) INTO n FROM storage.objects
-  WHERE name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/1/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg';
+  WHERE name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/' || :'a_ad_id' || '/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg';
   IF n <> 0 THEN RAISE EXCEPTION 'B can read A private object'; END IF;
   BEGIN
     INSERT INTO storage.objects (bucket_id,name,owner_id)
     VALUES ('ad-media',
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/1/ffffffff-ffff-4fff-8fff-ffffffffffff.jpg',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/' || :'a_ad_id' || '/ffffffff-ffff-4fff-8fff-ffffffffffff.jpg',
       'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
     RAISE EXCEPTION 'B unexpectedly uploaded into A folder';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
