@@ -45,7 +45,7 @@ select public.create_listing_draft(
 ) as a_listing_id \gset
 select set_config('test.a_listing_id', :'a_listing_id', false);
 
-do $
+do $$
 declare
   v_count integer;
   v_owner uuid;
@@ -99,7 +99,7 @@ end $$;
 reset session authorization;
 select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
 
-do $
+do $$
 declare
   v_before integer;
   v_after integer;
