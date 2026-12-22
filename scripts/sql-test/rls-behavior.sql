@@ -133,4 +133,31 @@ BEGIN
 END $$;
 RESET SESSION AUTHORIZATION;
 
+-- Verify legacy column-level ACLs were removed, not just table-level grants.
+RESET SESSION AUTHORIZATION;
+DO $
+BEGIN
+  IF has_column_privilege('anon','public.ads','status','UPDATE') THEN
+    RAISE EXCEPTION 'anon retains UPDATE on ads.status';
+  END IF;
+  IF has_column_privilege('authenticated','public.ads','status','UPDATE') THEN
+    RAISE EXCEPTION 'authenticated retains UPDATE on ads.status';
+  END IF;
+  IF has_column_privilege('authenticated','public.ads','owner_id','UPDATE') THEN
+    RAISE EXCEPTION 'authenticated retains UPDATE on ads.owner_id';
+  END IF;
+  IF has_column_privilege('anon','public.ads','owner_id','SELECT') THEN
+    RAISE EXCEPTION 'anon can read ads.owner_id';
+  END IF;
+  IF has_column_privilege('anon','public.ads','title','INSERT') THEN
+    RAISE EXCEPTION 'anon retains INSERT on ads.title';
+  END IF;
+  IF NOT has_column_privilege('authenticated','public.ads','title','UPDATE') THEN
+    RAISE EXCEPTION 'authenticated lost permitted title UPDATE';
+  END IF;
+  IF has_table_privilege('anon','public.ad_contacts','SELECT') THEN
+    RAISE EXCEPTION 'anon can read ad_contacts';
+  END IF;
+END $;
+
 SELECT 'Two-user ads and Storage RLS behavior tests passed in isolated PostgreSQL.' AS result;
