@@ -158,6 +158,7 @@ textarea {
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
     let mediaUrls=[];
     let marketplace=null;
+    let stopWatchingAuth=()=>{};
     function showState(message){adsList.replaceChildren();const box=document.createElement('div');box.className='state';box.textContent=message;adsList.appendChild(box);}
     function addText(parent,tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value||'';parent.appendChild(el);return el;}
     try {
@@ -180,7 +181,7 @@ textarea {
           accountStatus.textContent='خروج انجام نشد؛ دوباره تلاش کن.';
         } finally { signOutButton.disabled=false; }
       });
-      const stopWatchingAuth=watchAuthSession(authService,state=>{
+      stopWatchingAuth=watchAuthSession(authService,state=>{
         if(state.status==='loading') accountStatus.textContent='وضعیت حساب: در حال بررسی…';
         else if(state.status==='error') accountStatus.textContent='وضعیت حساب فعلاً قابل دریافت نیست.';
         else if(state.user) {
@@ -210,7 +211,7 @@ textarea {
     adForm.addEventListener('input',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
     adForm.addEventListener('change',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
     adForm.addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;form.querySelectorAll('[required]').forEach(field=>{field.setCustomValidity(field.value.trim()===''?'این فیلد را با مقدار معتبر پر کن.':'');});if(!form.reportValidity())return;const wants=[...document.querySelectorAll('.wanted-input')].map(x=>x.value.trim()).filter(Boolean);const dir=document.getElementById('cashDirection').value,amount=document.getElementById('cashAmount').value;const data={title:document.getElementById('adTitle').value.trim(),category:document.getElementById('adCategory').value,offered:document.getElementById('adOffered').value.trim(),wants,description:document.getElementById('adDescription').value.trim(),city:document.getElementById('adCity').value.trim(),province:document.getElementById('adProvince').value.trim(),cash:dir==='none'?'بدون مابه‌التفاوت':(dir==='pay'?'پرداخت ':'دریافت ')+Number(amount).toLocaleString('fa-IR')+' تومان',files:[...document.getElementById('mediaFiles').files].map(x=>x.name)};const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=false;addText(preview,'span','tag',data.category);addText(preview,'h3','',data.title);addText(preview,'p','','دارایی: '+data.offered);addText(preview,'p','','خواسته‌ها: '+wants.join('، '));if(data.description)addText(preview,'p','',data.description);addText(preview,'p','','موقعیت: '+data.city+'، '+data.province);addText(preview,'p','','مابه‌التفاوت: '+data.cash);if(data.files.length)addText(preview,'p','','فایل‌های انتخاب‌شده: '+data.files.length+' مورد ('+data.files.join('، ')+')');const msg=document.getElementById('formMessage');msg.textContent='پیش‌نمایش آماده شد؛ اطلاعات هنوز ذخیره یا منتشر نشده‌اند. اتصال امن ثبت آگهی در مرحله بعد انجام می‌شود.';msg.style.cssText='color:#087f78;margin-top:15px;font-weight:bold';preview.scrollIntoView({behavior:'smooth',block:'nearest'});});
-    window.addEventListener('beforeunload',()=>{mediaUrls.forEach(URL.revokeObjectURL);marketplace?.destroy();});
+    window.addEventListener('beforeunload',()=>{mediaUrls.forEach(URL.revokeObjectURL);stopWatchingAuth();marketplace?.destroy();});
   </script>
 </body>
 </html>
