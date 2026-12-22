@@ -104,3 +104,18 @@ Bucket را با SQL نسازید و جدول‌های داخلی `storage.bucke
 - Deno type-check و unit tests: https://github.com/aronoxin-boop/kala-be-kala/actions/runs/50938422244
 
 **وضعیت اجرا:** تمام فایل‌های فوق همچنان draft یا کد deploy‌نشده روی شاخه آزمایشی‌اند. هیچ migration، bucket، policy، secret، Auth setting یا Edge Function روی پروژه اصلی اجرا/تغییر داده نشده است.
+
+
+## به‌روزرسانی ۲۲ دسامبر ۲۰۲۶ — حذف رسانه، orphan cleanup و quota
+
+این بخش، وضعیت قدیمی‌تر همین سند درباره «هنوز پیاده‌سازی نشده» را به‌روز می‌کند:
+
+- draft 007 حذف امن رسانه را اضافه کرده است: claim پیش از حذف Storage، وضعیت `deleting` برای جلوگیری از صدور signed URL، حذف فایل فقط از Storage API، تکمیل metadata پس از حذف موفق و امکان retry کنترل‌شده.
+- draft 007 همچنین صف پایدار پاک‌سازی فایل‌های orphan را با مهلت ۲۴ ساعت، batch محدود، lease، retry و قفل همزمانی اضافه کرده است. زمان‌بندی Cron هنوز فعال نشده و هیچ job زنده‌ای اجرا نمی‌شود.
+- draft 008 جدول خصوصی quota حذف رسانه و RPC اتمیک `consume_ad_media_delete_quota` را اضافه می‌کند. تابع Edge پس از تأیید JWT، سقف ۱۰ درخواست در هر پنجره ثابت یک‌دقیقه‌ای برای هر کاربر را مصرف می‌کند؛ درخواست یازدهم 429 و `Retry-After: 60` دریافت می‌کند.
+- تست SQL در PostgreSQL 17 محدودیت ۱۰/۱۱ درخواست و مستقل‌بودن quota دو کاربر را بررسی کرده است.
+- CORS تابع `finalize-ad-media` از wildcard به allowlist دقیق `ALLOWED_ORIGINS` تغییر کرده است. مقدار واقعی origin تا انتخاب میزبان نهایی تنظیم نشده و تابع بدون allowlist با حالت fail-closed متوقف می‌شود.
+- SQL CI شامل draftهای 004 تا 008، تست‌های finalization، deletion، orphan queue، quota و RLS است. این آزمون‌ها موفق‌اند، اما هنوز جایگزین آزمون یکپارچه با پروژه واقعی Supabase نیستند.
+- rate limit مبتنی بر IP برای endpoint عمومی تحویل رسانه هنوز پیاده‌سازی نشده است؛ استفاده از هدرهای IP قابل جعل ممنوع است. انتخاب gateway/WAF یا شمارنده توزیع‌شده و جلوگیری از دور زدن endpoint مستقیم Supabase همچنان مانع انتشار است.
+
+**آخرین وضعیت:** همه موارد بالا فقط در شاخه `architecture/blueprint-v1` هستند. هیچ migration، bucket، policy، secret، Auth setting، Edge Function یا Cron روی پروژه زنده اجرا/فعال نشده است.
