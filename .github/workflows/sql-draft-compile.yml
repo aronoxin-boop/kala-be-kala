@@ -57,3 +57,30 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/media-limit-behavior.sql
+      - name: Verify concurrent media uploads cannot exceed eight
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          AD_ID="$(docker exec "$POSTGRES_CONTAINER_ID" psql -Atq -U postgres -d kala_test -c "INSERT INTO public.ads(title,status,owner_id) VALUES ('Concurrent media cap','draft','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') RETURNING id")"
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -v ad_id="$AD_ID" -U postgres -d kala_test < scripts/sql-test/media-concurrency-setup.sql
+          set +e
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -v ad_id="$AD_ID" -U postgres -d kala_test < scripts/sql-test/media-concurrent-insert.sql > /tmp/media-a.log 2>&1 &
+          PID_A=$!
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -v ad_id="$AD_ID" -U postgres -d kala_test < scripts/sql-test/media-concurrent-insert.sql > /tmp/media-b.log 2>&1 &
+          PID_B=$!
+          wait "$PID_A"; STATUS_A=$?
+          wait "$PID_B"; STATUS_B=$?
+          set -e
+          if [[ "$STATUS_A" -eq "$STATUS_B" ]]; then
+            cat /tmp/media-a.log /tmp/media-b.log
+            echo "Expected exactly one concurrent media insert to succeed and one to be rejected"
+            exit 1
+          fi
+          COUNT="$(docker exec "$POSTGRES_CONTAINER_ID" psql -Atq -U postgres -d kala_test -c "SELECT count(*) FROM public.ad_media WHERE ad_id=$AD_ID")"
+          if [[ "$COUNT" != "8" ]]; then
+            echo "Expected exactly 8 media rows after concurrent inserts; got $COUNT"
+            cat /tmp/media-a.log /tmp/media-b.log
+            exit 1
+          fi
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -v ad_id="$AD_ID" -U postgres -d kala_test < scripts/sql-test/media-concurrency-verify.sql
