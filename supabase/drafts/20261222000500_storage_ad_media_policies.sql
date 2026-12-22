@@ -68,7 +68,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog
 as $predicate$
   select exists (
     select 1
