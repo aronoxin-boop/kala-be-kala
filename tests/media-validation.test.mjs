@@ -35,6 +35,6 @@ test("rejects empty, unknown, and malformed file metadata", () => {
   assert.equal(validateMediaFiles([null]).code, "unsupported_file");
 });
 
-test("rejects non-iterable input safely", () => {
-  assert.equal(validateMediaFiles({ length: -1 }).code, "invalid_input");
+test("rejects malformed iterable input safely", () => {
+  assert.equal(validateMediaFiles({ [Symbol.iterator]: 1 }).code, "invalid_input");
 });
