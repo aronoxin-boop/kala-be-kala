@@ -27,8 +27,8 @@ END $$;
 RESET ROLE;
 
 -- User A sees its own draft, can edit content, but cannot publish or change status.
-SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 DO $$
 DECLARE n integer;
 BEGIN
@@ -79,8 +79,8 @@ END $$;
 RESET ROLE;
 
 -- User B cannot see or read A's private object and cannot upload into A's folder.
-SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 DO $$
 DECLARE n integer;
 BEGIN
