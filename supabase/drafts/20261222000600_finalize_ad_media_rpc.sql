@@ -3,8 +3,11 @@
 -- Requires public.ad_media from draft 004 and the service_role grant defined there.
 -- This function does NOT inspect Storage bytes. The Edge Function must validate
 -- the authenticated JWT, Storage object existence/metadata and file signature first.
+-- The service role needs read access to ads for the ownership/status row lock.
 
 begin;
+
+grant select on public.ads to service_role;
 
 create or replace function public.finalize_ad_media(
   p_owner_id uuid,
