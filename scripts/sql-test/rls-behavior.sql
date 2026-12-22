@@ -135,7 +135,7 @@ RESET SESSION AUTHORIZATION;
 
 -- Verify legacy column-level ACLs were removed, not just table-level grants.
 RESET SESSION AUTHORIZATION;
-DO $
+DO $$
 BEGIN
   IF has_column_privilege('anon','public.ads','status','UPDATE') THEN
     RAISE EXCEPTION 'anon retains UPDATE on ads.status';
@@ -158,6 +158,6 @@ BEGIN
   IF has_table_privilege('anon','public.ad_contacts','SELECT') THEN
     RAISE EXCEPTION 'anon can read ad_contacts';
   END IF;
-END $;
+END $$;
 
 SELECT 'Two-user ads and Storage RLS behavior tests passed in isolated PostgreSQL.' AS result;
