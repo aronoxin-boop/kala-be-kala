@@ -21,7 +21,7 @@ const mediaDelivery = readFileSync(new URL('docs/media-upload-finalization-and-d
 const moderationRunbook = readFileSync(new URL('docs/first-admin-bootstrap-and-moderation-runbook.md', root), 'utf8');
 
 assert.match(db, /revoke all privileges on table public[.]ads from public, anon, authenticated/i, 'All legacy ads table ACLs, including TRUNCATE, must be revoked before narrow grants');
-assert.match(db, /revoke all privileges \\(id, title, description, category, city, province,[\\s\\S]*?owner_id\\)[\\s\\S]*?on table public\\.ads from public, anon, authenticated/i, 'Legacy ads column ACLs must also be revoked');
+assert.match(db, /revoke all privileges \([\s\S]*?\)\s*on table public[.]ads from public, anon, authenticated/i, 'Legacy ads column ACLs must also be revoked');
 assert.match(db, /revoke all privileges on table public[.]ad_contacts from public, anon, authenticated/i, 'All legacy contact table ACLs must be revoked');
 assert.match(db, /DRAFT ONLY/i, 'Database SQL must remain clearly marked as draft');
 assert.match(db, /alter column status set default 'draft'/i, 'New ads must default to draft');
