@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
-import { parseAllowedOrigins } from "../_shared/media-delivery.ts";
+import { isJsonContentType, parseAllowedOrigins } from "../_shared/media-delivery.ts";
 
 const BUCKET = "ad-media";
 const UUID_PATTERN =
@@ -90,6 +90,9 @@ Deno.serve(async (req: Request) => {
     });
   }
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" }, origin, allowedOrigins);
+  if (!isJsonContentType(req.headers.get("content-type"))) {
+    return json(415, { error: "unsupported_media_type" }, origin, allowedOrigins);
+  }
   const authorization = req.headers.get("authorization") ?? "";
   const bearer = authorization.match(/^Bearer\s+(.+)$/i);
   if (!bearer) return json(401, { error: "unauthorized" }, origin, allowedOrigins);
