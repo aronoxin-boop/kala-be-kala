@@ -118,6 +118,20 @@ begin
   exception when unique_violation then
     null;
   end;
+
+  for i in 1..20 loop
+    if not public.consume_ad_media_finalize_quota(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
+    ) then
+      raise exception 'Quota rejected request % before reaching the limit', i;
+    end if;
+  end loop;
+
+  if public.consume_ad_media_finalize_quota(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
+  ) then
+    raise exception 'Quota accepted a 21st request in the same minute';
+  end if;
 end
 $$;
 
