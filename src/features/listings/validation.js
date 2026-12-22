@@ -74,7 +74,7 @@ export function validateListingDraft(input = {}) {
     }
   } else {
     cashAmount = Number(rawAmount);
-    if (!Number.isSafeInteger(cashAmount) || cashAmount <= 0) {
+    if (!Number.isSafeInteger(cashAmount) || cashAmount <= 0 || !Number.isSafeInteger(cashAmount * 10)) {
       errors.cashAmount = "مبلغ مابه‌التفاوت باید عدد صحیح و مثبت باشد.";
     }
   }
