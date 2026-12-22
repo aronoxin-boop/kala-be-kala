@@ -17,11 +17,14 @@ export function createProfileService(client) {
   }
 
   return Object.freeze({
-    async ensureCurrentUserProfile({ displayName } = {}) {
+    async ensureCurrentUserProfile({ displayName, expectedUserId } = {}) {
       const { data, error } = await client.auth.getUser();
       if (error) throw error;
       const user = data?.user;
       if (!user?.id) throw new Error("برای ساخت پروفایل ابتدا وارد حساب شو.");
+      if (expectedUserId && expectedUserId !== user.id) {
+        throw new Error("حساب کاربری تغییر کرده است؛ دوباره تلاش کن.");
+      }
 
       const existing = await client.from("profiles")
         .select("id")
