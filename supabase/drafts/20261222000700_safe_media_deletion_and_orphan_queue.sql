@@ -23,7 +23,7 @@ create or replace function public.claim_ad_media_delete(
 returns text
 language plpgsql
 security invoker
-set search_path = pg_catalog, public
+set search_path = pg_catalog
 as $claim$
 declare
   v_path text;
@@ -70,7 +70,7 @@ create or replace function public.finish_ad_media_delete(
 returns boolean
 language plpgsql
 security invoker
-set search_path = pg_catalog, public
+set search_path = pg_catalog
 as $finish$
 declare
   v_deleted integer;
@@ -95,7 +95,7 @@ create or replace function public.release_ad_media_delete(
 returns boolean
 language plpgsql
 security invoker
-set search_path = pg_catalog, public
+set search_path = pg_catalog
 as $release$
 declare
   v_updated integer;
@@ -137,7 +137,7 @@ create or replace function kala_private.claim_ad_media_orphans(p_limit integer d
 returns table(storage_path text)
 language plpgsql
 security definer
-set search_path = pg_catalog, public, storage, kala_private
+set search_path = pg_catalog, storage, kala_private
 as $orphans$
 begin
   if p_limit is null or p_limit < 1 or p_limit > 100 then
@@ -185,7 +185,7 @@ create or replace function kala_private.complete_ad_media_orphan(p_storage_path 
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, kala_private
+set search_path = pg_catalog
 as $complete$
 declare
   v_count integer;
@@ -201,7 +201,7 @@ create or replace function kala_private.release_ad_media_orphan(p_storage_path t
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, kala_private
+set search_path = pg_catalog
 as $release$
 declare
   v_count integer;
@@ -229,7 +229,7 @@ create or replace function public.claim_ad_media_orphans(p_limit integer default
 returns table(storage_path text)
 language sql
 security invoker
-set search_path = pg_catalog, kala_private
+set search_path = pg_catalog
 as $wrapper$
   select * from kala_private.claim_ad_media_orphans(p_limit)
 $wrapper$;
@@ -238,7 +238,7 @@ create or replace function public.complete_ad_media_orphan(p_storage_path text)
 returns boolean
 language sql
 security invoker
-set search_path = pg_catalog, kala_private
+set search_path = pg_catalog
 as $wrapper$
   select kala_private.complete_ad_media_orphan(p_storage_path)
 $wrapper$;
@@ -247,7 +247,7 @@ create or replace function public.release_ad_media_orphan(p_storage_path text)
 returns boolean
 language sql
 security invoker
-set search_path = pg_catalog, kala_private
+set search_path = pg_catalog
 as $wrapper$
   select kala_private.release_ad_media_orphan(p_storage_path)
 $wrapper$;
@@ -271,7 +271,7 @@ create or replace function public.finalize_ad_media(
 returns uuid
 language plpgsql
 security invoker
-set search_path = pg_catalog, public, kala_private
+set search_path = pg_catalog
 as $finalize$
 declare
   v_ad_owner uuid;
