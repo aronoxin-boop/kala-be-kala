@@ -34,6 +34,7 @@ test("creates a draft through exactly one atomic RPC", async () => {
   assert.equal(calls.length, 2);
   assert.equal(calls[1][1], "create_listing_draft");
   assert.equal(calls[1][2].p_cash_direction, "none");
+  assert.equal(calls[1][2].p_category_slug, "digital");
   assert.equal("p_owner_id" in calls[1][2], false);
   assert.equal("p_status" in calls[1][2], false);
 });
