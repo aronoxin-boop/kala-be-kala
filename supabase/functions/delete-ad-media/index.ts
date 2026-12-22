@@ -30,17 +30,46 @@ function secretKey(): string {
   return legacy;
 }
 
+async function readLimitedBody(req: Request, maxBytes: number): Promise<string | null> {
+  if (!req.body) return null;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   const authorization = req.headers.get("authorization") ?? "";
   const bearer = authorization.match(/^Bearer\s+(.+)$/i);
   if (!bearer) return json(401, { error: "unauthorized" });
 
+  const rawBody = await readLimitedBody(req, 1024);
+  if (!rawBody) return json(400, { error: "invalid_request" });
   let body: unknown;
   try {
-    const raw = await req.text();
-    if (raw.length > 1024) return json(413, { error: "request_too_large" });
-    body = JSON.parse(raw);
+    body = JSON.parse(rawBody);
   } catch {
     return json(400, { error: "invalid_request" });
   }
