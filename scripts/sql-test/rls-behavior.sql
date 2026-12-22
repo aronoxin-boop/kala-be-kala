@@ -55,7 +55,7 @@ VALUES ('ad-media',
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 
 -- A cannot directly delete an object after it has been finalized into metadata.
-DO $
+DO $$
 DECLARE n integer;
 BEGIN
   DELETE FROM storage.objects
@@ -63,9 +63,9 @@ BEGIN
     AND name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg';
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n <> 0 THEN RAISE EXCEPTION 'A unexpectedly deleted finalized media'; END IF;
-END $;
+END $$;
 
-DO $
+DO $$
 BEGIN
   BEGIN
     INSERT INTO storage.objects (bucket_id,name,owner_id)
