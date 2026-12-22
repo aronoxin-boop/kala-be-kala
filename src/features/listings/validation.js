@@ -48,7 +48,7 @@ export function validateListingDraft(input = {}) {
   const category = clean(input.category);
   const province = clean(input.province);
   const city = clean(input.city);
-  const offeredItem = clean(input.offeredItem ?? input.offered_item);
+  const offeredItem = clean(input.offeredItem ?? input.offered_item ?? input.offered);
   const description = clean(input.description);
   const wants = Array.isArray(input.wants)
     ? input.wants.map(clean).filter(Boolean)
