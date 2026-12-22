@@ -7,7 +7,9 @@
 
 begin;
 
-grant select on public.ads to service_role;
+-- SELECT FOR UPDATE also requires UPDATE privilege in PostgreSQL. This grant
+-- is limited to the already-privileged service_role and is never granted to clients.
+grant select, update on public.ads to service_role;
 
 create or replace function public.finalize_ad_media(
   p_owner_id uuid,
