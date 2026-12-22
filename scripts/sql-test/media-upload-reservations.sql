@@ -85,7 +85,7 @@ begin
   begin
     perform public.finalize_ad_media(
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
-      7901,
+      7901::bigint,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7901/22222222-2222-4222-8222-222222222222.jpg',
       'image/jpeg', 1024::bigint, 1::smallint
     );
