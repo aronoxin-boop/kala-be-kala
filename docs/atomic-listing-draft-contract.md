@@ -1,6 +1,6 @@
 # Atomic listing-draft creation: implementation contract
 
-Status: client adapter and tests are draft-only. No SQL function is installed and the live form is not wired.
+Status: client adapter and unit tests exist on the protected development branch. The live form intentionally remains preview-only: no SQL function is installed in the live Supabase project, and the listing schema is not deployed.
 
 ## Required server contract
 
@@ -35,8 +35,8 @@ The initial phase-1 draft granted direct INSERT on parent and child tables. The 
 - It inserts only `id` and a validated display name; it never accepts a caller-provided user ID or role.
 - The existing `profiles_owner_insert` RLS policy requires `auth.uid() = id`; the current schema grants only the profile columns needed for this insert.
 - A duplicate-key response is treated as a concurrent first-login/profile creation and does not overwrite the existing profile.
-- Profile bootstrap is not yet wired to an Auth callback or UI. A missing display name requires a user-provided name; Google metadata is only a suggested display name, not a trusted identity/role claim.
+- Profile bootstrap is wired to the current Auth-state callback and account UI. A missing display name requires a user-provided name; Google metadata is only a suggested display name, not a trusted identity/role claim. Auth provider sign-in is still unavailable until the provider and exact redirect URLs are configured.
 
 ## Client adapter
 
-`src/services/listing-drafts.js` validates locally, confirms a signed-in user via Auth, and invokes exactly one RPC. It does not write tables directly, and it does not send owner_id or status. It is intentionally not wired into the live UI until the server function exists.
+`src/services/listing-drafts.js` validates locally, confirms a signed-in user via Auth, and invokes exactly one RPC. It does not write tables directly, and it does not send owner_id or status. It is intentionally not wired into the live UI until the server function and required schema are installed and verified in a non-production environment, then explicitly enabled.
