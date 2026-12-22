@@ -84,6 +84,7 @@ assert.match(finalizeTest, /Oversized metadata was unexpectedly accepted/i, 'The
 
 
 assert.match(finalizeEdge, /auth\.getUser\(bearer\[1\]\)/, 'The Edge Function must verify the caller JWT with Auth');
+assert.match(finalizeEdge, /pathBelongsToUser\(input\.storagePath, user\.id, input\.adId\)/, 'The Edge Function must reject foreign paths before privileged Storage signing');
 assert.match(finalizeEdge, /createSignedUrl\(storagePath, SIGNED_URL_TTL_SECONDS\)/, 'The Edge Function must use a short-lived signed URL for private object inspection');
 assert.match(finalizeEdge, /Range: `bytes=0-\$\{HEADER_RANGE_END\}`/, 'The Edge Function must inspect only a bounded byte range');
 assert.match(finalizeEdge, /response\.status !== 206/, 'The Edge Function must reject Storage responses that ignore byte-range requests');
