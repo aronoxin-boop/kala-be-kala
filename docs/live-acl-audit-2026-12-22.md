@@ -43,7 +43,7 @@ The following branch files now revoke both table-level and column-level grants b
 - `supabase/drafts/20261222000100_harden_existing_table_grants.sql`
 - `supabase/drafts/20261222000400_harden_ads_and_add_ad_media.sql`
 
-The 004 draft keeps `status` available for INSERT only so the RLS insert policy can enforce `status = 'draft'`; it deliberately grants no client UPDATE on `status` or `owner_id`. It also narrows owner deletion to be reviewed separately before production use.
+The 004 draft keeps `status` available for INSERT only so the RLS insert policy can enforce `status = 'draft'`; it deliberately grants no client UPDATE on `status` or `owner_id`. Owner deletion is still governed by the existing delete policy and must be reviewed with the media-cleanup/archive flow before production use.
 
 PostgreSQL documents that table-level and column-level privileges are separate, and that column-level privileges must be explicitly revoked. See:
 - https://www.postgresql.org/docs/17/sql-revoke.html
