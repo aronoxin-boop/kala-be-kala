@@ -28,6 +28,15 @@ The initial phase-1 draft granted direct INSERT on parent and child tables. The 
 - The SQL test covers anon execute denial, direct INSERT denial, A/B isolation, missing profile, inactive category, 0/6 wants, malformed cash terms, and rollback when a child insert fails.
 - This is still draft-only; compile and behavioral CI must pass before any live schema change.
 
+## Profile bootstrap after Auth
+
+- New client adapter: `src/services/profiles.js`.
+- It calls `auth.getUser()` and derives the profile primary key only from the verified Auth user.
+- It inserts only `id` and a validated display name; it never accepts a caller-provided user ID or role.
+- The existing `profiles_owner_insert` RLS policy requires `auth.uid() = id`; the current schema grants only the profile columns needed for this insert.
+- A duplicate-key response is treated as a concurrent first-login/profile creation and does not overwrite the existing profile.
+- Profile bootstrap is not yet wired to an Auth callback or UI. A missing display name requires a user-provided name; Google metadata is only a suggested display name, not a trusted identity/role claim.
+
 ## Client adapter
 
 `src/services/listing-drafts.js` validates locally, confirms a signed-in user via Auth, and invokes exactly one RPC. It does not write tables directly, and it does not send owner_id or status. It is intentionally not wired into the live UI until the server function exists.
