@@ -53,8 +53,8 @@ create table if not exists public.listings (
   title text not null check (char_length(btrim(title)) between 5 and 100),
   offered_item text not null check (char_length(btrim(offered_item)) between 2 and 160),
   description text not null check (char_length(description) <= 3000),
-  province_code text not null check (char_length(btrim(province_code)) between 2 and 60),
-  city_code text not null check (char_length(btrim(city_code)) between 2 and 60),
+  province_name text not null check (char_length(btrim(province_name)) between 2 and 60),
+  city_name text not null check (char_length(btrim(city_name)) between 2 and 60),
   status text not null default 'draft'
     check (status in ('draft','pending_review','active','paused','reserved','completed','rejected','archived')),
   published_at timestamptz,
@@ -97,7 +97,7 @@ create index if not exists listings_category_feed_idx
   on public.listings (category_id, published_at desc, id desc)
   where status = 'active' and deleted_at is null;
 create index if not exists listings_location_feed_idx
-  on public.listings (province_code, city_code, published_at desc)
+  on public.listings (province_name, city_name, published_at desc)
   where status = 'active' and deleted_at is null;
 create index if not exists listings_owner_created_idx
   on public.listings (owner_id, created_at desc);
@@ -163,16 +163,16 @@ grant update (display_name, avatar_path, bio)
 grant select (id, slug, name_fa, parent_id, is_active, sort_order)
   on public.categories to anon, authenticated;
 
-grant select (id, category_id, title, offered_item, description, province_code, city_code,
+grant select (id, category_id, title, offered_item, description, province_name, city_name,
               status, published_at, expires_at, created_at, updated_at, deleted_at)
   on public.listings to anon, authenticated;
 -- RLS policies on child tables query these columns in public.listings.
 -- owner_id is available only to authenticated callers; deleted_at is needed
 -- by the public visibility predicate. RLS still filters which rows are visible.
 grant select (owner_id) on public.listings to authenticated;
-grant insert (owner_id, category_id, title, description, province_code, city_code, status)
+grant insert (owner_id, category_id, title, description, province_name, city_name, status)
   on public.listings to authenticated;
-grant update (category_id, title, description, province_code, city_code, expires_at)
+grant update (category_id, title, description, province_name, city_name, expires_at)
   on public.listings to authenticated;
 
 grant select (id, listing_id, category_id, want_type, description, priority, created_at)
