@@ -42,6 +42,16 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261222000500_storage_ad_media_policies.sql
+      - name: Compile atomic media finalization RPC
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261222000600_finalize_ad_media_rpc.sql
+      - name: Test atomic media finalization and idempotent retries
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/media-finalize-rpc.sql
       - name: Verify effective privileges and policies
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
