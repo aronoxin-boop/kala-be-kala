@@ -117,3 +117,14 @@
 - این ماژول هنوز به Edge Function متصل نشده و هیچ Storage object را نمی‌خواند، هیچ ردیف DB نمی‌نویسد و هیچ signed URL نمی‌سازد.
 - CI مستقل Deno برای اجرای تست‌ها اضافه شده است. نتیجه CI باید قبل از اتصال ماژول به endpoint بررسی شود.
 - وابستگی تست به ماژول remote حذف شده تا تست با `--deny-net` قابل اجرا باشد.
+
+
+## 11. RPC اتمیک نهایی‌سازی (پیش‌نویس SQL)
+
+- پیش‌نویس `supabase/drafts/20261222000600_finalize_ad_media_rpc.sql` تابع `public.finalize_ad_media` را اضافه می‌کند.
+- تابع با `SECURITY INVOKER` اجرا می‌شود، نه `SECURITY DEFINER`؛ اجرای آن فقط به `service_role` داده می‌شود و برای `anon/authenticated` صریحاً revoke شده است.
+- تابع ردیف آگهی را `FOR UPDATE` قفل می‌کند، مالکیت و draft بودن را در همان تراکنش بررسی می‌کند، سپس metadata را درج می‌کند. این قفل، درج رسانه را با تغییر هم‌زمان وضعیت آگهی serialize می‌کند.
+- retry با همان مسیر و metadata دقیق، همان UUID قبلی را برمی‌گرداند؛ همان مسیر با metadata متفاوت رد می‌شود.
+- تابع فقط metadata را ثبت می‌کند و **جایگزین اعتبارسنجی JWT، Storage object یا magic bytes در Edge Function نیست**. ورودی مالک فقط پس از احراز JWT در تابع Edge مجاز است.
+- SQL CI شامل تست اجرای مجاز service_role، رد مالک اشتباه/آگهی ناموجود/اندازه نامعتبر، و idempotency است. این تست‌ها در PostgreSQL ایزوله‌اند؛ تأیید واقعی با Auth/Storage پروژه هنوز باقی است.
+- این migration همچنان draft است و روی پروژه اصلی اجرا نشده است.
