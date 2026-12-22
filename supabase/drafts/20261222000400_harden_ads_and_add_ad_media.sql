@@ -85,7 +85,10 @@ create table public.ad_media (
 create index ad_media_ad_sort_idx on public.ad_media(ad_id, sort_order, created_at);
 alter table public.ad_media enable row level security;
 revoke all privileges on table public.ad_media from public, anon, authenticated;
-grant select on public.ad_media to anon, authenticated;
+-- Client roles receive only display metadata. Never expose storage_path:
+-- it contains the owner's UUID and internal object location.
+grant select (id, ad_id, mime_type, byte_size, sort_order, created_at)
+  on public.ad_media to anon, authenticated;
 -- Metadata rows are inserted only by the trusted server-side finalize function
 -- after it verifies the uploaded object's bytes and ownership. No client INSERT.
 grant select, insert on public.ad_media to service_role;
