@@ -11,8 +11,9 @@ INSERT INTO public.ads (title,status,owner_id) VALUES
   ('Public active','active','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
 INSERT INTO public.ad_media (ad_id,storage_path,mime_type,byte_size,sort_order)
-VALUES (3,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/3/cccccccc-cccc-4ccc-8ccc-cccccccccccc.jpg',
-        'image/jpeg',1024,0);
+SELECT 3,
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/3/' || gen_random_uuid()::text || '.jpg',
+  'image/jpeg',1024,0;
 
 -- Anonymous users see active ads and their display metadata, never private objects.
 SET ROLE anon;
