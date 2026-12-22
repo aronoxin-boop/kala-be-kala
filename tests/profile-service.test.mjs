@@ -79,6 +79,18 @@ test("rejects unauthenticated users", async () => {
   assert.equal(calls.length, 1);
 });
 
+test("rejects a session switch before creating another user's profile", async () => {
+  const { client, calls } = fakeClient();
+  await assert.rejects(
+    () => createProfileService(client).ensureCurrentUserProfile({
+      expectedUserId: "different-user",
+      displayName: "نام دلخواه",
+    }),
+    /حساب کاربری تغییر کرده است/,
+  );
+  assert.equal(calls.some(call => call[0] === "insert"), false);
+});
+
 test("requires a valid display name", async () => {
   const { client, calls } = fakeClient({ user: { id: "verified-user", user_metadata: {} } });
   await assert.rejects(
