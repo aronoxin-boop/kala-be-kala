@@ -46,6 +46,26 @@ BEGIN
   IF NOT has_column_privilege('authenticated','public.ads','title','UPDATE') THEN
     RAISE EXCEPTION 'authenticated should be able to update ad content';
   END IF;
+  IF has_table_privilege('authenticated','public.ad_media','DELETE') THEN
+    RAISE EXCEPTION 'authenticated must not directly delete media metadata';
+  END IF;
+  IF NOT has_table_privilege('service_role','public.ad_media','DELETE') THEN
+    RAISE EXCEPTION 'service_role must be able to finalize trusted media deletion';
+  END IF;
+  IF has_function_privilege('authenticated','public.claim_ad_media_delete(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('anon','public.claim_ad_media_delete(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Client roles must not execute trusted media deletion RPCs';
+  END IF;
+  IF NOT has_function_privilege('service_role','public.claim_ad_media_delete(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'service_role must execute trusted media deletion RPCs';
+  END IF;
+  IF has_function_privilege('authenticated','public.claim_ad_media_orphans(integer)','EXECUTE')
+     OR has_function_privilege('anon','public.claim_ad_media_orphans(integer)','EXECUTE') THEN
+    RAISE EXCEPTION 'Client roles must not execute orphan cleanup RPCs';
+  END IF;
+  IF NOT has_function_privilege('service_role','public.claim_ad_media_orphans(integer)','EXECUTE') THEN
+    RAISE EXCEPTION 'service_role must execute orphan cleanup RPCs';
+  END IF;
   IF has_table_privilege('anon','public.ad_contacts','SELECT') THEN
     RAISE EXCEPTION 'anon must not read ad_contacts';
   END IF;
