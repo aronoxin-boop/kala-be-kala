@@ -27,6 +27,7 @@ END $$;
 RESET ROLE;
 
 -- User A sees its own draft, can edit content, but cannot publish or change status.
+-- Diagnostic assertions below intentionally fail with role/RLS context when isolation is incorrect.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 DO $$
