@@ -117,12 +117,12 @@ assert.match(deletionRpc, /storage\.objects o[\s\S]*?for key share/i, 'Finalizat
 assert.doesNotMatch(deletionRpc, /delete\s+from\s+storage\.objects/i, 'Storage objects must never be deleted with SQL');
 assert.match(deletionTest, /Failed Storage removal could not release deletion claim/i, 'Deletion test must cover retry release');
 assert.match(deletionTest, /Orphan sweep selected unexpected candidates/i, 'Orphan tests must verify candidate filtering');
-assert.match(deletionEdge, /auth\.getUser\\(bearer\\[1\\]\\)/, 'Deletion endpoint must verify the owner JWT');
+assert.match(deletionEdge, /auth\.getUser\(bearer\[1\]\)/, 'Deletion endpoint must verify the owner JWT');
 assert.match(deletionEdge, /claim_ad_media_delete/i, 'Deletion endpoint must claim metadata before Storage removal');
-assert.match(deletionEdge, /storage\.from\\(BUCKET\\)\.remove\\(\\[storagePath\\]\\)/, 'Deletion endpoint must use Storage API remove');
+assert.match(deletionEdge, /storage\.from\(BUCKET\)\.remove\(\[storagePath\]\)/, 'Deletion endpoint must use Storage API remove');
 assert.match(cleanupEdge, /MEDIA_CLEANUP_SECRET/i, 'Orphan cleanup must require a private scheduler secret');
 assert.match(cleanupEdge, /claim_ad_media_orphans/i, 'Orphan cleanup must claim a bounded batch');
-assert.match(cleanupEdge, /storage\.from\\(BUCKET\\)\.remove\\(\\[path\\]\\)/, 'Orphan cleanup must use Storage API remove');
+assert.match(cleanupEdge, /storage\.from\(BUCKET\)\.remove\(\[path\]\)/, 'Orphan cleanup must use Storage API remove');
 assert.match(mediaDeliveryEdge, /deletion_state !== "ready"/, 'Media marked for deletion must not receive signed URLs');
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
