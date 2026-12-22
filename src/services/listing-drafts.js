@@ -45,7 +45,7 @@ export function createListingDraftService(client) {
         p_category_slug: CATEGORY_SLUGS[value.category],
         p_province: value.province,
         p_city: value.city,
-        p_offered_item: input.offeredItem ?? input.offered_item,
+        p_offered_item: input.offeredItem ?? input.offered_item ?? input.offered,
         p_description: value.description,
         p_wants: value.wants,
         p_cash_direction: direction,
