@@ -4,6 +4,7 @@ on:
     branches:
       - architecture/blueprint-v1
     paths:
+      - 'deno.json'
       - 'supabase/functions/_shared/**'
       - 'supabase/functions/finalize-ad-media/**'
       - 'supabase/functions/reserve-ad-media-upload/**'
@@ -13,6 +14,7 @@ on:
       - '.github/workflows/media-validation.yml'
   pull_request:
     paths:
+      - 'deno.json'
       - 'supabase/functions/_shared/**'
       - 'supabase/functions/finalize-ad-media/**'
       - 'supabase/functions/reserve-ad-media-upload/**'
