@@ -17,6 +17,7 @@ begin
   if exists (select 1 from public.ad_media where id=v_media_id) then raise exception 'Media metadata remained after successful deletion'; end if;
 end
 $$;
+reset role;
 insert into public.ads(id,title,status,owner_id) values
  (7002,'Draft orphan cleanup','draft','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
  (7003,'Active media must be preserved','active','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
