@@ -8,6 +8,8 @@ const finalizeRpc = readFileSync(new URL('supabase/drafts/20261222000600_finaliz
 const deletionRpc = readFileSync(new URL('supabase/drafts/20261222000700_safe_media_deletion_and_orphan_queue.sql', root), 'utf8');
 const deletionTest = readFileSync(new URL('scripts/sql-test/media-deletion-and-orphans.sql', root), 'utf8');
 const deletionEdge = readFileSync(new URL('supabase/functions/delete-ad-media/index.ts', root), 'utf8');
+const deletionQuota = readFileSync(new URL('supabase/drafts/20261222000800_add_media_deletion_quota.sql', root), 'utf8');
+const deletionQuotaTest = readFileSync(new URL('scripts/sql-test/media-delete-quota.sql', root), 'utf8');
 const cleanupEdge = readFileSync(new URL('supabase/functions/cleanup-ad-media-orphans/index.ts', root), 'utf8');
 const mediaDeliveryEdge = readFileSync(new URL('supabase/functions/get-ad-media-urls/index.ts', root), 'utf8');
 const finalizeTest = readFileSync(new URL('scripts/sql-test/media-finalize-rpc.sql', root), 'utf8');
@@ -124,6 +126,14 @@ assert.match(deletionTest, /Failed Storage removal could not release deletion cl
 assert.match(deletionTest, /Orphan sweep selected unexpected candidates/i, 'Orphan tests must verify candidate filtering');
 assert.match(deletionEdge, /auth\.getUser\(bearer\[1\]\)/, 'Deletion endpoint must verify the owner JWT');
 assert.match(deletionEdge, /claim_ad_media_delete/i, 'Deletion endpoint must claim metadata before Storage removal');
+assert.match(deletionQuota, /DRAFT ONLY/i, 'Deletion quota SQL must remain a draft');
+assert.match(deletionQuota, /request_count between 1 and 11/i, 'Deletion quota counter must be bounded');
+assert.match(deletionQuota, /request_count < 1 minute/i, 'Deletion quota must use a one-minute window');
+assert.match(deletionQuota, /grant execute on function public\.consume_ad_media_delete_quota\(uuid\) to service_role/i, 'Only the trusted server role may consume deletion quota');
+assert.match(deletionQuotaTest, /rejected an 11th request/i, 'Deletion quota tests must verify the rejection boundary');
+assert.match(deletionQuotaTest, /incorrectly shared across users/i, 'Deletion quota tests must verify per-user isolation');
+assert.match(deletionEdge, /consume_ad_media_delete_quota/, 'Deletion endpoint must consume quota after Auth verification');
+assert.match(deletionEdge, /Retry-After/, 'Deletion endpoint must return Retry-After when rate limited');
 assert.match(deletionEdge, /storage\.from\(BUCKET\)\.remove\(\[storagePath\]\)/, 'Deletion endpoint must use Storage API remove');
 assert.match(cleanupEdge, /MEDIA_CLEANUP_SECRET/i, 'Orphan cleanup must require a private scheduler secret');
 assert.match(cleanupEdge, /claim_ad_media_orphans/i, 'Orphan cleanup must claim a bounded batch');
