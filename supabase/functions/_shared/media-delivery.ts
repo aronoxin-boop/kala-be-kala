@@ -36,8 +36,11 @@ export function parseAllowedOrigins(value: string | undefined): Set<string> | nu
   for (const origin of origins) {
     try {
       const parsed = new URL(origin);
-      if (!["https:", "http:"].includes(parsed.protocol) ||
-        parsed.origin !== origin || parsed.username || parsed.password) return null;
+      const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+      const secureTransport = parsed.protocol === "https:" ||
+        (parsed.protocol === "http:" && isLoopback);
+      if (!secureTransport || parsed.origin !== origin ||
+        parsed.username || parsed.password) return null;
       normalized.add(parsed.origin);
     } catch {
       return null;
