@@ -86,3 +86,21 @@ Bucket را با SQL نسازید و جدول‌های داخلی `storage.bucke
 - Supabase Storage permissions: https://supabase.com/docs/guides/storage/security/permissions
 - Supabase column-level privileges: https://supabase.com/docs/guides/database/postgres/column-level-security
 - Supabase Storage schema: https://supabase.com/docs/guides/storage/schema/design
+
+
+## پیش‌نویس 006 و مسیر نهایی‌سازی رسانه
+
+- `supabase/drafts/20261222000600_finalize_ad_media_rpc.sql` تابع اتمیک `finalize_ad_media` را اضافه می‌کند: قفل ردیف آگهی، کنترل مالکیت و draft، قفل ردیف Storage object با `FOR KEY SHARE`، درج metadata و retry idempotent.
+- همین پیش‌نویس quota اتمیک ۲۰ درخواست در دقیقه برای هر کاربر را از طریق `consume_ad_media_finalize_quota` و جدول داخلی تک‌ردیفی اضافه می‌کند.
+- Storage policy حذف از helper محدود `kala_private.is_own_finalized_media_path` استفاده می‌کند؛ این helper فقط برای authenticated قابل اجراست، در schema غیرقابل‌نمایش قرار دارد و صرفاً وجود رسانه نهایی‌شده متعلق به خود کاربر را به‌صورت boolean بررسی می‌کند. به‌این‌ترتیب نیازی به اعطای SELECT روی ستون خصوصی `storage_path` به کاربر نیست.
+- Edge Function اولیه `supabase/functions/finalize-ad-media/index.ts` اضافه شده است. JWT را با Auth بررسی می‌کند، قبل از signed URL مسیر را به مالک/آگهی مقید می‌کند، فقط یک Range محدود از object می‌خواند و سپس RPC نهایی‌سازی را فراخوانی می‌کند.
+- Deno CI تابع را type-check و تست‌های ماژول اعتبارسنجی را اجرا می‌کند.
+- اجرای کامل SQL CI در PostgreSQL 17 ایزوله موفق شده است: compile/apply draftهای 004/005/006، تست RPC و idempotency، quota ۲۰/۲۱، privilege assertions، رفتار دو کاربر و anon، محافظت حذف مستقیم رسانه نهایی‌شده، سقف ۸ فایل، رد فایل نهم و درج همزمان.
+- اجرای static guardrails نیز موفق است. این CIها همچنان شبیه‌سازی کنترل‌شده‌اند؛ آزمون یکپارچه با JWT واقعی Auth، Storage واقعی و bucket واقعی پروژه هنوز انجام نشده است.
+
+نتایج آخرین اجراهای موفق:
+- SQL CI: https://github.com/aronoxin-boop/kala-be-kala/actions/runs/50938768658
+- Static CI: https://github.com/aronoxin-boop/kala-be-kala/actions/runs/50938785280
+- Deno type-check و unit tests: https://github.com/aronoxin-boop/kala-be-kala/actions/runs/50938422244
+
+**وضعیت اجرا:** تمام فایل‌های فوق همچنان draft یا کد deploy‌نشده روی شاخه آزمایشی‌اند. هیچ migration، bucket، policy، secret، Auth setting یا Edge Function روی پروژه اصلی اجرا/تغییر داده نشده است.
