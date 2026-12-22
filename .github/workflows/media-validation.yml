@@ -7,6 +7,8 @@ on:
       - 'supabase/functions/_shared/**'
       - 'supabase/functions/finalize-ad-media/**'
       - 'supabase/functions/get-ad-media-urls/**'
+      - 'supabase/functions/delete-ad-media/**'
+      - 'supabase/functions/cleanup-ad-media-orphans/**'
       - '.github/workflows/media-validation.yml'
   pull_request:
     paths:
@@ -25,6 +27,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check media Edge Functions
-        run: deno check supabase/functions/finalize-ad-media/index.ts supabase/functions/get-ad-media-urls/index.ts
+        run: deno check supabase/functions/finalize-ad-media/index.ts supabase/functions/get-ad-media-urls/index.ts supabase/functions/delete-ad-media/index.ts supabase/functions/cleanup-ad-media-orphans/index.ts
       - name: Run media validation and delivery tests
         run: deno test --deny-net supabase/functions/_shared/media-validation.test.ts supabase/functions/_shared/media-delivery.test.ts
