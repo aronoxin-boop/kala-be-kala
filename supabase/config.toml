@@ -1,3 +1,11 @@
 # Keep JWT verification enabled for all functions unless explicitly reviewed.
 [functions.get-ad-media-urls]
 verify_jwt = false
+
+# Owner-authenticated media removal. JWT verification stays enabled.
+[functions.delete-ad-media]
+verify_jwt = true
+
+# Internal scheduled cleanup. The handler additionally requires MEDIA_CLEANUP_SECRET.
+[functions.cleanup-ad-media-orphans]
+verify_jwt = false
