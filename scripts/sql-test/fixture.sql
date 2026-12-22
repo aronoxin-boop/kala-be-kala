@@ -84,5 +84,5 @@ LANGUAGE sql IMMUTABLE
 AS $$ SELECT split_part(name, '/', array_length(string_to_array(name, '/'), 1)) $$;
 GRANT USAGE ON SCHEMA auth, storage TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION storage.foldername(text), storage.filename(text) TO anon, authenticated;
