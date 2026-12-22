@@ -12,7 +12,7 @@ INSERT INTO public.ads (title,status,owner_id) VALUES
   ('Public active','active','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
 -- Anonymous users see no drafts and cannot read contact data or private objects.
-SET ROLE anon;
+SET SESSION AUTHORIZATION anon;
 DO $$
 DECLARE n integer;
 BEGIN
@@ -24,11 +24,11 @@ BEGIN
     RAISE EXCEPTION 'anon can read contact table';
   END IF;
 END $$;
-RESET ROLE;
+RESET SESSION AUTHORIZATION;
 
 -- User A sees its own draft, can edit content, but cannot publish or change status.
 -- Diagnostic assertions below intentionally fail with role/RLS context when isolation is incorrect.
-SET ROLE authenticated;
+SET SESSION AUTHORIZATION authenticated;
 SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 DO $$
 DECLARE n integer;
@@ -91,10 +91,10 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 END $$;
-RESET ROLE;
+RESET SESSION AUTHORIZATION;
 
 -- User B cannot see or read A's private object and cannot upload into A's folder.
-SET ROLE authenticated;
+SET SESSION AUTHORIZATION authenticated;
 SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 DO $$
 DECLARE n integer;
@@ -111,6 +111,6 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 END $$;
-RESET ROLE;
+RESET SESSION AUTHORIZATION;
 
 SELECT 'Two-user ads and Storage RLS behavior tests passed in isolated PostgreSQL.' AS result;
