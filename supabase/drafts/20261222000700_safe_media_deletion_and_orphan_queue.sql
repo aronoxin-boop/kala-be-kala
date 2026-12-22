@@ -223,6 +223,43 @@ grant execute on function kala_private.claim_ad_media_orphans(integer) to servic
 grant execute on function kala_private.complete_ad_media_orphan(text) to service_role;
 grant execute on function kala_private.release_ad_media_orphan(text) to service_role;
 
+
+-- Public-schema RPC wrappers are callable only by the trusted service role.
+-- The queue and its implementation remain in the non-exposed private schema.
+create or replace function public.claim_ad_media_orphans(p_limit integer default 50)
+returns table(storage_path text)
+language sql
+security invoker
+set search_path = pg_catalog, kala_private
+as $wrapper$
+  select * from kala_private.claim_ad_media_orphans(p_limit)
+$wrapper$;
+
+create or replace function public.complete_ad_media_orphan(p_storage_path text)
+returns boolean
+language sql
+security invoker
+set search_path = pg_catalog, kala_private
+as $wrapper$
+  select kala_private.complete_ad_media_orphan(p_storage_path)
+$wrapper$;
+
+create or replace function public.release_ad_media_orphan(p_storage_path text)
+returns boolean
+language sql
+security invoker
+set search_path = pg_catalog, kala_private
+as $wrapper$
+  select kala_private.release_ad_media_orphan(p_storage_path)
+$wrapper$;
+
+revoke all on function public.claim_ad_media_orphans(integer) from public, anon, authenticated;
+revoke all on function public.complete_ad_media_orphan(text) from public, anon, authenticated;
+revoke all on function public.release_ad_media_orphan(text) from public, anon, authenticated;
+grant execute on function public.claim_ad_media_orphans(integer) to service_role;
+grant execute on function public.complete_ad_media_orphan(text) to service_role;
+grant execute on function public.release_ad_media_orphan(text) to service_role;
+
 -- Prevent finalization of an object that has been claimed by orphan cleanup.
 create or replace function public.finalize_ad_media(
   p_owner_id uuid,
@@ -270,6 +307,15 @@ begin
 
   if not found then
     raise exception 'Uploaded media object is unavailable' using errcode = '42501';
+  end if;
+
+  -- Re-check after acquiring the object lock: the orphan sweeper may have
+  -- queued this path while finalization was waiting for the Storage row.
+  if exists (
+    select 1 from kala_private.ad_media_orphan_queue q
+    where q.storage_path = p_storage_path
+  ) then
+    raise exception 'Media object is reserved for orphan cleanup' using errcode = '42501';
   end if;
 
   select m.* into v_existing from public.ad_media m where m.storage_path = p_storage_path;
