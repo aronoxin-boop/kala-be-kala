@@ -148,22 +148,24 @@ textarea {
   <footer>© کالا به کالا — بستری برای معاوضه آسان‌تر</footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
+  <script type="module">
+    import { mountMarketplace } from './src/app/marketplace-controller.js';
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
-    let allAds=[],selectedCategory='',mediaUrls=[];
+    let mediaUrls=[];
+    let marketplace=null;
     function showState(message){adsList.replaceChildren();const box=document.createElement('div');box.className='state';box.textContent=message;adsList.appendChild(box);}
     function addText(parent,tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value||'';parent.appendChild(el);return el;}
-    function renderAds(){
-      const term=searchInput.value.trim().toLocaleLowerCase('fa');
-      const filtered=allAds.filter(ad=>{const match=!selectedCategory||ad.category===selectedCategory;const words=[ad.title,ad.description,ad.category,ad.city,ad.province,ad.offered_item,ad.wanted_items].filter(Boolean).join(' ').toLocaleLowerCase('fa');return match&&words.includes(term);});
-      adsList.replaceChildren();if(!filtered.length){showState(allAds.length?'آگهی‌ای با این مشخصات پیدا نشد.':'هنوز آگهی فعالی ثبت نشده است.');return;}
-      filtered.forEach(ad=>{const card=document.createElement('article');card.className='ad';addText(card,'span','tag',ad.category||'بدون دسته‌بندی');addText(card,'h3','',ad.title||ad.offered_item||'آگهی معاوضه');if(ad.description)addText(card,'p','',ad.description);if(ad.offered_item)addText(card,'p','','دارای: '+ad.offered_item);if(ad.wanted_items)addText(card,'p','','خواسته: '+ad.wanted_items);const loc=[ad.city,ad.province].filter(Boolean).join('، ');if(loc)addText(card,'p','','📍 '+loc);if(ad.cash_difference!==null&&ad.cash_difference!==undefined&&ad.cash_difference!=='')addText(card,'p','','مابه‌التفاوت نقدی: '+Number(ad.cash_difference).toLocaleString('fa-IR'));adsList.appendChild(card);});
+    try {
+      if (!window.supabase) throw new Error('Supabase browser library unavailable');
+      const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+      marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,categories:document.getElementById('categories')}});
+      marketplace.load().catch(error=>console.error('Marketplace read failed:',error));
+    } catch (error) {
+      console.error('Marketplace initialization failed:',error);
+      showState('فعلاً دریافت آگهی‌ها ممکن نیست؛ کمی بعد دوباره تلاش کن.');
     }
-    async function loadAds(){if(!window.supabase){showState('ارتباط با کتابخانه سامانه برقرار نشد.');return;}try{const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);const {data,error}=await client.from('ads').select('id,title,description,category,city,province,offered_item,wanted_items,cash_difference,created_at').eq('status','active').order('created_at',{ascending:false});if(error)throw error;allAds=data||[];renderAds();}catch(error){console.error('Supabase error:',error);showState('فعلاً دریافت آگهی‌ها ممکن نشد.');}}
-    document.getElementById('searchBtn').addEventListener('click',renderAds);searchInput.addEventListener('input',renderAds);
-    document.getElementById('categories').addEventListener('click',event=>{const btn=event.target.closest('button[data-category]');if(!btn)return;selectedCategory=btn.dataset.category;document.querySelectorAll('.category').forEach(x=>x.classList.remove('active'));btn.classList.add('active');renderAds();});
     document.getElementById('registerBtn').addEventListener('click',()=>{const section=document.getElementById('adFormSection');section.hidden=false;section.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('adTitle').focus({preventScroll:true});});
     const wantedList=document.getElementById('wantedList');
     function refreshRemove(){const rows=[...wantedList.querySelectorAll('.wanted-row')];rows.forEach(row=>row.querySelector('.remove-want').disabled=rows.length===1);const addButton=document.getElementById('addWantBtn');addButton.disabled=rows.length>=5;addButton.setAttribute('aria-disabled',String(rows.length>=5));addButton.title=rows.length>=5?'حداکثر ۵ خواسته مجاز است':'';}
@@ -176,7 +178,7 @@ textarea {
     adForm.addEventListener('input',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
     adForm.addEventListener('change',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
     adForm.addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;form.querySelectorAll('[required]').forEach(field=>{field.setCustomValidity(field.value.trim()===''?'این فیلد را با مقدار معتبر پر کن.':'');});if(!form.reportValidity())return;const wants=[...document.querySelectorAll('.wanted-input')].map(x=>x.value.trim()).filter(Boolean);const dir=document.getElementById('cashDirection').value,amount=document.getElementById('cashAmount').value;const data={title:document.getElementById('adTitle').value.trim(),category:document.getElementById('adCategory').value,offered:document.getElementById('adOffered').value.trim(),wants,description:document.getElementById('adDescription').value.trim(),city:document.getElementById('adCity').value.trim(),province:document.getElementById('adProvince').value.trim(),cash:dir==='none'?'بدون مابه‌التفاوت':(dir==='pay'?'پرداخت ':'دریافت ')+Number(amount).toLocaleString('fa-IR')+' تومان',files:[...document.getElementById('mediaFiles').files].map(x=>x.name)};const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=false;addText(preview,'span','tag',data.category);addText(preview,'h3','',data.title);addText(preview,'p','','دارایی: '+data.offered);addText(preview,'p','','خواسته‌ها: '+wants.join('، '));if(data.description)addText(preview,'p','',data.description);addText(preview,'p','','موقعیت: '+data.city+'، '+data.province);addText(preview,'p','','مابه‌التفاوت: '+data.cash);if(data.files.length)addText(preview,'p','','فایل‌های انتخاب‌شده: '+data.files.length+' مورد ('+data.files.join('، ')+')');const msg=document.getElementById('formMessage');msg.textContent='پیش‌نمایش آماده شد؛ اطلاعات هنوز ذخیره یا منتشر نشده‌اند. اتصال امن ثبت آگهی در مرحله بعد انجام می‌شود.';msg.style.cssText='color:#087f78;margin-top:15px;font-weight:bold';preview.scrollIntoView({behavior:'smooth',block:'nearest'});});
-    window.addEventListener('beforeunload',()=>mediaUrls.forEach(URL.revokeObjectURL));loadAds();
+    window.addEventListener('beforeunload',()=>{mediaUrls.forEach(URL.revokeObjectURL);marketplace?.destroy();});
   </script>
 </body>
 </html>
