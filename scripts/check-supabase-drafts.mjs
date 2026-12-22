@@ -22,8 +22,8 @@ assert.match(db, /DRAFT ONLY/i, 'Database SQL must remain clearly marked as draf
 assert.match(db, /alter column status set default 'draft'/i, 'New ads must default to draft');
 assert.match(db, /with check \(owner_id = \(select auth\.uid\(\)\) and status = 'draft'\)/i, 'Client inserts must be restricted to owned drafts');
 assert.match(db, /grant update \([\s\S]*?cash_difference\)\s+on public\.ads to authenticated/i, 'Ad UPDATE must be column-scoped');
-assert.match(db, /revoke all privileges \\(id, title, description, category, city, province,[\\s\\S]*?owner_id\\)[\\s\\S]*?on table public\\.ads from public, anon, authenticated/i, 'Legacy column ACLs must be revoked before narrow grants');
-assert.match(db, /revoke all privileges \\(ad_id, phone, created_at, updated_at\\)[\\s\\S]*?on table public\\.ad_contacts from public, anon, authenticated/i, 'Legacy contact column ACLs must be revoked');
+assert.match(db, /revoke all privileges \(id, title, description, category, city, province,[\s\S]*?owner_id\)[\s\S]*?on table public\.ads from public, anon, authenticated/i, 'Legacy column ACLs must be revoked before narrow grants');
+assert.match(db, /revoke all privileges \(ad_id, phone, created_at, updated_at\)[\s\S]*?on table public\.ad_contacts from public, anon, authenticated/i, 'Legacy contact column ACLs must be revoked');
 const adsUpdateGrant = db.match(/grant update \(([\s\S]*?)\)\s+on public\.ads to authenticated/i)?.[1] ?? '';
 assert.doesNotMatch(adsUpdateGrant, /\b(status|owner_id)\b/i, 'Clients must not update status or owner_id');
 assert.match(db, /grant select \(owner_id\) on public\.ads to authenticated/i, 'owner_id must not be exposed to anon');
