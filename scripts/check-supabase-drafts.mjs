@@ -6,6 +6,7 @@ const db = readFileSync(new URL('supabase/drafts/20261222000400_harden_ads_and_a
 const storage = readFileSync(new URL('supabase/drafts/20261222000500_storage_ad_media_policies.sql', root), 'utf8');
 const plan = readFileSync(new URL('docs/phase1-security-hardening-test-plan.md', root), 'utf8');
 const mediaDelivery = readFileSync(new URL('docs/media-upload-finalization-and-delivery-design.md', root), 'utf8');
+const moderationRunbook = readFileSync(new URL('docs/first-admin-bootstrap-and-moderation-runbook.md', root), 'utf8');
 
 assert.match(db, /DRAFT ONLY/i, 'Database SQL must remain clearly marked as draft');
 assert.match(db, /alter column status set default 'draft'/i, 'New ads must default to draft');
@@ -39,5 +40,21 @@ assert.match(storage, /v_bucket\.file_size_limit is distinct from 52428800/i, 'S
 assert.match(storage, /allowed_mime_types/i, 'Storage bucket MIME allowlist must be verified');
 assert.match(storage, /storage\.filename\(name\) ~\* '[^']*mp4\|webm/i, 'Upload paths must use a constrained UUID filename and media extension');
 assert.match(storage, /a\.owner_id = \(select auth\.uid\(\)\)/i, 'Storage owner policies must bind paths to the authenticated ad owner');
+
+assert.match(mediaDelivery, /magic bytes/i, 'Finalization must validate actual file signatures');
+assert.match(mediaDelivery, /idempotent/i, 'Finalize retries must be idempotent');
+assert.match(mediaDelivery, /هیچ policy عمومی SELECT/i, 'Private media must not gain public Storage reads');
+assert.match(mediaDelivery, /claim انقضا/i, 'Signed URL implementation must honor expiry claims');
+assert.match(mediaDelivery, /فایل یتیم/i, 'Failed uploads need orphan cleanup handling');
+
+assert.match(moderationRunbook, /هیچ endpoint عمومی برای bootstrap وجود نداشته باشد/i, 'First admin bootstrap must not be public');
+assert.match(moderationRunbook, /user_metadata/i, 'Admin roles must not trust user-editable metadata');
+assert.match(moderationRunbook, /FOR UPDATE/i, 'Moderation transitions must serialize concurrent decisions');
+assert.match(moderationRunbook, /rollback/i, 'Audit failure must roll back publication');
+assert.match(moderationRunbook, /SECURITY DEFINER/i, 'Privileged DB functions need an explicit safe design');
+assert.match(moderationRunbook, /EXECUTE/i, 'Function execute grants must be explicitly restricted');
+assert.match(moderationRunbook, /JWTهای واقعی/i, 'Moderation must require real JWT integration tests');
+assert.match(moderationRunbook, /آخرین admin/i, 'The final active admin must be protected from accidental removal');
+
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
