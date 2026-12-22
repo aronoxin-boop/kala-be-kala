@@ -158,6 +158,21 @@ BEGIN
   IF has_table_privilege('anon','public.ad_contacts','SELECT') THEN
     RAISE EXCEPTION 'anon can read ad_contacts';
   END IF;
-END $$;
+  -- RLS does not protect TRUNCATE; table ACLs must deny it explicitly.
+  IF has_table_privilege('anon','public.ads','TRUNCATE') THEN
+    RAISE EXCEPTION 'anon retains TRUNCATE on ads';
+  END IF;
+  IF has_table_privilege('authenticated','public.ads','TRUNCATE') THEN
+    RAISE EXCEPTION 'authenticated retains TRUNCATE on ads';
+  END IF;
+  IF has_table_privilege('anon','public.ads','INSERT')
+     OR has_table_privilege('anon','public.ads','UPDATE')
+     OR has_table_privilege('anon','public.ads','DELETE') THEN
+    RAISE EXCEPTION 'anon retains table-level mutation privileges on ads';
+  END IF;
+  IF has_table_privilege('authenticated','public.ads','TRUNCATE') THEN
+    RAISE EXCEPTION 'authenticated retains table-level TRUNCATE on ads';
+  END IF;
+END $;
 
 SELECT 'Two-user ads and Storage RLS behavior tests passed in isolated PostgreSQL.' AS result;
