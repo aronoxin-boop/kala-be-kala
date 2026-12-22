@@ -2,6 +2,10 @@
 [functions.get-ad-media-urls]
 verify_jwt = false
 
+# Owner-authenticated media upload reservation. JWT verification stays enabled.
+[functions.reserve-ad-media-upload]
+verify_jwt = true
+
 # Owner-authenticated media removal. JWT verification stays enabled.
 [functions.delete-ad-media]
 verify_jwt = true
