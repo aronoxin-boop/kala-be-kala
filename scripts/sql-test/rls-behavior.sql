@@ -33,7 +33,7 @@ DO $$
 DECLARE n integer;
 BEGIN
   SELECT count(*) INTO n FROM public.ads WHERE status='draft';
-  IF n <> 1 THEN RAISE EXCEPTION 'A should see exactly its one own draft ad in this fixture'; END IF;
+  IF n <> 1 THEN RAISE EXCEPTION 'A draft visibility mismatch: count=%, auth.uid()=%, current_user=%', n, auth.uid(), current_user; END IF;
   UPDATE public.ads SET title='A updated title' WHERE id=1;
   BEGIN
     UPDATE public.ads SET status='active' WHERE id=1;
