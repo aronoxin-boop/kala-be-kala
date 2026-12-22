@@ -40,5 +40,10 @@ Deno.test("accepts exact HTTPS origins and rejects wildcard or malformed origins
   assert(allowed?.has("https://example.com"), "configured origin missing");
   assert(parseAllowedOrigins("*") === null, "wildcard must fail");
   assert(parseAllowedOrigins("https://example.com/path") === null, "path must fail");
+  assert(parseAllowedOrigins("http://example.com") === null, "insecure non-loopback HTTP must fail");
+  assert(parseAllowedOrigins("http://localhost:5173")?.has("http://localhost:5173"),
+    "localhost HTTP should remain available for local development");
+  assert(parseAllowedOrigins("http://127.0.0.1:3000")?.has("http://127.0.0.1:3000"),
+    "IPv4 loopback HTTP should remain available for local development");
   assert(parseAllowedOrigins(undefined) === null, "missing allowlist must fail closed");
 });
