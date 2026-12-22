@@ -1,0 +1,35 @@
+\set ON_ERROR_STOP on
+DO $$
+BEGIN
+  IF NOT has_column_privilege('anon','public.ad_media','storage_path','SELECT') = false THEN
+    RAISE EXCEPTION 'anon unexpectedly has SELECT on ad_media.storage_path';
+  END IF;
+  IF NOT has_column_privilege('authenticated','public.ad_media','storage_path','SELECT') = false THEN
+    RAISE EXCEPTION 'authenticated unexpectedly has SELECT on ad_media.storage_path';
+  END IF;
+  IF NOT has_column_privilege('service_role','public.ad_media','storage_path','SELECT') THEN
+    RAISE EXCEPTION 'service_role must be able to read storage_path';
+  END IF;
+  IF NOT has_table_privilege('service_role','public.ad_media','INSERT') THEN
+    RAISE EXCEPTION 'service_role must be able to insert validated media metadata';
+  END IF;
+  IF has_column_privilege('authenticated','public.ads','status','UPDATE') THEN
+    RAISE EXCEPTION 'authenticated must not update ads.status';
+  END IF;
+  IF has_column_privilege('authenticated','public.ads','owner_id','UPDATE') THEN
+    RAISE EXCEPTION 'authenticated must not update ads.owner_id';
+  END IF;
+  IF NOT has_column_privilege('authenticated','public.ads','title','UPDATE') THEN
+    RAISE EXCEPTION 'authenticated should be able to update ad content';
+  END IF;
+  IF has_table_privilege('anon','public.ad_contacts','SELECT') THEN
+    RAISE EXCEPTION 'anon must not read ad_contacts';
+  END IF;
+  IF (SELECT count(*) FROM pg_policy WHERE polrelid='storage.objects'::regclass) <> 3 THEN
+    RAISE EXCEPTION 'Expected exactly three private Storage policies';
+  END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.ad_media'::regclass) THEN
+    RAISE EXCEPTION 'RLS must be enabled on ad_media';
+  END IF;
+END $$;
+SELECT 'PostgreSQL draft compilation and privilege assertions passed.' AS result;
