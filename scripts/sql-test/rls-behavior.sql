@@ -47,9 +47,9 @@ BEGIN
   IF n <> 0 THEN
     RAISE EXCEPTION 'A can see B private fixture draft (count=%)', n;
   END IF;
-  UPDATE public.ads SET title='A updated title' WHERE id=:'a_ad_id';
+  UPDATE public.ads SET title='A updated title' WHERE title='A draft' AND owner_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   BEGIN
-    UPDATE public.ads SET status='active' WHERE id=:'a_ad_id';
+    UPDATE public.ads SET status='active' WHERE title='A draft' AND owner_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     RAISE EXCEPTION 'A unexpectedly updated status';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
