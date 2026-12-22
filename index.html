@@ -84,6 +84,7 @@ textarea {
   <header>
     <div class="logo">کالا <span>به</span> کالا</div>
     <button class="primary" id="registerBtn">ثبت آگهی رایگان</button>
+    <div id="accountStatus" class="hint" role="status" aria-live="polite">وضعیت حساب: در حال بررسی…</div>
                                                               
   </header>
 
@@ -150,6 +151,8 @@ textarea {
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script type="module">
     import { mountMarketplace } from './src/app/marketplace-controller.js';
+    import { createAuthService } from './src/services/auth.js';
+    import { watchAuthSession } from './src/services/auth-session.js';
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
@@ -160,6 +163,35 @@ textarea {
     try {
       if (!window.supabase) throw new Error('Supabase browser library unavailable');
       const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+      const authService=createAuthService(client);
+      const accountStatus=document.getElementById('accountStatus');
+      const signOutButton=document.createElement('button');
+      signOutButton.type='button';
+      signOutButton.className='secondary';
+      signOutButton.textContent='خروج از حساب';
+      signOutButton.hidden=true;
+      accountStatus.insertAdjacentElement('afterend',signOutButton);
+      signOutButton.addEventListener('click',async()=>{
+        signOutButton.disabled=true;
+        accountStatus.textContent='در حال خروج از حساب…';
+        try { await authService.signOut(); }
+        catch(error) {
+          console.error('Sign out failed:',error);
+          accountStatus.textContent='خروج انجام نشد؛ دوباره تلاش کن.';
+        } finally { signOutButton.disabled=false; }
+      });
+      const stopWatchingAuth=watchAuthSession(authService,state=>{
+        if(state.status==='loading') accountStatus.textContent='وضعیت حساب: در حال بررسی…';
+        else if(state.status==='error') accountStatus.textContent='وضعیت حساب فعلاً قابل دریافت نیست.';
+        else if(state.user) {
+          const label=state.user.email || 'حساب کاربری';
+          accountStatus.textContent='وارد شده‌ای: '+label;
+          signOutButton.hidden=false;
+        } else {
+          accountStatus.textContent='وارد حساب نشده‌ای؛ ورود پس از پیکربندی امن فعال می‌شود.';
+          signOutButton.hidden=true;
+        }
+      });
       marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories')}});
       marketplace.load().catch(error=>console.error('Marketplace read failed:',error));
     } catch (error) {
