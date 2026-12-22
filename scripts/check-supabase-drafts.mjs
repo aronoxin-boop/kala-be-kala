@@ -147,11 +147,11 @@ assert.match(cleanupEdge, /storage\.from\(BUCKET\)\.remove\(\[path\]\)/, 'Orphan
 assert.match(mediaDeliveryEdge, /deletion_state !== "ready"/, 'Media marked for deletion must not receive signed URLs');
 
 assert.match(atomicListingRpc, /DRAFT ONLY/i, 'Atomic listing RPC must remain draft-only');
-assert.match(atomicListingRpc, /security definer[\\s\\S]*?set search_path = ''/i, 'Private atomic implementation must pin an empty search_path');
-assert.match(atomicListingRpc, /v_user_id := auth\\.uid\\(\\)/i, 'Listing owner must come from auth.uid()');
-assert.match(atomicListingRpc, /status, published_at, deleted_at[\\s\\S]*?'draft', null, null/i, 'New listings must be created as unpublished drafts');
-assert.match(atomicListingRpc, /revoke insert on table public\\.listings, public\\.listing_wants,[\\s\\S]*?listing_cash_terms from public, anon, authenticated/i, 'Direct client INSERT must be revoked');
-assert.match(atomicListingRpc, /grant execute on function public\\.create_listing_draft[\\s\\S]*?to authenticated/i, 'Only authenticated users may call the public wrapper');
+assert.match(atomicListingRpc, /security definer[\s\S]*?set search_path = ''/i, 'Private atomic implementation must pin an empty search_path');
+assert.match(atomicListingRpc, /v_user_id := auth\.uid\(\)/i, 'Listing owner must come from auth.uid()');
+assert.match(atomicListingRpc, /status, published_at, deleted_at[\s\S]*?'draft', null, null/i, 'New listings must be created as unpublished drafts');
+assert.match(atomicListingRpc, /revoke insert on table public\.listings, public\.listing_wants,[\s\S]*?listing_cash_terms from public, anon, authenticated/i, 'Direct client INSERT must be revoked');
+assert.match(atomicListingRpc, /grant execute on function public\.create_listing_draft[\s\S]*?to authenticated/i, 'Only authenticated users may call the public wrapper');
 assert.match(atomicListingRpc, /p_cash_amount_minor bigint/i, 'RPC cash amount must be explicit integer rials');
 assert.match(atomicListingTest, /User B can read A private draft/i, 'Atomic listing tests must cover cross-user isolation');
 assert.match(atomicListingTest, /partial parent listing/i, 'Atomic listing tests must verify rollback after child failure');
