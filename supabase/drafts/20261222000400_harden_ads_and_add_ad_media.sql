@@ -122,11 +122,6 @@ using (exists (select 1 from public.ads a
 -- No client INSERT policy: a trusted server-side finalize function creates
 -- metadata only after validating the actual object content.
 
-create policy ad_media_owner_delete_draft on public.ad_media
-for delete to authenticated
-using (exists (select 1 from public.ads a
-  where a.id=ad_id and a.owner_id=(select auth.uid()) and a.status='draft'));
-
 create schema if not exists kala_private;
 revoke all on schema kala_private from public, anon, authenticated;
 
