@@ -61,7 +61,21 @@ BEGIN
   END;
 END $$;
 
--- A may upload only to its own draft ad folder.
+-- Reserve the upload through the service-only RPC before the authenticated Storage insert.
+-- The Storage policy intentionally rejects direct uploads without this reservation.
+RESET SESSION AUTHORIZATION;
+SET SESSION AUTHORIZATION service_role;
+SELECT public.reserve_ad_media_upload(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+  :'a_ad_id'::bigint,
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/' || :'a_ad_id' || '/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg',
+  'image/jpeg', 1024
+);
+RESET SESSION AUTHORIZATION;
+SET SESSION AUTHORIZATION authenticated;
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+
+-- A may upload only to its own draft ad folder, and only with a valid reservation.
 INSERT INTO storage.objects (bucket_id,name,owner_id)
 VALUES ('ad-media',
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/' || :'a_ad_id' || '/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg',
