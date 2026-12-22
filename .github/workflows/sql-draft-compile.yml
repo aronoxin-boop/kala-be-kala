@@ -73,6 +73,16 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/media-delete-quota.sql
+      - name: Compile atomic upload reservation and Storage enforcement
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261222000900_reserve_ad_media_uploads.sql
+      - name: Test upload reservation limits and finalization binding
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/media-upload-reservations.sql
       - name: Verify effective privileges and policies
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
