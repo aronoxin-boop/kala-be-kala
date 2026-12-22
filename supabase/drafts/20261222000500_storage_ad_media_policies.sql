@@ -151,9 +151,7 @@ using (
   )
   -- Once finalized, deletion must go through the trusted delete workflow so
   -- metadata and Storage cannot silently drift apart.
-  and not exists (
-    select 1 where kala_private.is_own_finalized_media_path(name)
-  )
+  and not kala_private.is_own_finalized_media_path(name)
 );
 
 commit;
