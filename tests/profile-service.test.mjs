@@ -54,6 +54,7 @@ test("derives profile identity from verified Auth user and metadata", async () =
     ["select", "id"],
     ["eq", "id", "verified-user"],
     ["maybeSingle"],
+    ["from", "profiles"],
     ["insert", { id: "verified-user", display_name: "کاربر آزمایشی" }],
   ]);
 });
