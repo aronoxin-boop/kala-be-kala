@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url);
 const db = readFileSync(new URL('supabase/drafts/20261222000400_harden_ads_and_add_ad_media.sql', root), 'utf8');
 const storage = readFileSync(new URL('supabase/drafts/20261222000500_storage_ad_media_policies.sql', root), 'utf8');
+const finalizeRpc = readFileSync(new URL('supabase/drafts/20261222000600_finalize_ad_media_rpc.sql', root), 'utf8');
+const finalizeTest = readFileSync(new URL('scripts/sql-test/media-finalize-rpc.sql', root), 'utf8');
 const plan = readFileSync(new URL('docs/phase1-security-hardening-test-plan.md', root), 'utf8');
 const mediaDelivery = readFileSync(new URL('docs/media-upload-finalization-and-delivery-design.md', root), 'utf8');
 const moderationRunbook = readFileSync(new URL('docs/first-admin-bootstrap-and-moderation-runbook.md', root), 'utf8');
@@ -58,5 +60,18 @@ assert.match(moderationRunbook, /EXECUTE/i, 'Function execute grants must be exp
 assert.match(moderationRunbook, /JWTهای واقعی/i, 'Moderation must require real JWT integration tests');
 assert.match(moderationRunbook, /آخرین admin/i, 'The final active admin must be protected from accidental removal');
 
+
+
+assert.match(finalizeRpc, /DRAFT ONLY/i, 'The finalization RPC must remain a draft');
+assert.match(finalizeRpc, /security invoker/i, 'The finalization RPC must use invoker privileges');
+assert.match(finalizeRpc, /for update/i, 'Finalization must lock the parent ad against concurrent publication');
+assert.match(finalizeRpc, /owner_id is distinct from p_owner_id/i, 'Finalization must verify the supplied owner against the locked ad');
+assert.match(finalizeRpc, /v_ad_status is distinct from 'draft'/i, 'Finalization must accept only draft ads');
+assert.match(finalizeRpc, /where m\.storage_path = p_storage_path/i, 'Finalization must be idempotent by unique storage path');
+assert.match(finalizeRpc, /grant execute[\\s\\S]*to service_role/i, 'Only the trusted service role may execute the finalization RPC');
+assert.doesNotMatch(finalizeRpc, /security definer/i, 'The finalization RPC must not bypass RLS with SECURITY DEFINER');
+assert.match(finalizeTest, /Idempotent retry returned a different media UUID/i, 'The SQL test must verify idempotent retries');
+assert.match(finalizeTest, /Wrong owner was unexpectedly accepted/i, 'The SQL test must reject a mismatched owner');
+assert.match(finalizeTest, /Oversized metadata was unexpectedly accepted/i, 'The SQL test must reject oversized metadata');
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
