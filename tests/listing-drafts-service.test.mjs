@@ -67,3 +67,38 @@ test("maps the current preview form offered field to the RPC", async () => {
   await createListingDraftService(client).createDraft({ ...rest, offered: offeredItem });
   assert.equal(calls[1][2].p_offered_item, offeredItem);
 });
+
+
+test("maps every supported Persian category to its stable database slug", async () => {
+  const cases = [
+    ["ملک و زمین", "real-estate"],
+    ["خودرو", "vehicles"],
+    ["موبایل و دیجیتال", "digital"],
+    ["لوازم منزل", "home-appliances"],
+    ["کشاورزی و صنعتی", "agriculture-industry"],
+    ["مغازه و کسب‌وکار", "business"],
+    ["سایر کالاها", "other"],
+  ];
+
+  for (const [category, slug] of cases) {
+    const { client, calls } = fakeClient();
+    await createListingDraftService(client).createDraft({
+      ...valid,
+      category,
+      cashDirection: "none",
+      cashAmount: null,
+    });
+    assert.equal(calls[1][2].p_category_slug, slug);
+  }
+});
+
+test("rejects fractional and unsafe cash amounts before Auth or RPC", async () => {
+  for (const cashAmount of [12.5, Number.MAX_SAFE_INTEGER, "12.75"]) {
+    const { client, calls } = fakeClient();
+    await assert.rejects(
+      () => createListingDraftService(client).createDraft({ ...valid, cashAmount }),
+      (error) => Boolean(error.validation?.cashAmount),
+    );
+    assert.equal(calls.length, 0);
+  }
+});
