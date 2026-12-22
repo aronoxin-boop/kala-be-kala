@@ -7,6 +7,13 @@ on conflict do nothing;
 insert into public.ads(id,title,status,owner_id)
 values (7001,'Finalize RPC draft','draft','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 
+insert into storage.objects(bucket_id,name,owner_id)
+values (
+  'ad-media',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+);
+
 set role service_role;
 create temporary table expected_finalize_id (id uuid not null);
 select set_config('request.jwt.claim.role','service_role',false);
@@ -65,6 +72,18 @@ begin
       'image/jpeg', 1024::bigint, 0::smallint
     );
     raise exception 'Missing ad was unexpectedly accepted';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.finalize_ad_media(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+      7001::bigint,
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.jpg',
+      'image/jpeg', 1024::bigint, 0::smallint
+    );
+    raise exception 'Missing Storage object was unexpectedly accepted';
   exception when insufficient_privilege then
     null;
   end;
