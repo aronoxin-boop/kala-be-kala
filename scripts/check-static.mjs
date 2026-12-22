@@ -4,6 +4,7 @@ import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const html = readFileSync(new URL('index.html', root), 'utf8');
+const mediaValidation = readFileSync(new URL('src/features/media/validation.js', root), 'utf8');
 
 assert.match(html, /<!doctype html>/i, 'HTML5 doctype is required');
 assert.match(html, /<html[^>]*lang="fa"[^>]*dir="rtl"/i, 'The document must be Persian RTL');
@@ -32,8 +33,11 @@ for (const [index, match] of inlineScripts.entries()) {
 }
 
 assert.match(html, /wantedList\.children\.length\s*>=\s*5/, 'The form must cap swap wants at five');
-assert.match(html, /files\.length\s*>\s*8/, 'The form must cap media selection at eight files');
-assert.match(html, /50\s*\*\s*1024\s*\*\s*1024/, 'The form must cap each media file at 50 MiB');
+assert.match(html, /import \{ validateMediaFiles \} from '\.\/src\/features\/media\/validation\.js'/, 'The listing form must use the tested media validator');
+assert.match(html, /validateMediaFiles\(event\.target\.files\)/, 'The form must validate selected media before preview');
+assert.match(mediaValidation, /MAX_MEDIA_FILES\s*=\s*8/, 'The media validator must cap selection at eight files');
+assert.match(mediaValidation, /MAX_MEDIA_FILE_BYTES\s*=\s*50 \* 1024 \* 1024/, 'The media validator must cap each file at 50 MiB');
+assert.match(mediaValidation, /file\.size\s*<=\s*0/, 'The media validator must reject empty files');
 assert.match(html, /URL\.revokeObjectURL/, 'Temporary media URLs must be released');
 assert.match(html, /reportValidity\(\)/, 'Native form validation must run before preview');
 assert.match(html, /form\.querySelectorAll\('input,select,textarea'\)\.forEach\(field=>field\.setCustomValidity\(''\)\)/, 'Reset must clear stale custom validation errors');
