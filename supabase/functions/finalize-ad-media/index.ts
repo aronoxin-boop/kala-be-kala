@@ -46,7 +46,7 @@ function parseRequestBody(value: unknown): {
 } | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
-  if (typeof body.adId !== "string" && typeof body.adId !== "number") return null;
+  if (typeof body.adId !== "string") return null;
   if (typeof body.storagePath !== "string" || body.storagePath.length > 256) return null;
 
   const adId = String(body.adId);
@@ -57,6 +57,38 @@ function parseRequestBody(value: unknown): {
     (sortOrder as number) > 7) return null;
 
   return { adId, storagePath: body.storagePath, sortOrder: sortOrder as number };
+}
+
+
+async function readLimitedBody(req: Request, maxBytes: number): Promise<string | null> {
+  if (!req.body) return null;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 function getProjectKeys() {
@@ -131,13 +163,16 @@ Deno.serve(async (req: Request) => {
   const bearer = /^Bearer\s+(.+)$/i.exec(authorization);
   if (!bearer) return json(401, { error: "unauthorized" });
 
-  let rawBody: string;
-  try {
-    rawBody = await req.text();
-  } catch {
-    return json(400, { error: "invalid_request" });
+  const contentTypeHeader = req.headers.get("content-type") ?? "";
+  if (!contentTypeHeader.toLowerCase().startsWith("application/json")) {
+    return json(415, { error: "unsupported_media_type" });
   }
-  if (rawBody.length === 0 || rawBody.length > MAX_BODY_CHARS) {
+  const declaredBodyLength = Number(req.headers.get("content-length") ?? "0");
+  if (declaredBodyLength > MAX_BODY_CHARS) {
+    return json(413, { error: "request_too_large" });
+  }
+  const rawBody = await readLimitedBody(req, MAX_BODY_CHARS);
+  if (!rawBody || rawBody.length === 0) {
     return json(400, { error: "invalid_request" });
   }
 
@@ -192,7 +227,7 @@ Deno.serve(async (req: Request) => {
       "finalize_ad_media",
       {
         p_owner_id: user.id,
-        p_ad_id: Number(input.adId),
+        p_ad_id: input.adId,
         p_storage_path: input.storagePath,
         p_mime_type: validation.contentType,
         p_byte_size: inspected.byteSize,
