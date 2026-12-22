@@ -107,8 +107,8 @@ grant select (id, ad_id, mime_type, byte_size, sort_order, created_at)
   on public.ad_media to anon, authenticated;
 -- Metadata rows are inserted only by the trusted server-side finalize function
 -- after it verifies the uploaded object's bytes and ownership. No client INSERT.
-grant select, insert on public.ad_media to service_role;
-grant delete on public.ad_media to authenticated;
+grant select, insert, update, delete on public.ad_media to service_role;
+-- Client metadata deletion is intentionally denied; use the trusted delete Edge Function.
 
 create policy ad_media_public_read_published on public.ad_media
 for select to anon, authenticated
