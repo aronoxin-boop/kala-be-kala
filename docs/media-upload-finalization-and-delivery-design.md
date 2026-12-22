@@ -185,3 +185,13 @@
 - این تست‌ها هنوز جایگزین تست integration با Supabase واقعی، JWTهای صادرشده از Auth و bucket واقعی نیستند.
 - هیچ migration، bucket، policy، secret، Edge Function یا Cron روی پروژه زنده اعمال نشده است.
 - پیش از deploy باید secretهای `ALLOWED_ORIGINS` و `MEDIA_CLEANUP_SECRET` در محیط Function ثبت شوند؛ سپس تست واقعی شکست/موفقیت Storage و بازیابی پس از crash انجام شود.
+
+
+## 16. سخت‌سازی CORS در مسیر نهایی‌سازی
+
+- تابع `finalize-ad-media` دیگر از wildcard استفاده نمی‌کند؛ allowlist دقیق از متغیر سروری `ALLOWED_ORIGINS` خوانده می‌شود.
+- نبودن یا نامعتبر بودن allowlist باعث توقف fail-closed با 503 می‌شود؛ origin غیرمجاز 403 می‌گیرد و preflight فقط برای origin مجاز پاسخ می‌گیرد.
+- درخواست فاقد Origin همچنان فقط با JWT معتبر پذیرفته می‌شود؛ CORS کنترل دسترسی سمت سرور یا جایگزین احراز هویت نیست.
+- قبل از deploy باید origin نهایی وب‌سایت در secret ثبت شود. مقدار دامنه تا مشخص‌شدن میزبان نهایی عمداً hardcode نشده است.
+- static guardrail برای جلوگیری از بازگشت wildcard CORS در این تابع اضافه شده است.
+- جزئیات معماری gateway و محدودسازی نرخ IP در `docs/edge-rate-limiting-and-origin-gateway-design.md` آمده است. محدودسازی IP هنوز پیاده‌سازی نشده؛ نباید به هدر IP قابل جعل از مرورگر اعتماد کرد.
