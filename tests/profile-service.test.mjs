@@ -2,7 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createProfileService } from "../src/services/profiles.js";
 
-function fakeClient({ user = { id: "verified-user", user_metadata: { full_name: "کاربر آزمایشی" } }, authError = null, insertError = null } = {}) {
+function fakeClient({
+  user = { id: "verified-user", user_metadata: { full_name: "کاربر آزمایشی" } },
+  authError = null,
+  insertError = null,
+  existingProfile = null,
+  selectError = null,
+} = {}) {
   const calls = [];
   const client = {
     auth: {
@@ -14,6 +20,20 @@ function fakeClient({ user = { id: "verified-user", user_metadata: { full_name: 
     from(table) {
       calls.push(["from", table]);
       return {
+        select(columns) {
+          calls.push(["select", columns]);
+          return {
+            eq(column, value) {
+              calls.push(["eq", column, value]);
+              return {
+                async maybeSingle() {
+                  calls.push(["maybeSingle"]);
+                  return { data: existingProfile, error: selectError };
+                },
+              };
+            },
+          };
+        },
         insert(row) {
           calls.push(["insert", row]);
           return Promise.resolve({ error: insertError });
@@ -31,6 +51,9 @@ test("derives profile identity from verified Auth user and metadata", async () =
   assert.deepEqual(calls, [
     ["getUser"],
     ["from", "profiles"],
+    ["select", "id"],
+    ["eq", "id", "verified-user"],
+    ["maybeSingle"],
     ["insert", { id: "verified-user", display_name: "کاربر آزمایشی" }],
   ]);
 });
@@ -62,7 +85,27 @@ test("requires a valid display name", async () => {
     () => createProfileService(client).ensureCurrentUserProfile(),
     /نام نمایشی/,
   );
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 5);
+});
+
+test("returns an existing profile without requiring a new display name", async () => {
+  const { client, calls } = fakeClient({
+    user: { id: "verified-user", user_metadata: {} },
+    existingProfile: { id: "verified-user" },
+  });
+  assert.deepEqual(
+    await createProfileService(client).ensureCurrentUserProfile(),
+    { id: "verified-user", created: false },
+  );
+  assert.equal(calls.some(call => call[0] === "insert"), false);
+});
+
+test("propagates profile lookup errors", async () => {
+  const { client } = fakeClient({ selectError: { code: "42501", message: "RLS denied" } });
+  await assert.rejects(
+    () => createProfileService(client).ensureCurrentUserProfile(),
+    error => error.code === "42501",
+  );
 });
 
 test("treats a concurrent existing profile as success without changing it", async () => {
