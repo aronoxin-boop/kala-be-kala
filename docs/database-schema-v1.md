@@ -37,13 +37,13 @@
 - `id uuid primary key default gen_random_uuid()`
 - `owner_id uuid not null references profiles(id)`
 - `category_id bigint not null references categories(id)`
-- `title text not null`, `description text not null`
-- `province_code text not null`, `city_code text not null` (کد استاندارد مکانی؛ نام نمایشی از مرجع مکان)
+- `title text not null`, `offered_item text not null`, `description text not null`
+- `province_name text not null`, `city_name text not null` (در MVP نام‌های واردشده؛ در نسخه بعدی با شناسه‌های مرجع مکان جایگزین می‌شوند)
 - `status text not null default 'draft'`: draft, pending_review, active, paused, reserved, completed, rejected, archived
 - `published_at timestamptz null`, `expires_at timestamptz null`
 - `created_at`, `updated_at`, `deleted_at timestamptz null`
 
-ایندکس‌های اولیه: (status, published_at desc)، (category_id, status, published_at desc)، (province_code, city_code, status)، (owner_id, created_at desc). برای جست‌وجوی متن فارسی، پس از انتخاب روش نهایی جست‌وجو، ایندکس مناسب جداگانه اضافه می‌شود.
+ایندکس‌های اولیه: (status, published_at desc)، (category_id, status, published_at desc)، (province_name, city_name, status)، (owner_id, created_at desc). برای جست‌وجوی متن فارسی، پس از انتخاب روش نهایی جست‌وجو، ایندکس مناسب جداگانه اضافه می‌شود.
 
 ### ۲.۴ `listing_wants`
 هر آگهی می‌تواند چند خواسته داشته باشد.
