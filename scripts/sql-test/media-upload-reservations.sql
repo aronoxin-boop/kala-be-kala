@@ -29,7 +29,7 @@ begin
   select id into v_id from reservation_ids;
   v_retry := public.reserve_ad_media_upload(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
-    7901,
+    7901::bigint,
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7901/11111111-1111-4111-8111-111111111111.jpg',
     'image/jpeg', 1024
   );
@@ -58,9 +58,9 @@ begin
 
   perform public.finalize_ad_media(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
-    7901,
+    7901::bigint,
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7901/11111111-1111-4111-8111-111111111111.jpg',
-    'image/jpeg', 1024, 0
+    'image/jpeg', 1024::bigint, 0::smallint
   );
 
   if not exists (
@@ -87,7 +87,7 @@ begin
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
       7901,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7901/22222222-2222-4222-8222-222222222222.jpg',
-      'image/jpeg', 1024, 1
+      'image/jpeg', 1024::bigint, 1::smallint
     );
     raise exception 'Finalization without reservation was accepted';
   exception when insufficient_privilege then
