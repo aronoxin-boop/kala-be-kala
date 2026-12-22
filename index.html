@@ -160,7 +160,7 @@ textarea {
     try {
       if (!window.supabase) throw new Error('Supabase browser library unavailable');
       const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-      marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,categories:document.getElementById('categories')}});
+      marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories')}});
       marketplace.load().catch(error=>console.error('Marketplace read failed:',error));
     } catch (error) {
       console.error('Marketplace initialization failed:',error);
