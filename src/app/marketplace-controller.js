@@ -33,6 +33,9 @@ function renderCards(container, ads, query, category) {
     if (ad.description) appendText(card, "p", "", ad.description);
     if (ad.offered_item) appendText(card, "p", "", `دارای: ${ad.offered_item}`);
     if (ad.wanted_items) appendText(card, "p", "", `خواسته: ${ad.wanted_items}`);
+    if (ad.cash_difference !== null && ad.cash_difference !== undefined && ad.cash_difference !== "") {
+      appendText(card, "p", "", `مابه‌التفاوت نقدی: ${Number(ad.cash_difference).toLocaleString("fa-IR")}`);
+    }
     const location = [ad.city, ad.province].filter(Boolean).join("، ");
     if (location) appendText(card, "p", "", `📍 ${location}`);
     container.append(card);
@@ -66,6 +69,9 @@ export function mountMarketplace({ client, elements }) {
     const button = event.target.closest?.("[data-category]");
     if (!button || !elements.categories.contains(button)) return;
     selectedCategory = button.dataset.category ?? "";
+    for (const item of elements.categories.querySelectorAll("[data-category]")) {
+      item.classList.toggle("active", item === button);
+    }
     render();
   };
 
