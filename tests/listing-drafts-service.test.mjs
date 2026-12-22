@@ -60,3 +60,10 @@ test("propagates database errors", async () => {
 test("rejects clients without Auth and RPC", () => {
   assert.throws(() => createListingDraftService({}), /authenticated Supabase client/);
 });
+
+test("maps the current preview form offered field to the RPC", async () => {
+  const { client, calls } = fakeClient();
+  const { offeredItem, ...rest } = valid;
+  await createListingDraftService(client).createDraft({ ...rest, offered: offeredItem });
+  assert.equal(calls[1][2].p_offered_item, offeredItem);
+});
