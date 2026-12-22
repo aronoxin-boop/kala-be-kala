@@ -102,18 +102,30 @@ function getProjectKeys() {
 }
 
 async function inspectObjectHeader(
-  admin: ReturnType<typeof createClient>,
+  admin: unknown,
   storagePath: string,
 ): Promise<{ contentType: string; byteSize: number; headerBytes: Uint8Array } | null> {
-  const { data, error } = await admin.storage
+  const storage = (admin as {
+    storage: {
+      from: (bucket: string) => {
+        createSignedUrl: (
+          path: string,
+          expiresIn: number,
+        ) => Promise<{ data: unknown; error: unknown }>;
+      };
+    };
+  }).storage;
+
+  const { data, error } = await storage
     .from(BUCKET)
     .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
+  const signedUrl = (data as { signedUrl?: unknown } | null)?.signedUrl;
 
-  if (error || !data?.signedUrl) return null;
+  if (error || typeof signedUrl !== "string") return null;
 
   let response: Response;
   try {
-    response = await fetch(data.signedUrl, {
+    response = await fetch(signedUrl, {
       method: "GET",
       headers: { Range: `bytes=0-${HEADER_RANGE_END}` },
       signal: AbortSignal.timeout(10_000),
