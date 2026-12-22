@@ -12,7 +12,7 @@ SET ROLE service_role;
 DO $$
 DECLARE
   i integer;
-  v_ad_id bigint := :'id';
+  v_ad_id bigint := current_setting('test.ad_id')::bigint;
 BEGIN
   FOR i IN 1..8 LOOP
     INSERT INTO public.ad_media(ad_id,storage_path,mime_type,byte_size,sort_order)
