@@ -10,19 +10,21 @@ export function createProtectedRouteGuard({ authService, onUnauthenticated } = {
     throw new TypeError("onUnauthenticated must be a function.");
   }
 
+  async function authorize() {
+    const user = await authService.getCurrentUser();
+    if (!user?.id) {
+      onUnauthenticated?.();
+      return Object.freeze({ allowed: false, user: null });
+    }
+    return Object.freeze({ allowed: true, user });
+  }
+
   return Object.freeze({
-    async authorize() {
-      const user = await authService.getCurrentUser();
-      if (!user?.id) {
-        onUnauthenticated?.();
-        return Object.freeze({ allowed: false, user: null });
-      }
-      return Object.freeze({ allowed: true, user });
-    },
+    authorize,
 
     async run(action, ...args) {
       if (typeof action !== "function") throw new TypeError("A protected action is required.");
-      const result = await this.authorize();
+      const result = await authorize();
       if (!result.allowed) return Object.freeze({ allowed: false, value: undefined });
       const value = await action(...args);
       return Object.freeze({ allowed: true, value });
