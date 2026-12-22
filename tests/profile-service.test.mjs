@@ -8,7 +8,7 @@ function fakeClient({ user, authError = null, insertError = null } = {}) {
     auth: {
       async getUser() {
         calls.push(["getUser"]);
-        return { data: { user: user ?? { id: "verified-user", user_metadata: { full_name: "کاربر آزمایشی" } } }, error: authError };
+        return { data: { user }, error: authError };
       },
     },
     from(table) {
