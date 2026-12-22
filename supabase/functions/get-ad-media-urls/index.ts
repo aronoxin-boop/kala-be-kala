@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import {
+  isJsonContentType,
   parseAllowedOrigins,
   parseMediaDeliveryRequest,
   SIGNED_MEDIA_URL_TTL_SECONDS,
@@ -106,8 +107,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") {
     return json(405, { error: "method_not_allowed" }, origin, allowedOrigins);
   }
-  const contentType = (req.headers.get("content-type") ?? "").toLowerCase();
-  if (!contentType.startsWith("application/json")) {
+  if (!isJsonContentType(req.headers.get("content-type"))) {
     return json(415, { error: "unsupported_media_type" }, origin, allowedOrigins);
   }
   const rawBody = await readLimitedBody(req);
