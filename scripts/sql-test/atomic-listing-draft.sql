@@ -74,7 +74,7 @@ do $$
 begin
   begin
     insert into public.listings(owner_id,category_id,title,offered_item,description,
-      province_code,city_code,status)
+      province_name,city_name,status)
     values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       (select id from public.categories where slug='real-estate'),
       'ثبت مستقیم ناامن','زمین','توضیحات کافی برای تست.',
