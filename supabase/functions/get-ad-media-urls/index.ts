@@ -140,13 +140,13 @@ Deno.serve(async (req: Request) => {
 
     const { data: media, error: mediaError } = await admin
       .from("ad_media")
-      .select("id, ad_id, storage_path, mime_type, sort_order")
+      .select("id, ad_id, storage_path, mime_type, sort_order, deletion_state")
       .eq("ad_id", input.adId)
       .in("id", input.mediaIds)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });
 
-    if (mediaError || !media || media.length !== input.mediaIds.length) {
+    if (mediaError || !media || media.length !== input.mediaIds.length || media.some((item) => item.deletion_state !== "ready")) {
       return json(404, { error: "media_unavailable" }, origin, allowedOrigins);
     }
 
