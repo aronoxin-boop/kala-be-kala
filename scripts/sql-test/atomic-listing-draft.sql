@@ -10,7 +10,8 @@ on conflict (id) do nothing;
 
 insert into public.profiles (id, display_name) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','کاربر الف'),
- ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','کاربر ب')
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','کاربر ب'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','کاربر ج')
 on conflict (id) do nothing;
 
 -- The RPC must not be callable by anon and no client role may insert rows directly.
@@ -97,9 +98,9 @@ end $$;
 
 -- Return to postgres for controlled invalid-input and rollback cases.
 reset session authorization;
-select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+select set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
 
-do $$
+do $
 declare
   v_before integer;
   v_after integer;
@@ -115,6 +116,7 @@ begin
     raise exception 'User without profile unexpectedly created a draft';
   exception when foreign_key_violation then null;
   end;
+  perform set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
 
   -- Zero and six wants are rejected server-side.
   begin
