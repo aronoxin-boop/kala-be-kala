@@ -13,10 +13,10 @@ select set_config('request.jwt.claim.role','service_role',false);
 
 insert into expected_finalize_id
 select public.finalize_ad_media(
- 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
- 7001,
+ 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+ 7001::bigint,
  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg',
- 'image/jpeg', 1024, 0
+ 'image/jpeg', 1024::bigint, 0::smallint
 );
 
 do $$
@@ -28,10 +28,10 @@ begin
   select id into v_expected_id from expected_finalize_id;
 
   v_retry_id := public.finalize_ad_media(
-    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    7001,
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+    7001::bigint,
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg',
-    'image/jpeg', 1024, 0
+    'image/jpeg', 1024::bigint, 0::smallint
   );
 
   if v_retry_id is distinct from v_expected_id then
@@ -47,10 +47,10 @@ begin
 
   begin
     perform public.finalize_ad_media(
-      'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-      7001,
+      'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
+      7001::bigint,
       'cccccccc-cccc-4ccc-8ccc-cccccccccccc/7001/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg',
-      'image/jpeg', 1024, 0
+      'image/jpeg', 1024::bigint, 0::smallint
     );
     raise exception 'Wrong owner was unexpectedly accepted';
   exception when insufficient_privilege then
@@ -59,10 +59,10 @@ begin
 
   begin
     perform public.finalize_ad_media(
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      999999,
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+      999999::bigint,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/999999/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.jpg',
-      'image/jpeg', 1024, 0
+      'image/jpeg', 1024::bigint, 0::smallint
     );
     raise exception 'Missing ad was unexpectedly accepted';
   exception when insufficient_privilege then
@@ -71,10 +71,10 @@ begin
 
   begin
     perform public.finalize_ad_media(
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      7001,
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+      7001::bigint,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/ffffffff-ffff-4fff-8fff-ffffffffffff.jpg',
-      'image/jpeg', 52428801, 0
+      'image/jpeg', 52428801::bigint, 0::smallint
     );
     raise exception 'Oversized metadata was unexpectedly accepted';
   exception when check_violation then
@@ -83,10 +83,10 @@ begin
 
   begin
     perform public.finalize_ad_media(
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      7001,
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+      7001::bigint,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg',
-      'image/jpeg', 2048, 0
+      'image/jpeg', 2048::bigint, 0::smallint
     );
     raise exception 'Changed metadata for an existing path was unexpectedly accepted';
   exception when unique_violation then
