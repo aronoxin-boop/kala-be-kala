@@ -1,0 +1,96 @@
+-- DRAFT ONLY — NOT EXECUTED on the live Supabase project.
+-- Adds an atomic, idempotent metadata finalizer for the trusted Edge Function.
+-- Requires public.ad_media from draft 004 and the service_role grant defined there.
+-- This function does NOT inspect Storage bytes. The Edge Function must validate
+-- the authenticated JWT, Storage object existence/metadata and file signature first.
+
+begin;
+
+create or replace function public.finalize_ad_media(
+  p_owner_id uuid,
+  p_ad_id bigint,
+  p_storage_path text,
+  p_mime_type text,
+  p_byte_size bigint,
+  p_sort_order smallint default 0
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $function$
+declare
+  v_ad_owner uuid;
+  v_ad_status text;
+  v_existing public.ad_media%rowtype;
+  v_new_id uuid;
+begin
+  if p_owner_id is null or p_ad_id is null or p_ad_id < 1 then
+    raise exception 'Invalid media finalization request'
+      using errcode = '22023';
+  end if;
+
+  if p_storage_path is null or p_mime_type is null
+     or p_byte_size is null or p_sort_order is null then
+    raise exception 'Invalid media finalization request'
+      using errcode = '22023';
+  end if;
+
+  -- Serialize finalization against ad status/ownership changes.
+  select a.owner_id, a.status
+    into v_ad_owner, v_ad_status
+  from public.ads a
+  where a.id = p_ad_id
+  for update;
+
+  if not found or v_ad_owner is distinct from p_owner_id
+     or v_ad_status is distinct from 'draft' then
+    raise exception 'Ad is unavailable for media finalization'
+      using errcode = '42501';
+  end if;
+
+  -- Idempotent retry: same path and exact metadata returns the existing ID.
+  select m.* into v_existing
+  from public.ad_media m
+  where m.storage_path = p_storage_path;
+
+  if found then
+    if v_existing.ad_id = p_ad_id
+       and v_existing.mime_type = p_mime_type
+       and v_existing.byte_size = p_byte_size
+       and v_existing.sort_order = p_sort_order then
+      return v_existing.id;
+    end if;
+
+    raise exception 'Media path is already linked with different metadata'
+      using errcode = '23505';
+  end if;
+
+  insert into public.ad_media (
+    ad_id, storage_path, mime_type, byte_size, sort_order
+  )
+  values (
+    p_ad_id, p_storage_path, p_mime_type, p_byte_size, p_sort_order
+  )
+  returning id into v_new_id;
+
+  return v_new_id;
+end
+$function$;
+
+-- Functions are executable by PUBLIC by default. Restrict this RPC to the
+-- trusted service role; Edge Function code must validate the caller's JWT.
+revoke all on function public.finalize_ad_media(uuid, bigint, text, text, bigint, smallint)
+  from public, anon, authenticated;
+grant execute on function public.finalize_ad_media(uuid, bigint, text, text, bigint, smallint)
+  to service_role;
+
+commit;
+
+-- ISOLATED TESTS REQUIRED:
+-- service_role can finalize only an owned draft ad.
+-- A wrong owner, missing ad, active ad or malformed metadata is rejected.
+-- A repeated exact request returns the original media UUID without duplication.
+-- Same path with changed metadata is rejected.
+-- Concurrent finalize requests still respect the ad_media eight-row trigger.
+-- No client role can execute this RPC.
