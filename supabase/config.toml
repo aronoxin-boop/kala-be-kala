@@ -1,0 +1,3 @@
+# Keep JWT verification enabled for all functions unless explicitly reviewed.
+[functions.get-ad-media-urls]
+verify_jwt = false
