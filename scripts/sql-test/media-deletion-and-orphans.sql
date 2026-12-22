@@ -17,6 +17,14 @@ begin
   delete from storage.objects where name = v_path;
   if not public.finish_ad_media_delete('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid, v_media_id, v_path) then raise exception 'Could not finalize metadata deletion'; end if;
   if exists (select 1 from public.ad_media where id=v_media_id) then raise exception 'Media metadata remained after successful deletion'; end if;
+
+  -- Keep a separate finalized file for the subsequent two-user RLS test.
+  perform public.finalize_ad_media(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+    7001::bigint,
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/ffffffff-ffff-4fff-8fff-ffffffffffff.jpg',
+    'image/jpeg', 1024::bigint, 1::smallint
+  );
 end
 $$;
 reset role;
