@@ -5,6 +5,8 @@ import vm from 'node:vm';
 const root = new URL('../', import.meta.url);
 const html = readFileSync(new URL('index.html', root), 'utf8');
 const mediaValidation = readFileSync(new URL('src/features/media/validation.js', root), 'utf8');
+const listingValidation = readFileSync(new URL('src/features/listings/validation.js', root), 'utf8');
+const formAdapter = readFileSync(new URL('src/app/listing-form-adapter.js', root), 'utf8');
 
 assert.match(html, /<!doctype html>/i, 'HTML5 doctype is required');
 assert.match(html, /<html[^>]*lang="fa"[^>]*dir="rtl"/i, 'The document must be Persian RTL');
@@ -53,6 +55,13 @@ assert.match(html, /getElementById\('adTitle'\)\.focus\(\{preventScroll:true\}\)
 assert.doesNotMatch(html, /\.innerHTML\s*=|insertAdjacentHTML\s*\(/i, 'Unsafe HTML string insertion is not allowed');
 
 assert.doesNotMatch(html, /createListingDraftService|create_listing_draft/, 'The live form must not call the uninstalled draft RPC');
+assert.match(html, /import \{ serializeListingForm \} from '\.\/src\/app\/listing-form-adapter\.js'/, 'The form must use the tested DOM adapter');
+assert.match(html, /import \{ validateListingDraft \} from '\.\/src\/features\/listings\/validation\.js'/, 'The form must use the shared listing validator');
+assert.match(html, /serializeListingForm\(form\)/, 'The submit handler must serialize the live form through the adapter');
+assert.match(html, /validateListingDraft\(input\)/, 'The submit handler must validate normalized listing data');
+assert.match(formAdapter, /export function serializeListingForm/, 'The form adapter must expose its tested serializer');
+assert.match(listingValidation, /export function validateListingDraft/, 'The listing validator must expose its tested validation contract');
+assert.doesNotMatch(html, /\.storage\.from\([^)]*\)\.upload\s*\(/, 'The preview-only form must not upload media before Storage is configured');
 assert.match(html, /اطلاعات هنوز ذخیره یا منتشر نشده‌اند/, 'The UI must clearly state that preview data is not persisted');
 
 console.log('Static checks passed: HTML shell, required form controls, inline JavaScript syntax, validation, media limits, URL cleanup, and safe text rendering.');
