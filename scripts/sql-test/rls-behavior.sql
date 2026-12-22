@@ -46,7 +46,7 @@ BEGIN
       current_setting('row_security'),
       current_setting('session_replication_role'),
       (SELECT string_agg(policyname || ':' || coalesce(qual,'') || ':' || coalesce(roles::text,''), ' | ')
-       FROM pg_policies WHERE schemaname='public' AND tablename='ads')
+       FROM pg_policies WHERE schemaname='public' AND tablename='ads');
   END IF;
   UPDATE public.ads SET title='A updated title' WHERE id=1;
   BEGIN
