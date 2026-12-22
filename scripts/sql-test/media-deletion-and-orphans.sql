@@ -13,6 +13,8 @@ begin
   select deletion_state into v_state from public.ad_media where id=v_media_id;
   if v_state <> 'ready' then raise exception 'Released media did not return to ready state'; end if;
   v_path := public.claim_ad_media_delete('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid, v_media_id);
+  -- Simulate Storage API remove in this disposable PostgreSQL fixture only.
+  delete from storage.objects where name = v_path;
   if not public.finish_ad_media_delete('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid, v_media_id, v_path) then raise exception 'Could not finalize metadata deletion'; end if;
   if exists (select 1 from public.ad_media where id=v_media_id) then raise exception 'Media metadata remained after successful deletion'; end if;
 end
