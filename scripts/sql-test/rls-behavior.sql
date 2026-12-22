@@ -33,21 +33,15 @@ SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 DO $$
 DECLARE n integer;
 BEGIN
-  SELECT count(*) INTO n FROM public.ads WHERE status='draft';
+  -- Earlier RPC tests intentionally create additional draft ads. Assert visibility
+  -- against the two fixed fixture rows instead of assuming the table has only one draft.
+  SELECT count(*) INTO n FROM public.ads WHERE title='A draft';
   IF n <> 1 THEN
-    RAISE EXCEPTION 'A RLS mismatch: count=%, uid=%, role=%, session=%, bypass=%, rls=%, owner=%, owner-membership=%, row-security=%, replication-role=%, policies=%',
-      n,
-      auth.uid(),
-      current_user,
-      session_user,
-      (SELECT rolbypassrls FROM pg_roles WHERE rolname=current_user),
-      (SELECT relrowsecurity FROM pg_class WHERE oid='public.ads'::regclass),
-      pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid='public.ads'::regclass)),
-      pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid='public.ads'::regclass), 'USAGE'),
-      current_setting('row_security'),
-      current_setting('session_replication_role'),
-      (SELECT string_agg(policyname || ':' || coalesce(qual,'') || ':' || coalesce(roles::text,''), ' | ')
-       FROM pg_policies WHERE schemaname='public' AND tablename='ads');
+    RAISE EXCEPTION 'A cannot see its own fixture draft (count=%)', n;
+  END IF;
+  SELECT count(*) INTO n FROM public.ads WHERE title='B draft';
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'A can see B private fixture draft (count=%)', n;
   END IF;
   UPDATE public.ads SET title='A updated title' WHERE id=1;
   BEGIN
