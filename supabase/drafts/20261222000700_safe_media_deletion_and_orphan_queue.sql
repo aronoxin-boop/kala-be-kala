@@ -137,7 +137,7 @@ create or replace function kala_private.claim_ad_media_orphans(p_limit integer d
 returns table(storage_path text)
 language plpgsql
 security definer
-set search_path = pg_catalog, storage, kala_private
+set search_path = pg_catalog
 as $orphans$
 begin
   if p_limit is null or p_limit < 1 or p_limit > 100 then
