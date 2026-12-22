@@ -34,15 +34,19 @@ DECLARE n integer;
 BEGIN
   SELECT count(*) INTO n FROM public.ads WHERE status='draft';
   IF n <> 1 THEN
-    RAISE EXCEPTION 'A RLS mismatch: count=%, uid=%, role=%, bypass=%, rls=%, owner=%, policies=%',
+    RAISE EXCEPTION 'A RLS mismatch: count=%, uid=%, role=%, session=%, bypass=%, rls=%, owner=%, owner-membership=%, row-security=%, replication-role=%, policies=%',
       n,
       auth.uid(),
       current_user,
+      session_user,
       (SELECT rolbypassrls FROM pg_roles WHERE rolname=current_user),
       (SELECT relrowsecurity FROM pg_class WHERE oid='public.ads'::regclass),
       pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid='public.ads'::regclass)),
+      pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid='public.ads'::regclass), 'USAGE'),
+      current_setting('row_security'),
+      current_setting('session_replication_role'),
       (SELECT string_agg(policyname || ':' || coalesce(qual,'') || ':' || coalesce(roles::text,''), ' | ')
-       FROM pg_policies WHERE schemaname='public' AND tablename='ads');
+       FROM pg_policies WHERE schemaname='public' AND tablename='ads')
   END IF;
   UPDATE public.ads SET title='A updated title' WHERE id=1;
   BEGIN
