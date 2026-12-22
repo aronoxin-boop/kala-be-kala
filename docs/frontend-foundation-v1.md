@@ -1,0 +1,22 @@
+# Frontend foundation — v1
+
+Status: isolated frontend foundation; not yet wired into the live page.
+
+## Decisions
+- Keep the existing static page intact while the modular implementation is built and tested separately.
+- Use native browser ES modules and Node's built-in test runner first; no framework or paid dependency is introduced at this stage.
+- Keep Supabase access behind an injected client and a small service boundary.
+- The first data service is read-only and lists active legacy ads. No listing writes are exposed until the new listing schema, authentication, and RLS are deployed and integration-tested.
+- Render untrusted listing text with `textContent`; do not interpolate database values into HTML.
+- Validate barter-specific fields (one offered asset, 1–5 wants, cash direction/amount) and media limits (8 files, 50 MiB each, MIME allowlist) in a pure module. Server-side validation remains mandatory.
+
+## Files
+- `src/features/listings/validation.js`: pure listing and media validation.
+- `src/services/ads.js`: read-only active-ad query.
+- `src/app/marketplace-controller.js`: DOM controller with dependency injection and safe text rendering.
+- `tests/listing-validation.test.mjs`: dependency-free tests.
+
+## Not done yet
+- No Auth, listing insert/update, media upload, moderation, or offer/chat writes are enabled.
+- No Supabase migration, bucket, policy, function, or production setting was changed.
+- The current `index.html` still uses the prototype script. Wiring the new modules is a separate acceptance-tested step.

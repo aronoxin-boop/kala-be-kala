@@ -1,0 +1,96 @@
+import { createAdsService } from "../services/ads.js";
+
+function appendText(parent, tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.textContent = value == null ? "" : String(value);
+  parent.append(node);
+  return node;
+}
+
+function renderCards(container, ads, query, category) {
+  const normalizedQuery = query.trim().toLocaleLowerCase("fa");
+  const visible = ads.filter((ad) => {
+    if (category && ad.category !== category) return false;
+    const searchable = [
+      ad.title, ad.description, ad.category, ad.city,
+      ad.province, ad.offered_item, ad.wanted_items,
+    ].filter(Boolean).join(" ").toLocaleLowerCase("fa");
+    return searchable.includes(normalizedQuery);
+  });
+
+  container.replaceChildren();
+  if (!visible.length) {
+    appendText(container, "p", "state", "آگهی فعالی با این مشخصات پیدا نشد.");
+    return;
+  }
+
+  for (const ad of visible) {
+    const card = document.createElement("article");
+    card.className = "ad";
+    appendText(card, "span", "tag", ad.category || "بدون دسته‌بندی");
+    appendText(card, "h3", "", ad.title || ad.offered_item || "آگهی معاوضه");
+    if (ad.description) appendText(card, "p", "", ad.description);
+    if (ad.offered_item) appendText(card, "p", "", `دارای: ${ad.offered_item}`);
+    if (ad.wanted_items) appendText(card, "p", "", `خواسته: ${ad.wanted_items}`);
+    const location = [ad.city, ad.province].filter(Boolean).join("، ");
+    if (location) appendText(card, "p", "", `📍 ${location}`);
+    container.append(card);
+  }
+}
+
+/**
+ * Mounts the public marketplace view using injected DOM nodes and a read-only
+ * data service. No global client, HTML string injection, or write operation.
+ */
+export function mountMarketplace({ client, elements }) {
+  const required = ["list", "search", "categories"];
+  for (const key of required) {
+    if (!elements?.[key]) throw new TypeError(`Missing marketplace element: ${key}`);
+  }
+
+  const adsService = createAdsService(client);
+  let ads = [];
+  let selectedCategory = "";
+  let disposed = false;
+
+  const render = () => renderCards(
+    elements.list,
+    ads,
+    elements.search.value ?? "",
+    selectedCategory,
+  );
+
+  const onSearch = () => render();
+  const onCategory = (event) => {
+    const button = event.target.closest?.("[data-category]");
+    if (!button || !elements.categories.contains(button)) return;
+    selectedCategory = button.dataset.category ?? "";
+    render();
+  };
+
+  elements.search.addEventListener("input", onSearch);
+  elements.categories.addEventListener("click", onCategory);
+
+  return Object.freeze({
+    async load() {
+      try {
+        ads = await adsService.listActive();
+        if (!disposed) render();
+        return ads.length;
+      } catch (error) {
+        if (!disposed) {
+          elements.list.replaceChildren();
+          appendText(elements.list, "p", "state", "دریافت آگهی‌ها موقتاً ممکن نیست.");
+        }
+        throw error;
+      }
+    },
+    destroy() {
+      disposed = true;
+      elements.search.removeEventListener("input", onSearch);
+      elements.categories.removeEventListener("click", onCategory);
+      elements.list.replaceChildren();
+    },
+  });
+}
