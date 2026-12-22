@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Disposable PostgreSQL fixture only; run after phase1_core_schema.sql and
 -- 20261222001000_atomic_listing_draft.sql.
@@ -42,9 +42,10 @@ select public.create_listing_draft(
   array['خودرو سواری','تجهیزات کشاورزی'],
   'owner_receives',
   250000000
-) as a_listing_id \\gset
+) as a_listing_id \gset
+select set_config('test.a_listing_id', :'a_listing_id', false);
 
-do $$
+do $
 declare
   v_count integer;
   v_owner uuid;
@@ -53,17 +54,17 @@ declare
   v_cash bigint;
 begin
   select owner_id, status, offered_item into v_owner, v_status, v_offered
-  from public.listings where id = :'a_listing_id'::uuid;
+  from public.listings where id = current_setting('test.a_listing_id')::uuid;
   if v_owner <> 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
      or v_status <> 'draft'
      or v_offered <> 'زمین کشاورزی یک هکتاری' then
     raise exception 'Draft ownership/status/offered item was not safely derived';
   end if;
   select count(*) into v_count from public.listing_wants
-  where listing_id = :'a_listing_id'::uuid;
+  where listing_id = current_setting('test.a_listing_id')::uuid;
   if v_count <> 2 then raise exception 'Expected exactly two wants'; end if;
   select amount_minor into v_cash from public.listing_cash_terms
-  where listing_id = :'a_listing_id'::uuid and direction='owner_receives';
+  where listing_id = current_setting('test.a_listing_id')::uuid and direction='owner_receives';
   if v_cash <> 250000000 then raise exception 'Cash terms were not persisted'; end if;
 end $$;
 
@@ -90,14 +91,15 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.listings
-  where id = :'a_listing_id'::uuid;
+  where id = current_setting('test.a_listing_id')::uuid;
   if n <> 0 then raise exception 'User B can read A private draft'; end if;
 end $$;
 
 -- Return to postgres for controlled invalid-input and rollback cases.
 reset session authorization;
+select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
 
-do $$
+do $
 declare
   v_before integer;
   v_after integer;
