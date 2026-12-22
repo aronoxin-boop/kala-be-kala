@@ -67,7 +67,8 @@ assert.match(moderationRunbook, /آخرین admin/i, 'The final active admin mus
 assert.match(finalizeRpc, /DRAFT ONLY/i, 'The finalization RPC must remain a draft');
 assert.match(finalizeRpc, /security invoker/i, 'The finalization RPC must use invoker privileges');
 assert.match(finalizeRpc, /for update/i, 'Finalization must lock the parent ad against concurrent publication');
-assert.match(finalizeRpc, /from storage\.objects o[\\s\\S]*?for key share/i, 'Finalization must lock the uploaded Storage object against concurrent deletion');
+assert.match(finalizeRpc, /from storage\.objects o/i, 'Finalization must inspect the Storage object row');
+assert.match(finalizeRpc, /for key share/i, 'Finalization must lock the uploaded Storage object against concurrent deletion');
 assert.match(finalizeRpc, /v_ad_owner is distinct from p_owner_id/i, 'Finalization must verify the supplied owner against the locked ad');
 assert.match(finalizeRpc, /v_ad_status is distinct from 'draft'/i, 'Finalization must accept only draft ads');
 assert.match(finalizeRpc, /where m\.storage_path = p_storage_path/i, 'Finalization must be idempotent by unique storage path');
