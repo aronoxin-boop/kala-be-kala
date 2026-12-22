@@ -120,6 +120,11 @@ using (
       and a.owner_id = (select auth.uid())
       and a.status = 'draft'
   )
+  -- Once finalized, deletion must go through the trusted delete workflow so
+  -- metadata and Storage cannot silently drift apart.
+  and not exists (
+    select 1 from public.ad_media m where m.storage_path = name
+  )
 );
 
 commit;
