@@ -31,6 +31,12 @@ export function createListingDraftService(client) {
         throw error;
       }
 
+      // Never silently discard selected media: uploads are not yet wired to this
+      // draft transaction, so fail closed until the reservation/finalization flow exists.
+      if (validation.value.files.length > 0) {
+        throw new Error("آپلود عکس و ویدئو هنوز فعال نشده است؛ فایل‌ها را حذف کن و بعداً دوباره تلاش کن.");
+      }
+
       const { data: userData, error: userError } = await client.auth.getUser();
       if (userError) throw userError;
       if (!userData?.user?.id) throw new Error("برای ثبت پیش‌نویس ابتدا وارد حساب شو.");
