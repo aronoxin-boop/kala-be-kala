@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { validateMediaObject } from "../_shared/media-validation.ts";
-import { parseAllowedOrigins } from "../_shared/media-delivery.ts";
+import { isJsonContentType, parseAllowedOrigins } from "../_shared/media-delivery.ts";
 
 const BUCKET = "ad-media";
 const SIGNED_URL_TTL_SECONDS = 60;
