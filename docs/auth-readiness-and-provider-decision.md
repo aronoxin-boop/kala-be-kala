@@ -83,6 +83,7 @@
 3. اگر Google OAuth انتخاب شد، مالک پروژه credentialها را در Google Cloud ایجاد کند.
 4. ثبت callbackها و redirectهای دقیق.
 5. پیاده‌سازی Auth UI و callback در شاخه آزمایشی، بدون secret در repository.
+6. پس از تأیید هویت در callback، ساخت پروفایل با `createProfileService.ensureCurrentUserProfile()`؛ شناسه فقط از `auth.getUser()` گرفته شود و نام نمایشی از metadata تأییدنشده صرفاً به‌عنوان پیشنهاد استفاده شود.
 6. آزمون ورود موفق، لغو، خطای provider، خروج، refresh و مسیر محافظت‌شده.
 7. آزمون RLS با دو حساب مستقل A و B و کاربر ناشناس.
 8. پس از تأیید همه آزمون‌ها، برنامه انتشار جداگانه تهیه شود.
