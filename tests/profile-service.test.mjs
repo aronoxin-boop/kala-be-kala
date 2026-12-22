@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createProfileService } from "../src/services/profiles.js";
 
-function fakeClient({ user, authError = null, insertError = null } = {}) {
+function fakeClient({ user = { id: "verified-user", user_metadata: { full_name: "کاربر آزمایشی" } }, authError = null, insertError = null } = {}) {
   const calls = [];
   const client = {
     auth: {
