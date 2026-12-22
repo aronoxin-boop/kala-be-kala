@@ -173,6 +173,6 @@ BEGIN
   IF has_table_privilege('authenticated','public.ads','TRUNCATE') THEN
     RAISE EXCEPTION 'authenticated retains table-level TRUNCATE on ads';
   END IF;
-END $;
+END $$;
 
 SELECT 'Two-user ads and Storage RLS behavior tests passed in isolated PostgreSQL.' AS result;
