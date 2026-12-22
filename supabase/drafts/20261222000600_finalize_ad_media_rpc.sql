@@ -10,6 +10,7 @@ begin;
 -- SELECT FOR UPDATE also requires UPDATE privilege in PostgreSQL. This grant
 -- is limited to the already-privileged service_role and is never granted to clients.
 grant select, update on public.ads to service_role;
+grant select, update on storage.objects to service_role;
 
 create or replace function public.finalize_ad_media(
   p_owner_id uuid,
@@ -54,6 +55,20 @@ begin
       using errcode = '42501';
   end if;
 
+  -- Hold a key-share lock on the actual Storage object until this transaction
+  -- commits. This closes the race where an owner deletes an unlinked object
+  -- after byte inspection but just before metadata insertion.
+  perform 1
+  from storage.objects o
+  where o.bucket_id = 'ad-media'
+    and o.name = p_storage_path
+  for key share;
+
+  if not found then
+    raise exception 'Uploaded media object is unavailable'
+      using errcode = '42501';
+  end if;
+
   -- Idempotent retry: same path and exact metadata returns the existing ID.
   select m.* into v_existing
   from public.ad_media m
@@ -94,7 +109,7 @@ commit;
 
 -- ISOLATED TESTS REQUIRED:
 -- service_role can finalize only an owned draft ad.
--- A wrong owner, missing ad, active ad or malformed metadata is rejected.
+-- A wrong owner, missing ad/object, active ad or malformed metadata is rejected.
 -- A repeated exact request returns the original media UUID without duplication.
 -- Same path with changed metadata is rejected.
 -- Concurrent finalize requests still respect the ad_media eight-row trigger.
