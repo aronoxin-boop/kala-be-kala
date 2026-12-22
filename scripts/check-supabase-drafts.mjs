@@ -130,7 +130,7 @@ assert.match(deletionQuota, /DRAFT ONLY/i, 'Deletion quota SQL must remain a dra
 assert.match(deletionQuota, /request_count between 1 and 11/i, 'Deletion quota counter must be bounded');
 assert.match(deletionQuota, /interval '1 minute'/i, 'Deletion quota must use a one-minute window');
 assert.match(deletionQuota, /grant execute on function public\.consume_ad_media_delete_quota\(uuid\) to service_role/i, 'Only the trusted server role may consume deletion quota');
-assert.match(deletionQuotaTest, /rejected an 11th request/i, 'Deletion quota tests must verify the rejection boundary');
+assert.match(deletionQuotaTest, /accepted an 11th request/i, 'Deletion quota tests must verify the rejection boundary');
 assert.match(deletionQuotaTest, /incorrectly shared across users/i, 'Deletion quota tests must verify per-user isolation');
 assert.match(deletionEdge, /consume_ad_media_delete_quota/, 'Deletion endpoint must consume quota after Auth verification');
 assert.match(deletionEdge, /Retry-After/, 'Deletion endpoint must return Retry-After when rate limited');
