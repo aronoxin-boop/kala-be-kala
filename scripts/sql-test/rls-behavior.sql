@@ -4,6 +4,7 @@
 INSERT INTO auth.users (id) VALUES
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.ads (title,status,owner_id) VALUES
   ('A draft','draft','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
