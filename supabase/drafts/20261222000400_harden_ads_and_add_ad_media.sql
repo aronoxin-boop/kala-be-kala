@@ -37,8 +37,14 @@ for update to authenticated
 using (owner_id = (select auth.uid()))
 with check (owner_id = (select auth.uid()));
 
--- Remove broad table-level grants. SELECT remains row-filtered by existing RLS.
-revoke all privileges on table public.ads from anon, authenticated;
+-- Remove BOTH table-level and legacy column-level ACLs. A table-level
+-- REVOKE alone does not clear old per-column grants (notably status UPDATE).
+revoke all privileges on table public.ads from public, anon, authenticated;
+revoke all privileges (id, title, description, category, city, province,
+  offered_item, wanted_items, cash_difference, status, created_at, updated_at,
+  owner_id)
+  on table public.ads from public, anon, authenticated;
+
 -- Public columns only; do not expose owner_id to anonymous callers.
 grant select (id, title, description, category, city, province, offered_item,
               wanted_items, cash_difference, status, created_at, updated_at)
@@ -53,8 +59,10 @@ grant update (title, description, category, city, province, offered_item,
   on public.ads to authenticated;
 grant delete on table public.ads to authenticated;
 
--- Contact data stays authenticated-only; existing owner RLS policies remain.
-revoke all privileges on table public.ad_contacts from anon, authenticated;
+-- Contact data stays authenticated-only; remove inherited/legacy column grants too.
+revoke all privileges on table public.ad_contacts from public, anon, authenticated;
+revoke all privileges (ad_id, phone, created_at, updated_at)
+  on table public.ad_contacts from public, anon, authenticated;
 grant select, insert, update, delete on table public.ad_contacts to authenticated;
 
 revoke all privileges on sequence public.ads_id_seq from anon, authenticated;
