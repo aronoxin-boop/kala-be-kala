@@ -213,8 +213,7 @@ Deno.serve(async (req: Request) => {
   const bearer = /^Bearer\s+(.+)$/i.exec(authorization);
   if (!bearer) return json(401, { error: "unauthorized" }, origin, allowedOrigins);
 
-  const contentTypeHeader = req.headers.get("content-type") ?? "";
-  if (!contentTypeHeader.toLowerCase().startsWith("application/json")) {
+  if (!isJsonContentType(req.headers.get("content-type"))) {
     return json(415, { error: "unsupported_media_type" }, origin, allowedOrigins);
   }
   const declaredBodyLength = Number(req.headers.get("content-length") ?? "0");
