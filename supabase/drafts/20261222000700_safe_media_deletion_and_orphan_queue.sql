@@ -80,8 +80,7 @@ begin
     and m.ad_id = a.id
     and m.storage_path = p_storage_path
     and m.deletion_state = 'deleting'
-    and a.owner_id = p_owner_id
-    and a.status = 'draft';
+    and a.owner_id = p_owner_id;
 
   get diagnostics v_deleted = row_count;
   return v_deleted = 1;
@@ -106,8 +105,7 @@ begin
   where m.id = p_media_id
     and m.ad_id = a.id
     and m.deletion_state = 'deleting'
-    and a.owner_id = p_owner_id
-    and a.status = 'draft';
+    and a.owner_id = p_owner_id;
 
   get diagnostics v_updated = row_count;
   return v_updated = 1;
@@ -150,7 +148,7 @@ begin
     from storage.objects o
     where o.bucket_id = 'ad-media'
       and o.created_at < now() - interval '24 hours'
-      and o.name ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp|mp4|webm)$'
+      and o.name ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[1-9][0-9]{0,17}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp|mp4|webm)$'
       and not exists (select 1 from public.ad_media m where m.storage_path = o.name)
       and not exists (
         select 1 from public.ads a
