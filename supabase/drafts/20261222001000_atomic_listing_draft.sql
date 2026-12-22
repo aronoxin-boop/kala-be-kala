@@ -99,7 +99,7 @@ begin
     raise exception using errcode = '22023', message = 'Unknown or inactive category';
   end if;
 
-  if p_cash_direction not in ('none', 'owner_pays', 'owner_receives') then
+  if p_cash_direction is null or p_cash_direction not in ('none', 'owner_pays', 'owner_receives') then
     raise exception using errcode = '22023', message = 'Invalid cash direction';
   end if;
   if (p_cash_direction = 'none' and p_cash_amount_minor is not null)
