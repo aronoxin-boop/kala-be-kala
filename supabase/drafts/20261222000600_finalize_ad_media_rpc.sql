@@ -105,6 +105,61 @@ revoke all on function public.finalize_ad_media(uuid, bigint, text, text, bigint
 grant execute on function public.finalize_ad_media(uuid, bigint, text, text, bigint, smallint)
   to service_role;
 
+
+-- Per-user fixed-window limit for the Edge Function's finalization endpoint.
+-- One row per user avoids unbounded growth from per-minute buckets.
+create table if not exists kala_private.ad_media_finalize_rate_limits (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  window_start timestamptz not null,
+  request_count smallint not null check (request_count between 1 and 20)
+);
+
+revoke all on table kala_private.ad_media_finalize_rate_limits
+  from public, anon, authenticated;
+grant usage on schema kala_private to service_role;
+grant select, insert, update on table kala_private.ad_media_finalize_rate_limits
+  to service_role;
+
+create or replace function public.consume_ad_media_finalize_quota(
+  p_owner_id uuid
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = pg_catalog, kala_private
+as $quota$
+declare
+  v_count smallint;
+  v_window timestamptz := pg_catalog.date_trunc('minute', pg_catalog.clock_timestamp());
+begin
+  if p_owner_id is null then
+    raise exception 'Invalid quota subject' using errcode = '22023';
+  end if;
+
+  insert into kala_private.ad_media_finalize_rate_limits (
+    user_id, window_start, request_count
+  )
+  values (p_owner_id, v_window, 1)
+  on conflict (user_id) do update
+    set window_start = excluded.window_start,
+        request_count = case
+          when kala_private.ad_media_finalize_rate_limits.window_start = excluded.window_start
+            then kala_private.ad_media_finalize_rate_limits.request_count + 1
+          else 1
+        end
+    where kala_private.ad_media_finalize_rate_limits.window_start <> excluded.window_start
+       or kala_private.ad_media_finalize_rate_limits.request_count < 20
+  returning request_count into v_count;
+
+  return v_count is not null;
+end
+$quota$;
+
+revoke all on function public.consume_ad_media_finalize_quota(uuid)
+  from public, anon, authenticated;
+grant execute on function public.consume_ad_media_finalize_quota(uuid)
+  to service_role;
+
 commit;
 
 -- ISOLATED TESTS REQUIRED:
