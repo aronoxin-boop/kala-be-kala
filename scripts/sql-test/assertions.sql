@@ -30,6 +30,13 @@ BEGIN
   IF NOT has_function_privilege('service_role','public.finalize_ad_media(uuid,bigint,text,text,bigint,smallint)','EXECUTE') THEN
     RAISE EXCEPTION 'service_role must execute the media finalization RPC';
   END IF;
+  IF has_function_privilege('anon','public.consume_ad_media_finalize_quota(uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.consume_ad_media_finalize_quota(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Client roles must not execute the media finalization quota RPC';
+  END IF;
+  IF NOT has_function_privilege('service_role','public.consume_ad_media_finalize_quota(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'service_role must execute the media finalization quota RPC';
+  END IF;
   IF has_column_privilege('authenticated','public.ads','status','UPDATE') THEN
     RAISE EXCEPTION 'authenticated must not update ads.status';
   END IF;
