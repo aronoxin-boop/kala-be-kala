@@ -7,6 +7,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.ads (title,status,owner_id)
 VALUES ('Media limit test','draft','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
 RETURNING id \gset
+SELECT set_config('test.ad_id', :'id', false);
 
 SET ROLE service_role;
 DO $$
