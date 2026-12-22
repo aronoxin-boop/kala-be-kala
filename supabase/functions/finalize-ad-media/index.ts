@@ -1,22 +1,40 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { validateMediaObject } from "../_shared/media-validation.ts";
+import { parseAllowedOrigins } from "../_shared/media-delivery.ts";
 
 const BUCKET = "ad-media";
 const SIGNED_URL_TTL_SECONDS = 60;
 const HEADER_RANGE_END = 15;
 const MAX_BODY_CHARS = 4096;
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
+function responseHeaders(origin: string | null, allowedOrigins: Set<string>): Headers {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store, private",
+    "Vary": "Origin",
+    "X-Content-Type-Options": "nosniff",
+  });
+  if (origin && allowedOrigins.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    headers.set(
+      "Access-Control-Allow-Headers",
+      "authorization, apikey, content-type, x-client-info",
+    );
+    headers.set("Access-Control-Max-Age", "600");
+  }
+  return headers;
+}
 
-function json(status: number, body: Record<string, unknown>): Response {
+function json(
+  status: number,
+  body: Record<string, unknown>,
+  origin: string | null,
+  allowedOrigins: Set<string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
+    headers: responseHeaders(origin, allowedOrigins),
   });
 }
 
@@ -172,38 +190,50 @@ async function inspectObjectHeader(
 }
 
 Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  const allowedOrigins = parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"));
+  if (!allowedOrigins) {
+    return new Response("Server configuration unavailable", { status: 503 });
+  }
+  if (origin && !allowedOrigins.has(origin)) {
+    return json(403, { error: "origin_not_allowed" }, null, allowedOrigins);
+  }
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    if (!origin) return new Response(null, { status: 400 });
+    return new Response(null, {
+      status: 204,
+      headers: responseHeaders(origin, allowedOrigins),
+    });
   }
   if (req.method !== "POST") {
-    return json(405, { error: "method_not_allowed" });
+    return json(405, { error: "method_not_allowed" }, origin, allowedOrigins);
   }
 
   const authorization = req.headers.get("authorization") ?? "";
   const bearer = /^Bearer\s+(.+)$/i.exec(authorization);
-  if (!bearer) return json(401, { error: "unauthorized" });
+  if (!bearer) return json(401, { error: "unauthorized" }, origin, allowedOrigins);
 
   const contentTypeHeader = req.headers.get("content-type") ?? "";
   if (!contentTypeHeader.toLowerCase().startsWith("application/json")) {
-    return json(415, { error: "unsupported_media_type" });
+    return json(415, { error: "unsupported_media_type" }, origin, allowedOrigins);
   }
   const declaredBodyLength = Number(req.headers.get("content-length") ?? "0");
   if (declaredBodyLength > MAX_BODY_CHARS) {
-    return json(413, { error: "request_too_large" });
+    return json(413, { error: "request_too_large" }, origin, allowedOrigins);
   }
   const rawBody = await readLimitedBody(req, MAX_BODY_CHARS);
   if (!rawBody || rawBody.length === 0) {
-    return json(400, { error: "invalid_request" });
+    return json(400, { error: "invalid_request" }, origin, allowedOrigins);
   }
 
   let bodyValue: unknown;
   try {
     bodyValue = JSON.parse(rawBody);
   } catch {
-    return json(400, { error: "invalid_request" });
+    return json(400, { error: "invalid_request" }, origin, allowedOrigins);
   }
   const input = parseRequestBody(bodyValue);
-  if (!input) return json(400, { error: "invalid_request" });
+  if (!input) return json(400, { error: "invalid_request" }, origin, allowedOrigins);
 
   try {
     const projectUrl = requiredEnv("SUPABASE_URL");
@@ -214,7 +244,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: authData, error: authError } = await authClient.auth.getUser(bearer[1]);
     const user = authData?.user;
-    if (authError || !user?.id) return json(401, { error: "unauthorized" });
+    if (authError || !user?.id) return json(401, { error: "unauthorized" }, origin, allowedOrigins);
 
     const admin = createClient(projectUrl, secret, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -225,7 +255,7 @@ Deno.serve(async (req: Request) => {
       { p_owner_id: user.id },
     );
     if (quotaError || quotaAllowed !== true) {
-      return json(429, { error: "rate_limit_exceeded" });
+      return json(429, { error: "rate_limit_exceeded" }, origin, allowedOrigins);
     }
 
     const { data: ad, error: adError } = await admin
@@ -235,17 +265,17 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (adError || !ad || ad.owner_id !== user.id || ad.status !== "draft") {
-      return json(404, { error: "ad_unavailable" });
+      return json(404, { error: "ad_unavailable" }, origin, allowedOrigins);
     }
 
     // Validate the caller's path before using the privileged Storage client
     // to create any signed URL, even an internal short-lived one.
     if (!pathBelongsToUser(input.storagePath, user.id, input.adId)) {
-      return json(422, { error: "media_invalid_or_unavailable" });
+      return json(422, { error: "media_invalid_or_unavailable" }, origin, allowedOrigins);
     }
 
     const inspected = await inspectObjectHeader(admin, input.storagePath);
-    if (!inspected) return json(422, { error: "media_invalid_or_unavailable" });
+    if (!inspected) return json(422, { error: "media_invalid_or_unavailable" }, origin, allowedOrigins);
 
     const validation = validateMediaObject({
       storagePath: input.storagePath,
@@ -255,7 +285,7 @@ Deno.serve(async (req: Request) => {
       byteSize: inspected.byteSize,
       headerBytes: inspected.headerBytes,
     });
-    if (!validation.ok) return json(422, { error: "media_invalid_or_unavailable" });
+    if (!validation.ok) return json(422, { error: "media_invalid_or_unavailable" }, origin, allowedOrigins);
 
     const { data: mediaId, error: finalizeError } = await admin.rpc(
       "finalize_ad_media",
@@ -270,11 +300,11 @@ Deno.serve(async (req: Request) => {
     );
 
     if (finalizeError || typeof mediaId !== "string") {
-      return json(409, { error: "media_finalize_failed" });
+      return json(409, { error: "media_finalize_failed" }, origin, allowedOrigins);
     }
 
-    return json(200, { mediaId, status: "finalized" });
+    return json(200, { mediaId, status: "finalized" }, origin, allowedOrigins);
   } catch {
-    return json(500, { error: "internal_error" });
+    return json(500, { error: "internal_error" }, origin, allowedOrigins);
   }
 });
