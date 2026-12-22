@@ -1,4 +1,5 @@
 -- DRAFT ONLY — NOT EXECUTED on the live Supabase project.
+-- CI compiles this file against an isolated PostgreSQL 17 Supabase-compatible fixture.
 -- Controlled media deletion and conservative orphan cleanup queue.
 -- Depends on drafts 004, 005 and 006. Storage objects are ALWAYS removed
 -- through the Storage API; database rows are never used to simulate file removal.
