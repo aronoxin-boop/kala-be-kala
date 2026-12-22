@@ -5,6 +5,11 @@ const root = new URL('../', import.meta.url);
 const db = readFileSync(new URL('supabase/drafts/20261222000400_harden_ads_and_add_ad_media.sql', root), 'utf8');
 const storage = readFileSync(new URL('supabase/drafts/20261222000500_storage_ad_media_policies.sql', root), 'utf8');
 const finalizeRpc = readFileSync(new URL('supabase/drafts/20261222000600_finalize_ad_media_rpc.sql', root), 'utf8');
+const deletionRpc = readFileSync(new URL('supabase/drafts/20261222000700_safe_media_deletion_and_orphan_queue.sql', root), 'utf8');
+const deletionTest = readFileSync(new URL('scripts/sql-test/media-deletion-and-orphans.sql', root), 'utf8');
+const deletionEdge = readFileSync(new URL('supabase/functions/delete-ad-media/index.ts', root), 'utf8');
+const cleanupEdge = readFileSync(new URL('supabase/functions/cleanup-ad-media-orphans/index.ts', root), 'utf8');
+const mediaDeliveryEdge = readFileSync(new URL('supabase/functions/get-ad-media-urls/index.ts', root), 'utf8');
 const finalizeTest = readFileSync(new URL('scripts/sql-test/media-finalize-rpc.sql', root), 'utf8');
 const finalizeEdge = readFileSync(new URL('supabase/functions/finalize-ad-media/index.ts', root), 'utf8');
 const plan = readFileSync(new URL('docs/phase1-security-hardening-test-plan.md', root), 'utf8');
@@ -96,5 +101,28 @@ assert.match(finalizeEdge, /consume_ad_media_finalize_quota/, 'The Edge Function
 assert.match(finalizeEdge, /readLimitedBody\(req, MAX_BODY_CHARS\)/, 'The Edge Function must bound request-body reads');
 assert.doesNotMatch(finalizeEdge, /storage\.from\([^)]*\)\.download\(/, 'The Edge Function must not buffer complete media files');
 assert.doesNotMatch(finalizeEdge, /console\.(log|error)\(/, 'The Edge Function must not log tokens, signed URLs or user data');
+
+
+assert.match(deletionRpc, /DRAFT ONLY/i, 'Deletion and cleanup SQL must remain a draft');
+assert.match(deletionRpc, /revoke delete on public\\.ad_media from public, anon, authenticated/i, 'Clients must not delete finalized media metadata directly');
+assert.match(deletionRpc, /deletion_state text not null default 'ready'/i, 'Deletion must hide media before the Storage API call');
+assert.match(deletionRpc, /for update/i, 'Deletion claims must lock media rows');
+assert.match(deletionRpc, /claim_ad_media_delete/i, 'A trusted deletion claim RPC is required');
+assert.match(deletionRpc, /finish_ad_media_delete/i, 'A trusted metadata completion RPC is required');
+assert.match(deletionRpc, /release_ad_media_delete/i, 'Failed Storage deletion must be retryable');
+assert.match(deletionRpc, /interval '24 hours'/i, 'Orphan cleanup must use a 24-hour grace period');
+assert.match(deletionRpc, /skip locked/i, 'Orphan cleanup claims must be concurrency-safe');
+assert.match(deletionRpc, /ad_media_orphan_queue/i, 'Orphan cleanup must use a durable retry queue');
+assert.match(deletionRpc, /storage\\.objects o[\\s\\S]*?for key share/i, 'Finalization must serialize with orphan cleanup object claims');
+assert.doesNotMatch(deletionRpc, /delete\\s+from\\s+storage\\.objects/i, 'Storage objects must never be deleted with SQL');
+assert.match(deletionTest, /Failed Storage removal could not release deletion claim/i, 'Deletion test must cover retry release');
+assert.match(deletionTest, /Orphan sweep selected unexpected candidates/i, 'Orphan tests must verify candidate filtering');
+assert.match(deletionEdge, /auth\\.getUser\\(bearer\\[1\\]\\)/, 'Deletion endpoint must verify the owner JWT');
+assert.match(deletionEdge, /claim_ad_media_delete/i, 'Deletion endpoint must claim metadata before Storage removal');
+assert.match(deletionEdge, /storage\\.from\\(BUCKET\\)\\.remove\\(\\[storagePath\\]\\)/, 'Deletion endpoint must use Storage API remove');
+assert.match(cleanupEdge, /MEDIA_CLEANUP_SECRET/i, 'Orphan cleanup must require a private scheduler secret');
+assert.match(cleanupEdge, /claim_ad_media_orphans/i, 'Orphan cleanup must claim a bounded batch');
+assert.match(cleanupEdge, /storage\\.from\\(BUCKET\\)\\.remove\\(\\[path\\]\\)/, 'Orphan cleanup must use Storage API remove');
+assert.match(mediaDeliveryEdge, /deletion_state !== "ready"/, 'Media marked for deletion must not receive signed URLs');
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
