@@ -103,11 +103,9 @@ Deno.serve(async (req: Request) => {
 
     const { error: removeError } = await admin.storage.from(BUCKET).remove([storagePath]);
     if (removeError) {
-      await admin.rpc("release_ad_media_delete", {
-        p_owner_id: authData.user.id,
-        p_media_id: mediaId,
-      });
-      return json(503, { error: "media_delete_temporarily_unavailable" });
+      // Fail closed: keep deletion_state=deleting. Never re-expose a file when
+      // Storage reports an uncertain outcome; the owner can safely retry.
+      return json(503, { error: "media_delete_pending_retry" });
     }
 
     const { data: finished, error: finishError } = await admin.rpc(
