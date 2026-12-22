@@ -14,6 +14,29 @@ function requireClient(client) {
   }
 }
 
+const MEDIA_EXTENSIONS = Object.freeze({
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+});
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isValidReservation(reservation, userId, listingId, file) {
+  if (!reservation || reservation.status !== "reserved" ||
+      typeof reservation.reservationId !== "string" ||
+      !UUID_PATTERN.test(reservation.reservationId) ||
+      typeof reservation.storagePath !== "string") return false;
+  const extension = MEDIA_EXTENSIONS[file.type];
+  const parts = reservation.storagePath.split("/");
+  if (!extension || parts.length !== 3 || parts[0] !== userId ||
+      parts[1] !== listingId) return false;
+  const fileParts = parts[2].split(".");
+  return fileParts.length === 2 && UUID_PATTERN.test(fileParts[0]) &&
+    fileParts[1].toLowerCase() === extension;
+}
+
 function unwrapFunctionResult(result, fallbackMessage) {
   if (result?.error) throw result.error;
   if (!result?.data || typeof result.data !== "object") {
@@ -49,11 +72,8 @@ export function createAdMediaService(client) {
           reservationResult,
           "رزرو بارگذاری رسانه انجام نشد.",
         );
-        if (reservation.status !== "reserved" ||
-            typeof reservation.storagePath !== "string" ||
-            !reservation.storagePath ||
-            typeof reservation.reservationId !== "string") {
-          throw new Error("پاسخ رزرو بارگذاری معتبر نیست.");
+        if (!isValidReservation(reservation, userData.user.id, adId, file)) {
+          throw new Error("پاسخ رزرو بارگذاری معتبر نیست؛ مسیر فایل با حساب یا آگهی تطابق ندارد.");
         }
 
         const { error: uploadError } = await client.storage
