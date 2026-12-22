@@ -212,6 +212,14 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
 
+    const { data: quotaAllowed, error: quotaError } = await admin.rpc(
+      "consume_ad_media_finalize_quota",
+      { p_owner_id: user.id },
+    );
+    if (quotaError || quotaAllowed !== true) {
+      return json(429, { error: "rate_limit_exceeded" });
+    }
+
     const { data: ad, error: adError } = await admin
       .from("ads")
       .select("id, owner_id, status")
