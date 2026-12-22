@@ -73,6 +73,10 @@ assert.match(finalizeRpc, /v_ad_owner is distinct from p_owner_id/i, 'Finalizati
 assert.match(finalizeRpc, /v_ad_status is distinct from 'draft'/i, 'Finalization must accept only draft ads');
 assert.match(finalizeRpc, /where m\.storage_path = p_storage_path/i, 'Finalization must be idempotent by unique storage path');
 assert.match(finalizeRpc, /grant execute[\s\S]*to service_role/i, 'Only the trusted service role may execute the finalization RPC');
+assert.match(finalizeRpc, /consume_ad_media_finalize_quota/i, 'The database draft must include a server-side finalization quota');
+assert.match(finalizeRpc, /request_count < 20/i, 'The finalization quota must enforce a bounded per-minute count');
+assert.match(finalizeTest, /Quota accepted a 21st request/i, 'SQL tests must verify the finalization quota boundary');
+
 assert.doesNotMatch(finalizeRpc, /security definer/i, 'The finalization RPC must not bypass RLS with SECURITY DEFINER');
 assert.match(finalizeTest, /Idempotent retry returned a different media UUID/i, 'The SQL test must verify idempotent retries');
 assert.match(finalizeTest, /Wrong owner was unexpectedly accepted/i, 'The SQL test must reject a mismatched owner');
@@ -84,6 +88,8 @@ assert.match(finalizeEdge, /createSignedUrl\(storagePath, SIGNED_URL_TTL_SECONDS
 assert.match(finalizeEdge, /Range: `bytes=0-\$\{HEADER_RANGE_END\}`/, 'The Edge Function must inspect only a bounded byte range');
 assert.match(finalizeEdge, /response\.status !== 206/, 'The Edge Function must reject Storage responses that ignore byte-range requests');
 assert.match(finalizeEdge, /admin\.rpc\(\s*"finalize_ad_media"/, 'The Edge Function must use the atomic database finalizer');
+assert.match(finalizeEdge, /consume_ad_media_finalize_quota/, 'The Edge Function must consume the database-backed request quota');
+
 assert.match(finalizeEdge, /readLimitedBody\(req, MAX_BODY_CHARS\)/, 'The Edge Function must bound request-body reads');
 assert.doesNotMatch(finalizeEdge, /storage\.from\([^)]*\)\.download\(/, 'The Edge Function must not buffer complete media files');
 assert.doesNotMatch(finalizeEdge, /console\.(log|error)\(/, 'The Edge Function must not log tokens, signed URLs or user data');
