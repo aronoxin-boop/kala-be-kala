@@ -1,7 +1,7 @@
 -- DRAFT ONLY — NOT EXECUTED on the live Supabase project.
 -- Controlled media deletion and conservative orphan cleanup queue.
 -- Depends on drafts 004, 005 and 006. Storage objects are ALWAYS removed
--- through the Storage API, never by SQL DELETE from storage.objects.
+-- through the Storage API; database rows are never used to simulate file removal.
 
 begin;
 
