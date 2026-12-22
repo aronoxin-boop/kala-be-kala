@@ -65,6 +65,7 @@ export function mountMarketplace({ client, elements }) {
   );
 
   const onSearch = () => render();
+  const onSearchButton = () => render();
   const onCategory = (event) => {
     const button = event.target.closest?.("[data-category]");
     if (!button || !elements.categories.contains(button)) return;
@@ -76,6 +77,7 @@ export function mountMarketplace({ client, elements }) {
   };
 
   elements.search.addEventListener("input", onSearch);
+  elements.searchButton?.addEventListener("click", onSearchButton);
   elements.categories.addEventListener("click", onCategory);
 
   return Object.freeze({
@@ -95,6 +97,7 @@ export function mountMarketplace({ client, elements }) {
     destroy() {
       disposed = true;
       elements.search.removeEventListener("input", onSearch);
+      elements.searchButton?.removeEventListener("click", onSearchButton);
       elements.categories.removeEventListener("click", onCategory);
       elements.list.replaceChildren();
     },
