@@ -50,10 +50,11 @@ create table if not exists public.listings (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references public.profiles(id) on delete restrict,
   category_id bigint not null references public.categories(id) on delete restrict,
-  title text not null check (char_length(btrim(title)) between 5 and 120),
-  description text not null check (char_length(btrim(description)) between 10 and 5000),
-  province_code text not null check (char_length(btrim(province_code)) between 1 and 20),
-  city_code text not null check (char_length(btrim(city_code)) between 1 and 30),
+  title text not null check (char_length(btrim(title)) between 5 and 100),
+  offered_item text not null check (char_length(btrim(offered_item)) between 2 and 160),
+  description text not null check (char_length(description) <= 3000),
+  province_code text not null check (char_length(btrim(province_code)) between 2 and 60),
+  city_code text not null check (char_length(btrim(city_code)) between 2 and 60),
   status text not null default 'draft'
     check (status in ('draft','pending_review','active','paused','reserved','completed','rejected','archived')),
   published_at timestamptz,
@@ -162,7 +163,7 @@ grant update (display_name, avatar_path, bio)
 grant select (id, slug, name_fa, parent_id, is_active, sort_order)
   on public.categories to anon, authenticated;
 
-grant select (id, category_id, title, description, province_code, city_code,
+grant select (id, category_id, title, offered_item, description, province_code, city_code,
               status, published_at, expires_at, created_at, updated_at, deleted_at)
   on public.listings to anon, authenticated;
 -- RLS policies on child tables query these columns in public.listings.
