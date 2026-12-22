@@ -91,6 +91,14 @@ async function readLimitedBody(req: Request, maxBytes: number): Promise<string |
   return new TextDecoder().decode(bytes);
 }
 
+
+function pathBelongsToUser(path: string, userId: string, adId: string): boolean {
+  const parts = path.split("/");
+  if (parts.length !== 3 || parts[0] !== userId || parts[1] !== adId) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|webp|mp4|webm)$/i
+    .test(parts[2]);
+}
+
 function getProjectKeys() {
   const publishable = keyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS") ??
     Deno.env.get("SUPABASE_ANON_KEY");
@@ -228,6 +236,12 @@ Deno.serve(async (req: Request) => {
 
     if (adError || !ad || ad.owner_id !== user.id || ad.status !== "draft") {
       return json(404, { error: "ad_unavailable" });
+    }
+
+    // Validate the caller's path before using the privileged Storage client
+    // to create any signed URL, even an internal short-lived one.
+    if (!pathBelongsToUser(input.storagePath, user.id, input.adId)) {
+      return json(422, { error: "media_invalid_or_unavailable" });
     }
 
     const inspected = await inspectObjectHeader(admin, input.storagePath);
