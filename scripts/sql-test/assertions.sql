@@ -21,6 +21,15 @@ BEGIN
   IF NOT has_table_privilege('service_role','public.ad_media','INSERT') THEN
     RAISE EXCEPTION 'service_role must be able to insert validated media metadata';
   END IF;
+  IF has_function_privilege('anon','public.finalize_ad_media(uuid,bigint,text,text,bigint,smallint)','EXECUTE') THEN
+    RAISE EXCEPTION 'anon must not execute the media finalization RPC';
+  END IF;
+  IF has_function_privilege('authenticated','public.finalize_ad_media(uuid,bigint,text,text,bigint,smallint)','EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not execute the media finalization RPC';
+  END IF;
+  IF NOT has_function_privilege('service_role','public.finalize_ad_media(uuid,bigint,text,text,bigint,smallint)','EXECUTE') THEN
+    RAISE EXCEPTION 'service_role must execute the media finalization RPC';
+  END IF;
   IF has_column_privilege('authenticated','public.ads','status','UPDATE') THEN
     RAISE EXCEPTION 'authenticated must not update ads.status';
   END IF;
