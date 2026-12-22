@@ -20,6 +20,9 @@ const plan = readFileSync(new URL('docs/phase1-security-hardening-test-plan.md',
 const mediaDelivery = readFileSync(new URL('docs/media-upload-finalization-and-delivery-design.md', root), 'utf8');
 const moderationRunbook = readFileSync(new URL('docs/first-admin-bootstrap-and-moderation-runbook.md', root), 'utf8');
 
+assert.match(db, /revoke all privileges on table public\\.ads from public, anon, authenticated/i, 'All legacy ads table ACLs, including TRUNCATE, must be revoked before narrow grants');
+assert.match(db, /revoke all privileges \\(id, title, description, category, city, province,[\\s\\S]*?owner_id\\)[\\s\\S]*?on table public\\.ads from public, anon, authenticated/i, 'Legacy ads column ACLs must also be revoked');
+assert.match(db, /revoke all privileges on table public\\.ad_contacts from public, anon, authenticated/i, 'All legacy contact table ACLs must be revoked');
 assert.match(db, /DRAFT ONLY/i, 'Database SQL must remain clearly marked as draft');
 assert.match(db, /alter column status set default 'draft'/i, 'New ads must default to draft');
 assert.match(db, /with check \(owner_id = \(select auth\.uid\(\)\) and status = 'draft'\)/i, 'Client inserts must be restricted to owned drafts');
