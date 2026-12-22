@@ -100,7 +100,7 @@ end $$;
 reset session authorization;
 select set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
 
-do $
+do $$
 declare
   v_before integer;
   v_after integer;
