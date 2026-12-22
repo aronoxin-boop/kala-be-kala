@@ -49,7 +49,7 @@ export function createListingDraftService(client) {
         p_description: value.description,
         p_wants: value.wants,
         p_cash_direction: direction,
-        p_cash_amount: value.cashAmount,
+        p_cash_amount_minor: value.cashAmount === null ? null : value.cashAmount * 10,
       });
       if (error) throw error;
       return data;
