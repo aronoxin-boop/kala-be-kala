@@ -1,4 +1,5 @@
 name: SQL draft compilation
+# Includes disposable PostgreSQL coverage for deletion and orphan cleanup.
 on:
   push:
     branches:
