@@ -134,7 +134,7 @@ grant select, insert, update, delete on kala_private.ad_media_orphan_queue to se
 -- The Storage object row is locked while the queue claim is recorded. The
 -- finalizer checks this queue before linking metadata, closing the race.
 create or replace function kala_private.claim_ad_media_orphans(p_limit integer default 50)
-returns table(storage_path text)
+returns table(orphan_path text)
 language plpgsql
 security definer
 set search_path = pg_catalog
@@ -231,7 +231,7 @@ language sql
 security invoker
 set search_path = pg_catalog
 as $wrapper$
-  select * from kala_private.claim_ad_media_orphans(p_limit)
+  select orphan_path as storage_path from kala_private.claim_ad_media_orphans(p_limit)
 $wrapper$;
 
 create or replace function public.complete_ad_media_orphan(p_storage_path text)
