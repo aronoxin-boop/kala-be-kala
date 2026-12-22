@@ -7,51 +7,45 @@ on conflict do nothing;
 insert into public.ads(id,title,status,owner_id)
 values (7001,'Finalize RPC draft','draft','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 
-set role service_role;
+create temporary table expected_finalize_id (id uuid not null);
 
+set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 
+insert into expected_finalize_id
 select public.finalize_ad_media(
  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
  7001,
  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg',
  'image/jpeg', 1024, 0
-) as first_media_id
-\gset
-
-select public.finalize_ad_media(
- 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
- 7001,
- 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg',
- 'image/jpeg', 1024, 0
-) as retry_media_id
-\gset
-
-reset role;
+);
 
 do $$
 declare
+  v_retry_id uuid;
+  v_expected_id uuid;
   v_count integer;
-  v_id uuid;
 begin
-  select count(*)::integer, min(id::text)::uuid
-    into v_count, v_id
+  select id into v_expected_id from expected_finalize_id;
+
+  v_retry_id := public.finalize_ad_media(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    7001,
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg',
+    'image/jpeg', 1024, 0
+  );
+
+  if v_retry_id is distinct from v_expected_id then
+    raise exception 'Idempotent retry returned a different media UUID';
+  end if;
+
+  select count(*)::integer into v_count
   from public.ad_media where ad_id=7001;
 
   if v_count <> 1 then
     raise exception 'Idempotent retry created % rows; expected 1', v_count;
   end if;
 
-  if v_id is distinct from :'first_media_id'::uuid then
-    raise exception 'Retry did not preserve the first media UUID';
-  end if;
-end
-$$;
-
-set role service_role;
-
-do $$
-begin
   begin
     perform public.finalize_ad_media(
       'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
