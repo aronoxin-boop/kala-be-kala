@@ -1,0 +1,211 @@
+import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { validateMediaObject } from "../_shared/media-validation.ts";
+
+const BUCKET = "ad-media";
+const SIGNED_URL_TTL_SECONDS = 60;
+const HEADER_RANGE_END = 15;
+const MAX_BODY_CHARS = 4096;
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+};
+
+function json(status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+function keyFromJsonEnv(name: string): string | null {
+  const raw = Deno.env.get(name);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    return typeof parsed.default === "string" && parsed.default.length > 0
+      ? parsed.default
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function requiredEnv(name: string): string {
+  const value = Deno.env.get(name);
+  if (!value) throw new Error("Missing server configuration");
+  return value;
+}
+
+function parseRequestBody(value: unknown): {
+  adId: string;
+  storagePath: string;
+  sortOrder: number;
+} | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.adId !== "string" && typeof body.adId !== "number") return null;
+  if (typeof body.storagePath !== "string" || body.storagePath.length > 256) return null;
+
+  const adId = String(body.adId);
+  if (!/^[1-9][0-9]{0,17}$/.test(adId)) return null;
+
+  const sortOrder = body.sortOrder === undefined ? 0 : body.sortOrder;
+  if (!Number.isInteger(sortOrder) || (sortOrder as number) < 0 ||
+    (sortOrder as number) > 7) return null;
+
+  return { adId, storagePath: body.storagePath, sortOrder: sortOrder as number };
+}
+
+function getProjectKeys() {
+  const publishable = keyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS") ??
+    Deno.env.get("SUPABASE_ANON_KEY");
+  const secret = keyFromJsonEnv("SUPABASE_SECRET_KEYS") ??
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+  if (!publishable || !secret) throw new Error("Missing server configuration");
+  return { publishable, secret };
+}
+
+async function inspectObjectHeader(
+  admin: ReturnType<typeof createClient>,
+  storagePath: string,
+): Promise<{ contentType: string; byteSize: number; headerBytes: Uint8Array } | null> {
+  const { data, error } = await admin.storage
+    .from(BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
+
+  if (error || !data?.signedUrl) return null;
+
+  let response: Response;
+  try {
+    response = await fetch(data.signedUrl, {
+      method: "GET",
+      headers: { Range: `bytes=0-${HEADER_RANGE_END}` },
+      signal: AbortSignal.timeout(10_000),
+      redirect: "follow",
+    });
+  } catch {
+    return null;
+  }
+
+  if (response.status !== 206) {
+    try { await response.body?.cancel(); } catch { /* no-op */ }
+    return null;
+  }
+
+  const contentRange = response.headers.get("content-range") ?? "";
+  const match = /^bytes 0-15\/([1-9][0-9]*)$/.exec(contentRange);
+  if (!match) {
+    try { await response.body?.cancel(); } catch { /* no-op */ }
+    return null;
+  }
+
+  const byteSize = Number(match[1]);
+  const contentType = (response.headers.get("content-type") ?? "")
+    .split(";")[0].trim().toLowerCase();
+
+  let headerBytes: Uint8Array;
+  try {
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength !== 16) return null;
+    headerBytes = new Uint8Array(buffer);
+  } catch {
+    return null;
+  }
+
+  return { contentType, byteSize, headerBytes };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return json(405, { error: "method_not_allowed" });
+  }
+
+  const authorization = req.headers.get("authorization") ?? "";
+  const bearer = /^Bearer\s+(.+)$/i.exec(authorization);
+  if (!bearer) return json(401, { error: "unauthorized" });
+
+  let rawBody: string;
+  try {
+    rawBody = await req.text();
+  } catch {
+    return json(400, { error: "invalid_request" });
+  }
+  if (rawBody.length === 0 || rawBody.length > MAX_BODY_CHARS) {
+    return json(400, { error: "invalid_request" });
+  }
+
+  let bodyValue: unknown;
+  try {
+    bodyValue = JSON.parse(rawBody);
+  } catch {
+    return json(400, { error: "invalid_request" });
+  }
+  const input = parseRequestBody(bodyValue);
+  if (!input) return json(400, { error: "invalid_request" });
+
+  try {
+    const projectUrl = requiredEnv("SUPABASE_URL");
+    const { publishable, secret } = getProjectKeys();
+
+    const authClient = createClient(projectUrl, publishable, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(bearer[1]);
+    const user = authData?.user;
+    if (authError || !user?.id) return json(401, { error: "unauthorized" });
+
+    const admin = createClient(projectUrl, secret, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+
+    const { data: ad, error: adError } = await admin
+      .from("ads")
+      .select("id, owner_id, status")
+      .eq("id", input.adId)
+      .maybeSingle();
+
+    if (adError || !ad || ad.owner_id !== user.id || ad.status !== "draft") {
+      return json(404, { error: "ad_unavailable" });
+    }
+
+    const inspected = await inspectObjectHeader(admin, input.storagePath);
+    if (!inspected) return json(422, { error: "media_invalid_or_unavailable" });
+
+    const validation = validateMediaObject({
+      storagePath: input.storagePath,
+      authenticatedUserId: user.id,
+      adId: input.adId,
+      declaredContentType: inspected.contentType,
+      byteSize: inspected.byteSize,
+      headerBytes: inspected.headerBytes,
+    });
+    if (!validation.ok) return json(422, { error: "media_invalid_or_unavailable" });
+
+    const { data: mediaId, error: finalizeError } = await admin.rpc(
+      "finalize_ad_media",
+      {
+        p_owner_id: user.id,
+        p_ad_id: Number(input.adId),
+        p_storage_path: input.storagePath,
+        p_mime_type: validation.contentType,
+        p_byte_size: inspected.byteSize,
+        p_sort_order: input.sortOrder,
+      },
+    );
+
+    if (finalizeError || typeof mediaId !== "string") {
+      return json(409, { error: "media_finalize_failed" });
+    }
+
+    return json(200, { mediaId, status: "finalized" });
+  } catch {
+    return json(500, { error: "internal_error" });
+  }
+});
