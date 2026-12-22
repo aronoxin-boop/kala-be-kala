@@ -108,21 +108,29 @@ RESET SESSION AUTHORIZATION;
 -- User B cannot see or read A's private object and cannot upload into A's folder.
 SET SESSION AUTHORIZATION authenticated;
 SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
-DO $$
-DECLARE n integer;
+DO $
+DECLARE
+  n integer;
+  v_a_ad_id bigint;
 BEGIN
+  SELECT id INTO v_a_ad_id
+  FROM public.ads
+  WHERE title='A updated title'
+    AND owner_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ORDER BY id DESC LIMIT 1;
+
   SELECT count(*) INTO n FROM storage.objects
-  WHERE name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/' || :'a_ad_id' || '/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg';
+  WHERE name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/' || v_a_ad_id::text || '/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg';
   IF n <> 0 THEN RAISE EXCEPTION 'B can read A private object'; END IF;
   BEGIN
     INSERT INTO storage.objects (bucket_id,name,owner_id)
     VALUES ('ad-media',
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/' || :'a_ad_id' || '/ffffffff-ffff-4fff-8fff-ffffffffffff.jpg',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/' || v_a_ad_id::text || '/ffffffff-ffff-4fff-8fff-ffffffffffff.jpg',
       'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
     RAISE EXCEPTION 'B unexpectedly uploaded into A folder';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-END $$;
+END $;
 RESET SESSION AUTHORIZATION;
 
 SELECT 'Two-user ads and Storage RLS behavior tests passed in isolated PostgreSQL.' AS result;
