@@ -7,6 +7,16 @@
  */
 import { validateListingDraft } from "../features/listings/validation.js";
 
+const CATEGORY_SLUGS = Object.freeze({
+  "ملک و زمین": "real-estate",
+  "خودرو": "vehicles",
+  "موبایل و دیجیتال": "digital",
+  "لوازم منزل": "home-appliances",
+  "کشاورزی و صنعتی": "agriculture-industry",
+  "مغازه و کسب‌وکار": "business",
+  "سایر کالاها": "other",
+});
+
 export function createListingDraftService(client) {
   if (!client || typeof client.rpc !== "function" || typeof client.auth?.getUser !== "function") {
     throw new TypeError("An authenticated Supabase client is required.");
@@ -32,7 +42,7 @@ export function createListingDraftService(client) {
 
       const { data, error } = await client.rpc("create_listing_draft", {
         p_title: value.title,
-        p_category_slug: value.category,
+        p_category_slug: CATEGORY_SLUGS[value.category],
         p_province: value.province,
         p_city: value.city,
         p_offered_item: input.offeredItem ?? input.offered_item,
