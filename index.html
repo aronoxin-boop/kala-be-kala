@@ -157,6 +157,8 @@ textarea {
     import { createProfileService } from './src/services/profiles.js';
     import { createProfileBootstrapController } from './src/app/profile-bootstrap-controller.js';
     import { validateMediaFiles } from './src/features/media/validation.js';
+    import { serializeListingForm } from './src/app/listing-form-adapter.js';
+    import { validateListingDraft } from './src/features/listings/validation.js';
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
@@ -270,9 +272,7 @@ textarea {
       const result=validateMediaFiles(event.target.files);
       if(!result.valid){
         event.target.value='';
-        addText(preview,'p','',result.code==='too_many_files'
-          ?'حداکثر ۸ فایل انتخاب کن.'
-          :'یکی از فایل‌ها خالی است، فرمت پشتیبانی‌نشده دارد یا حجمش بیشتر از ۵۰ مگابایت است.');
+        addText(preview,'p','',result.errors.join(' '));
         return;
       }
       for(const file of result.files){
@@ -288,7 +288,56 @@ textarea {
     const adForm=document.getElementById('adForm');
     adForm.addEventListener('input',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
     adForm.addEventListener('change',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
-    adForm.addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;form.querySelectorAll('[required]').forEach(field=>{field.setCustomValidity(field.value.trim()===''?'این فیلد را با مقدار معتبر پر کن.':'');});if(!form.reportValidity())return;const wants=[...document.querySelectorAll('.wanted-input')].map(x=>x.value.trim()).filter(Boolean);const dir=document.getElementById('cashDirection').value,amount=document.getElementById('cashAmount').value;const data={title:document.getElementById('adTitle').value.trim(),category:document.getElementById('adCategory').value,offered:document.getElementById('adOffered').value.trim(),wants,description:document.getElementById('adDescription').value.trim(),city:document.getElementById('adCity').value.trim(),province:document.getElementById('adProvince').value.trim(),cash:dir==='none'?'بدون مابه‌التفاوت':(dir==='pay'?'پرداخت ':'دریافت ')+Number(amount).toLocaleString('fa-IR')+' تومان',files:[...document.getElementById('mediaFiles').files].map(x=>x.name)};const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=false;addText(preview,'span','tag',data.category);addText(preview,'h3','',data.title);addText(preview,'p','','دارایی: '+data.offered);addText(preview,'p','','خواسته‌ها: '+wants.join('، '));if(data.description)addText(preview,'p','',data.description);addText(preview,'p','','موقعیت: '+data.city+'، '+data.province);addText(preview,'p','','مابه‌التفاوت: '+data.cash);if(data.files.length)addText(preview,'p','','فایل‌های انتخاب‌شده: '+data.files.length+' مورد ('+data.files.join('، ')+')');const msg=document.getElementById('formMessage');msg.textContent='پیش‌نمایش آماده شد؛ اطلاعات هنوز ذخیره یا منتشر نشده‌اند. اتصال امن ثبت آگهی در مرحله بعد انجام می‌شود.';msg.style.cssText='color:#087f78;margin-top:15px;font-weight:bold';preview.scrollIntoView({behavior:'smooth',block:'nearest'});});
+    adForm.addEventListener('submit',event=>{
+      event.preventDefault();
+      const form=event.currentTarget;
+      form.querySelectorAll('input,select,textarea').forEach(field=>field.setCustomValidity(''));
+      let input;
+      try {
+        input=serializeListingForm(form);
+      } catch(error) {
+        console.error('Listing form serialization failed:',error);
+        document.getElementById('formMessage').textContent='فرم کامل بارگذاری نشده؛ صفحه را تازه‌سازی کن و دوباره تلاش کن.';
+        return;
+      }
+      const validation=validateListingDraft(input);
+      if(!validation.valid) {
+        const fieldMap={
+          title:'#adTitle',category:'#adCategory',province:'#adProvince',
+          city:'#adCity',offeredItem:'#adOffered',description:'#adDescription',
+          cashDirection:'#cashDirection',cashAmount:'#cashAmount',wants:'.wanted-input'
+        };
+        for(const [key,message] of Object.entries(validation.errors)) {
+          const field=form.querySelector(fieldMap[key] || '');
+          if(field && typeof message==='string') field.setCustomValidity(message);
+        }
+        const mediaErrors=validation.errors.media || [];
+        const msg=document.getElementById('formMessage');
+        msg.textContent=[...Object.values(validation.errors).filter(x=>typeof x==='string'),...mediaErrors].join(' ');
+        msg.style.cssText='color:#9a4545;margin-top:15px;font-weight:bold';
+        form.reportValidity();
+        return;
+      }
+      const data=validation.value;
+      const cash=data.cashDirection==='none'
+        ?'بدون مابه‌التفاوت'
+        :(data.cashDirection==='pay'?'پرداخت ':'دریافت ')+Number(data.cashAmount).toLocaleString('fa-IR')+' تومان';
+      const preview=document.getElementById('draftPreview');
+      preview.replaceChildren();
+      preview.hidden=false;
+      addText(preview,'span','tag',data.category);
+      addText(preview,'h3','',data.title);
+      addText(preview,'p','','دارایی: '+data.offeredItem);
+      addText(preview,'p','','خواسته‌ها: '+data.wants.join('، '));
+      if(data.description)addText(preview,'p','',data.description);
+      addText(preview,'p','','موقعیت: '+data.city+'، '+data.province);
+      addText(preview,'p','','مابه‌التفاوت: '+cash);
+      if(data.files.length)addText(preview,'p','','فایل‌های انتخاب‌شده: '+data.files.length+' مورد ('+data.files.map(file=>file.name).join('، ')+')');
+      const msg=document.getElementById('formMessage');
+      msg.textContent='پیش‌نمایش آماده شد؛ اطلاعات هنوز ذخیره یا منتشر نشده‌اند. اعتبارسنجی فرم با موفقیت انجام شد.';
+      msg.style.cssText='color:#087f78;margin-top:15px;font-weight:bold';
+      preview.scrollIntoView({behavior:'smooth',block:'nearest'});
+    });
     window.addEventListener('beforeunload',()=>{mediaUrls.forEach(URL.revokeObjectURL);stopWatchingAuth();marketplace?.destroy();});
   </script>
 </body>
