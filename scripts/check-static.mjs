@@ -52,4 +52,7 @@ assert.match(html, /setAttribute\('aria-label','خواسته دیگر معاوض
 assert.match(html, /getElementById\('adTitle'\)\.focus\(\{preventScroll:true\}\)/, 'Opening the listing form must move focus to its first field');
 assert.doesNotMatch(html, /\.innerHTML\s*=|insertAdjacentHTML\s*\(/i, 'Unsafe HTML string insertion is not allowed');
 
+assert.doesNotMatch(html, /createListingDraftService|create_listing_draft/, 'The live form must not call the uninstalled draft RPC');
+assert.match(html, /اطلاعات هنوز ذخیره یا منتشر نشده‌اند/, 'The UI must clearly state that preview data is not persisted');
+
 console.log('Static checks passed: HTML shell, required form controls, inline JavaScript syntax, validation, media limits, URL cleanup, and safe text rendering.');
