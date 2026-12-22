@@ -1,0 +1,49 @@
+name: SQL draft compilation
+on:
+  push:
+    branches:
+      - architecture/blueprint-v1
+    paths:
+      - 'supabase/drafts/**'
+      - 'scripts/sql-test/**'
+      - '.github/workflows/sql-draft-compile.yml'
+  workflow_dispatch:
+
+jobs:
+  compile-drafts:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test-password
+          POSTGRES_DB: kala_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kala_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated Supabase-compatible fixture
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/fixture.sql
+      - name: Compile database draft
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261222000400_harden_ads_and_add_ad_media.sql
+      - name: Compile Storage policies
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261222000500_storage_ad_media_policies.sql
+      - name: Verify effective privileges and policies
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/assertions.sql
