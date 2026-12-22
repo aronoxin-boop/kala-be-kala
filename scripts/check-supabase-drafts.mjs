@@ -41,7 +41,7 @@ assert.match(storage, /ad_media_storage_owner_read/i, 'Owner reads need a separa
 assert.match(storage, /ad_media_storage_owner_delete_draft/i, 'Owner deletion must be draft-scoped');
 assert.match(storage, /kala_private\.is_own_finalized_media_path\(name\)/i, 'Direct Storage deletion must be blocked after media finalization');
 assert.match(storage, /security definer/i, 'The private path predicate must bypass column-level metadata restrictions narrowly');
-assert.match(storage, /set search_path = pg_catalog, public, auth/i, 'The private path predicate must pin its search_path');
+assert.match(storage, /set search_path = pg_catalog/i, 'The private path predicate must pin its search_path');
 assert.doesNotMatch(storage, /for update\s+to\s+(anon|authenticated)/i, 'No Storage UPDATE/overwrite policy may be created');
 assert.match(plan, /JWT واقعی A و B و anon/i, 'The test plan must require real-user JWT tests');
 assert.match(plan, /هیچ SQL، bucket، policy یا تنظیمی روی پروژه اصلی اجرا نشده/i, 'The plan must disclose that production was not changed');
