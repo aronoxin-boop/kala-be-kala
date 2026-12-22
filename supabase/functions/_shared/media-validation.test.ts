@@ -1,4 +1,4 @@
-import { MAX_MEDIA_BYTES, validateMediaObject } from "./media-validation.ts";
+import { MAX_MEDIA_BYTES, readExactBytes, validateMediaObject } from "./media-validation.ts";
 
 function assertEquals(actual: unknown, expected: unknown, message = "assertion failed") {
   if (actual !== expected) {
@@ -84,4 +84,37 @@ Deno.test("rejects empty, oversized and non-integer file sizes", () => {
   for (const byteSize of [0, -1, MAX_MEDIA_BYTES + 1, 1.5, Number.NaN]) {
     assertEquals(validateMediaObject(input({ byteSize })).ok, false);
   }
+});
+
+
+Deno.test("reads only the requested media header prefix", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]));
+      controller.enqueue(new Uint8Array([9, 10, 11, 12, 13, 14, 15, 16]));
+      controller.enqueue(new Uint8Array([17, 18, 19, 20]));
+    },
+  });
+  const result = await readExactBytes(stream, 16);
+  assertEquals(result?.length, 16);
+  assertEquals(result?.[15], 16);
+});
+
+Deno.test("rejects a range response chunk larger than the requested prefix", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(1024));
+    },
+  });
+  assertEquals(await readExactBytes(stream, 16), null);
+});
+
+Deno.test("rejects a truncated media header prefix", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array([1, 2, 3]));
+      controller.close();
+    },
+  });
+  assertEquals(await readExactBytes(stream, 16), null);
 });
