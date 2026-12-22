@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createListingDraftService } from "../src/services/listing-drafts.js";
+
+const valid = {
+  title: "تعویض لپ‌تاپ با گوشی",
+  category: "موبایل و دیجیتال",
+  province: "خوزستان",
+  city: "اهواز",
+  offeredItem: "لپ‌تاپ سالم",
+  wants: ["گوشی سامسونگ"],
+  description: "لپ‌تاپ سالم و آماده معاوضه است.",
+  cashDirection: "none",
+  cashAmount: null,
+  files: [],
+};
+
+function fakeClient({ user = { id: "user-1" }, rpcResult = { data: "draft-1", error: null } } = {}) {
+  const calls = [];
+  return {
+    calls,
+    client: {
+      auth: { async getUser() { calls.push(["getUser"]); return { data: { user }, error: null }; } },
+      async rpc(name, args) { calls.push(["rpc", name, args]); return rpcResult; },
+      from() { throw new Error("Direct table writes are forbidden."); },
+    },
+  };
+}
+
+test("creates a draft through exactly one atomic RPC", async () => {
+  const { client, calls } = fakeClient();
+  const result = await createListingDraftService(client).createDraft(valid);
+  assert.equal(result, "draft-1");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1][1], "create_listing_draft");
+  assert.equal(calls[1][2].p_cash_direction, "none");
+  assert.equal("p_owner_id" in calls[1][2], false);
+  assert.equal("p_status" in calls[1][2], false);
+});
+
+test("rejects invalid input before any database call", async () => {
+  const { client, calls } = fakeClient();
+  await assert.rejects(() => createListingDraftService(client).createDraft({ ...valid, title: "bad" }), /معتبر نیست/);
+  assert.equal(calls.length, 0);
+});
+
+test("requires a verified signed-in user before RPC", async () => {
+  const { client, calls } = fakeClient({ user: null });
+  await assert.rejects(() => createListingDraftService(client).createDraft(valid), /وارد حساب/);
+  assert.deepEqual(calls.map(([name]) => name), ["getUser"]);
+});
+
+test("propagates database errors", async () => {
+  const { client } = fakeClient({ rpcResult: { data: null, error: new Error("rpc denied") } });
+  await assert.rejects(() => createListingDraftService(client).createDraft(valid), /rpc denied/);
+});
+
+test("rejects clients without Auth and RPC", () => {
+  assert.throws(() => createListingDraftService({}), /authenticated Supabase client/);
+});
