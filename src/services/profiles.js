@@ -23,6 +23,15 @@ export function createProfileService(client) {
       const user = data?.user;
       if (!user?.id) throw new Error("برای ساخت پروفایل ابتدا وارد حساب شو.");
 
+      const existing = await client.from("profiles")
+        .select("id")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (existing.error) throw existing.error;
+      if (existing.data?.id) {
+        return Object.freeze({ id: user.id, created: false });
+      }
+
       const name = clean(displayName) || metadataDisplayName(user);
       if (name.length < 2 || name.length > 60) {
         throw new Error("نام نمایشی باید بین ۲ تا ۶۰ نویسه باشد.");
