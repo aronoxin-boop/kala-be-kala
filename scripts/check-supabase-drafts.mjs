@@ -105,7 +105,9 @@ assert.match(finalizeEdge, /origin_not_allowed/, 'The finalizer must reject orig
 assert.match(finalizeEdge, /responseHeaders\(origin, allowedOrigins\)/, 'CORS headers must be emitted only for configured origins');
 assert.doesNotMatch(finalizeEdge, /Access-Control-Allow-Origin["']\s*:\s*["']\*|Access-Control-Allow-Origin.*\*/, 'The finalizer must never use wildcard CORS');
 
-assert.match(finalizeEdge, /readLimitedBody\(req, MAX_BODY_CHARS\)/, 'The Edge Function must bound request-body reads');
+assert.match(finalizeEdge, /readLimitedBody\(req, MAX_BODY_BYTES\)/, 'The Edge Function must bound request-body reads in bytes');
+assert.match(finalizeEdge, /contentLength !== null[\s\S]*?\^\[0-9\]\+\$[\s\S]*?Number\(contentLength\) > MAX_BODY_BYTES/, 'The Edge Function must strictly validate declared Content-Length');
+assert.match(finalizeEdge, /new TextDecoder\("utf-8", \{ fatal: true \}\)/, 'The Edge Function must reject malformed UTF-8 request bodies');
 assert.doesNotMatch(finalizeEdge, /storage\.from\([^)]*\)\.download\(/, 'The Edge Function must not buffer complete media files');
 assert.doesNotMatch(finalizeEdge, /console\.(log|error)\(/, 'The Edge Function must not log tokens, signed URLs or user data');
 
