@@ -101,3 +101,35 @@ export function validateMediaObject(
     contentType: expectedContentType,
   };
 }
+
+
+// Read a bounded prefix from an untrusted response stream. Never buffer the
+// entire object just because an upstream server returned an unexpected range.
+export async function readExactBytes(
+  stream: ReadableStream<Uint8Array> | null,
+  expectedBytes: number,
+): Promise<Uint8Array | null> {
+  if (!stream || !Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 64) {
+    return null;
+  }
+  const reader = stream.getReader();
+  const result = new Uint8Array(expectedBytes);
+  let offset = 0;
+  try {
+    while (offset < expectedBytes) {
+      const { value, done } = await reader.read();
+      if (done || !value) return null;
+      if (value.byteLength > expectedBytes - offset) {
+        await reader.cancel();
+        return null;
+      }
+      result.set(value, offset);
+      offset += value.byteLength;
+    }
+    await reader.cancel();
+    return result;
+  } catch {
+    try { await reader.cancel(); } catch { /* no-op */ }
+    return null;
+  }
+}
