@@ -1,3 +1,4 @@
+// Server-side allowlist: never trust the browser's filename or caller-supplied Storage path.
 export const MAX_MEDIA_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 const MEDIA_EXTENSIONS: Record<string, string> = {
