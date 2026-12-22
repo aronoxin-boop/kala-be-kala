@@ -50,6 +50,7 @@ Bucket را با SQL نسازید و جدول‌های داخلی `storage.bucke
 | A تغییر status یا owner_id آگهی | رد در سطح column privilege |
 | B خواندن/ویرایش/حذف draft متعلق به A | رد |
 | A درج مستقیم ردیف metadata در ad_media | رد؛ فقط تابع finalize سروری مجاز است |
+| anon و authenticated خواندن ستون storage_path از ad_media | رد در سطح column privilege؛ فقط service_role سمت سرور مجاز است |
 | تابع finalize برای فایل معتبر در draft خود A | مجاز |
 | finalize برای آگهی B، آگهی active یا محتوای جعلی | رد |
 | فایل با MIME/اندازه/مسیر نامعتبر | رد |
