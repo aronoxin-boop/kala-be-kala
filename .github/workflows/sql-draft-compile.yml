@@ -47,11 +47,21 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261222000600_finalize_ad_media_rpc.sql
+      - name: Compile safe media deletion and orphan cleanup RPCs
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261222000700_safe_media_deletion_and_orphan_queue.sql
       - name: Test atomic media finalization and idempotent retries
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/media-finalize-rpc.sql
+      - name: Test safe media deletion and orphan cleanup queue
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/media-deletion-and-orphans.sql
       - name: Verify effective privileges and policies
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
