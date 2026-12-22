@@ -1,6 +1,14 @@
 \set ON_ERROR_STOP on
 DO $$
 BEGIN
+  IF NOT ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/3/cccccccc-cccc-4ccc-8ccc-cccccccccccc.jpg'
+    ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp|mp4|webm)$') THEN
+    RAISE EXCEPTION 'Expected canonical UUID storage path to match the ad_media constraint';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
   IF NOT has_column_privilege('anon','public.ad_media','storage_path','SELECT') = false THEN
     RAISE EXCEPTION 'anon unexpectedly has SELECT on ad_media.storage_path';
   END IF;
