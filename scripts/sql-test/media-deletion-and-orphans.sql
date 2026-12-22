@@ -26,7 +26,8 @@ insert into storage.objects(bucket_id,name,owner_id,created_at) values
  ('ad-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7002/22222222-2222-4222-8222-222222222222.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',now()),
  ('ad-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7003/33333333-3333-4333-8333-333333333333.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',now()-interval '25 hours'),
  ('ad-media','malformed/path/not-a-uuid.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',now()-interval '25 hours');
-do $$
+set role service_role;
+do $
 declare v_paths text[]; v_expected text := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7002/11111111-1111-4111-8111-111111111111.jpg';
 begin
   select array_agg(storage_path) into v_paths from public.claim_ad_media_orphans(50);
