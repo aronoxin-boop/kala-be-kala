@@ -1,0 +1,24 @@
+name: Media validation unit tests
+on:
+  push:
+    branches:
+      - architecture/blueprint-v1
+    paths:
+      - 'supabase/functions/_shared/**'
+      - '.github/workflows/media-validation.yml'
+  pull_request:
+    paths:
+      - 'supabase/functions/_shared/**'
+      - '.github/workflows/media-validation.yml'
+  workflow_dispatch:
+
+jobs:
+  media-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run media validation tests
+        run: deno test --deny-net supabase/functions/_shared/media-validation.test.ts
