@@ -69,6 +69,7 @@ textarea {
 
     .panel{max-width:760px;margin:30px auto;padding:24px;background:#fff;border:1px solid #e5eeeb;border-radius:18px;box-shadow:0 4px 14px #183d3510}
     .muted,.hint{color:#647773;font-size:14px}.hint{font-size:12px}
+    .account-panel{max-width:760px;margin:12px auto;padding:14px 18px;background:#fff;border:1px solid #e5eeeb;border-radius:14px}.account-panel form{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.account-panel form>div{flex:1;min-width:180px}.account-panel label{margin-top:4px}
     .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
     .wanted-list{display:grid;gap:8px}.wanted-row{display:flex;gap:8px}.wanted-row input{flex:1}
     .remove-want{background:#fbeeee;color:#9a4545;padding:6px 14px}.secondary{background:#eaf6f0;color:#176b65;margin-top:8px}
@@ -153,6 +154,8 @@ textarea {
     import { mountMarketplace } from './src/app/marketplace-controller.js';
     import { createAuthService } from './src/services/auth.js';
     import { watchAuthSession } from './src/services/auth-session.js';
+    import { createProfileService } from './src/services/profiles.js';
+    import { createProfileBootstrapController } from './src/app/profile-bootstrap-controller.js';
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
@@ -165,6 +168,60 @@ textarea {
       if (!window.supabase) throw new Error('Supabase browser library unavailable');
       const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
       const authService=createAuthService(client);
+      const profilePanel=document.createElement('section');
+      profilePanel.className='account-panel';
+      profilePanel.hidden=true;
+      profilePanel.setAttribute('aria-label','تکمیل پروفایل');
+      const profileMessage=document.createElement('p');
+      profileMessage.className='hint';
+      profileMessage.setAttribute('role','status');
+      profileMessage.setAttribute('aria-live','polite');
+      const profileForm=document.createElement('form');
+      profileForm.hidden=true;
+      const nameWrap=document.createElement('div');
+      const nameLabel=document.createElement('label');
+      nameLabel.htmlFor='profileDisplayName';
+      nameLabel.textContent='نام نمایشی';
+      const nameInput=document.createElement('input');
+      nameInput.id='profileDisplayName';
+      nameInput.name='displayName';
+      nameInput.required=true;
+      nameInput.minLength=2;
+      nameInput.maxLength=60;
+      nameInput.autocomplete='nickname';
+      nameInput.placeholder='نامی که دیگران می‌بینند';
+      const saveProfileButton=document.createElement('button');
+      saveProfileButton.type='submit';
+      saveProfileButton.className='primary';
+      saveProfileButton.textContent='تکمیل پروفایل';
+      nameWrap.append(nameLabel,nameInput);
+      profileForm.append(nameWrap,saveProfileButton);
+      const retryProfileButton=document.createElement('button');
+      retryProfileButton.type='button';
+      retryProfileButton.className='secondary';
+      retryProfileButton.textContent='تلاش دوباره';
+      retryProfileButton.hidden=true;
+      profilePanel.append(profileMessage,profileForm,retryProfileButton);
+      document.getElementById('accountStatus').insertAdjacentElement('afterend',profilePanel);
+      const profileBootstrap=createProfileBootstrapController({
+        profileService:createProfileService(client),
+        onState(state){
+          profilePanel.hidden=state.status==='signed-out';
+          profileMessage.textContent=state.message;
+          profileForm.hidden=state.status!=='needs-name';
+          retryProfileButton.hidden=state.status!=='error';
+          saveProfileButton.disabled=state.status==='checking';
+          if(state.status==='needs-name') nameInput.focus({preventScroll:true});
+        }
+      });
+      profileForm.addEventListener('submit',async event=>{
+        event.preventDefault();
+        if(!nameInput.reportValidity()) return;
+        saveProfileButton.disabled=true;
+        await profileBootstrap.submitDisplayName(nameInput.value.trim());
+        saveProfileButton.disabled=false;
+      });
+      retryProfileButton.addEventListener('click',()=>profileBootstrap.retry());
       const accountStatus=document.getElementById('accountStatus');
       const signOutButton=document.createElement('button');
       signOutButton.type='button';
@@ -188,9 +245,11 @@ textarea {
           const label=state.user.email || 'حساب کاربری';
           accountStatus.textContent='وارد شده‌ای: '+label;
           signOutButton.hidden=false;
+          profileBootstrap.start(state.user);
         } else {
           accountStatus.textContent='وارد حساب نشده‌ای؛ ورود پس از پیکربندی امن فعال می‌شود.';
           signOutButton.hidden=true;
+          profileBootstrap.reset();
         }
       });
       marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories')}});
