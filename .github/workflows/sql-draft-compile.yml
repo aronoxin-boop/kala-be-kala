@@ -33,6 +33,11 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/fixture.sql
+      - name: Compile baseline ACL hardening draft
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261222000100_harden_existing_table_grants.sql
       - name: Compile database draft
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
