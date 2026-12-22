@@ -14,6 +14,13 @@ values (
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 );
 
+insert into storage.objects(bucket_id,name,owner_id)
+values (
+  'ad-media',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/ffffffff-ffff-4fff-8fff-ffffffffffff.jpg',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+);
+
 set role service_role;
 create temporary table expected_finalize_id (id uuid not null);
 select set_config('request.jwt.claim.role','service_role',false);
