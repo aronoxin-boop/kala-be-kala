@@ -1,6 +1,12 @@
 export const SIGNED_MEDIA_URL_TTL_SECONDS = 120;
 export const MAX_MEDIA_IDS_PER_REQUEST = 8;
 
+export function isJsonContentType(value: string | null): boolean {
+  if (!value) return false;
+  const mediaType = value.split(";", 1)[0].trim().toLowerCase();
+  return mediaType === "application/json";
+}
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
