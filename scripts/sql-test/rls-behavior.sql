@@ -65,7 +65,7 @@ BEGIN
   IF n <> 0 THEN RAISE EXCEPTION 'A unexpectedly deleted finalized media'; END IF;
 END $;
 
-DO $$
+DO $
 BEGIN
   BEGIN
     INSERT INTO storage.objects (bucket_id,name,owner_id)
