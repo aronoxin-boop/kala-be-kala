@@ -1,0 +1,196 @@
+\\set ON_ERROR_STOP on
+
+-- Disposable PostgreSQL fixture only; run after phase1_core_schema.sql and
+-- 20261222001000_atomic_listing_draft.sql.
+insert into auth.users (id) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+on conflict (id) do nothing;
+
+insert into public.profiles (id, display_name) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','کاربر الف'),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','کاربر ب')
+on conflict (id) do nothing;
+
+-- The RPC must not be callable by anon and no client role may insert rows directly.
+do $$
+begin
+  if has_function_privilege('anon',
+    'public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint)',
+    'EXECUTE') then
+    raise exception 'anon can execute the listing draft RPC';
+  end if;
+  if has_table_privilege('authenticated','public.listings','INSERT')
+     or has_column_privilege('authenticated','public.listings','title','INSERT')
+     or has_table_privilege('authenticated','public.listing_wants','INSERT')
+     or has_table_privilege('authenticated','public.listing_cash_terms','INSERT') then
+    raise exception 'authenticated retains a direct listing INSERT path';
+  end if;
+end $$;
+
+-- User A creates one complete draft through a single RPC.
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select public.create_listing_draft(
+  'زمین کشاورزی برای معاوضه',
+  'real-estate',
+  'خوزستان',
+  'مسجدسلیمان',
+  'زمین کشاورزی یک هکتاری',
+  'توضیحات تکمیلی درباره موقعیت و شرایط زمین.',
+  array['خودرو سواری','تجهیزات کشاورزی'],
+  'owner_receives',
+  250000000
+) as a_listing_id \\gset
+
+do $$
+declare
+  v_count integer;
+  v_owner uuid;
+  v_status text;
+  v_offered text;
+  v_cash bigint;
+begin
+  select owner_id, status, offered_item into v_owner, v_status, v_offered
+  from public.listings where id = :'a_listing_id'::uuid;
+  if v_owner <> 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
+     or v_status <> 'draft'
+     or v_offered <> 'زمین کشاورزی یک هکتاری' then
+    raise exception 'Draft ownership/status/offered item was not safely derived';
+  end if;
+  select count(*) into v_count from public.listing_wants
+  where listing_id = :'a_listing_id'::uuid;
+  if v_count <> 2 then raise exception 'Expected exactly two wants'; end if;
+  select amount_minor into v_cash from public.listing_cash_terms
+  where listing_id = :'a_listing_id'::uuid and direction='owner_receives';
+  if v_cash <> 250000000 then raise exception 'Cash terms were not persisted'; end if;
+end $$;
+
+-- Direct INSERT is blocked even for the owner.
+do $$
+begin
+  begin
+    insert into public.listings(owner_id,category_id,title,offered_item,description,
+      province_code,city_code,status)
+    values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      (select id from public.categories where slug='real-estate'),
+      'ثبت مستقیم ناامن','زمین','توضیحات کافی برای تست.',
+      'خوزستان','مسجدسلیمان','draft');
+    raise exception 'Direct listing INSERT unexpectedly succeeded';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- User B cannot see A's private draft.
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+do $$
+declare n integer;
+begin
+  select count(*) into n from public.listings
+  where id = :'a_listing_id'::uuid;
+  if n <> 0 then raise exception 'User B can read A private draft'; end if;
+end $$;
+
+-- Return to postgres for controlled invalid-input and rollback cases.
+reset session authorization;
+
+do $$
+declare
+  v_before integer;
+  v_after integer;
+begin
+  select count(*) into v_before from public.listings;
+
+  -- Missing profile must fail.
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','real-estate','خوزستان','مسجدسلیمان',
+      'دارایی معتبر','',array['خودرو'],'none',null
+    );
+    raise exception 'User without profile unexpectedly created a draft';
+  exception when foreign_key_violation then null;
+  end;
+
+  -- Zero and six wants are rejected server-side.
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','real-estate','خوزستان','مسجدسلیمان',
+      'دارایی معتبر','',array[]::text[],'none',null
+    );
+    raise exception 'Zero wants unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','real-estate','خوزستان','مسجدسلیمان',
+      'دارایی معتبر','',
+      array['۱','۲','۳','۴','۵','۶'],'none',null
+    );
+    raise exception 'Six wants unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- Unknown/inactive categories and malformed cash terms are rejected.
+  update public.categories set is_active=false where slug='vehicles';
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'دارایی معتبر','',array['خودرو'],'none',null
+    );
+    raise exception 'Inactive category unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  update public.categories set is_active=true where slug='vehicles';
+
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','real-estate','خوزستان','مسجدسلیمان',
+      'دارایی معتبر','',array['خودرو'],'none',100
+    );
+    raise exception 'Cash amount with none direction unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','real-estate','خوزستان','مسجدسلیمان',
+      'دارایی معتبر','',array['خودرو'],'owner_pays',null
+    );
+    raise exception 'Missing cash amount unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- Force a child-row failure and verify the parent row rolls back.
+  create or replace function public.test_fail_listing_want_insert()
+  returns trigger language plpgsql as $trigger$
+  begin
+    if new.description = 'FORCE_FAIL' then
+      raise exception using errcode='P0001', message='forced child insert failure';
+    end if;
+    return new;
+  end;
+  $trigger$;
+  create trigger test_fail_listing_want_insert
+    before insert on public.listing_wants
+    for each row execute function public.test_fail_listing_want_insert();
+
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','real-estate','خوزستان','مسجدسلیمان',
+      'دارایی معتبر','',array['FORCE_FAIL'],'none',null
+    );
+  exception when raise_exception then null;
+  end;
+
+  drop trigger test_fail_listing_want_insert on public.listing_wants;
+  drop function public.test_fail_listing_want_insert();
+
+  select count(*) into v_after from public.listings;
+  if v_after <> v_before then
+    raise exception 'Failed child insert left a partial parent listing';
+  end if;
+end $$;
+
+select 'Atomic listing draft RPC tests passed.' as result;
