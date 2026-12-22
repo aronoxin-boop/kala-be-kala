@@ -57,6 +57,35 @@ begin
 end
 $$;
 
+-- The Storage DELETE policy must know whether a path is already linked to
+-- private metadata, but clients must not receive SELECT on ad_media.storage_path.
+-- This narrow SECURITY DEFINER predicate returns only whether the caller's own
+-- draft media path is finalized. It is kept in the non-exposed kala_private schema.
+create or replace function kala_private.is_own_finalized_media_path(
+  p_storage_path text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $predicate$
+  select exists (
+    select 1
+    from public.ad_media m
+    join public.ads a on a.id = m.ad_id
+    where m.storage_path = p_storage_path
+      and a.owner_id = (select auth.uid())
+      and a.status = 'draft'
+  )
+$predicate$;
+
+revoke all on function kala_private.is_own_finalized_media_path(text)
+  from public, anon;
+grant usage on schema kala_private to authenticated;
+grant execute on function kala_private.is_own_finalized_media_path(text)
+  to authenticated;
+
 create policy ad_media_storage_owner_upload
 on storage.objects for insert to authenticated
 with check (
@@ -123,7 +152,7 @@ using (
   -- Once finalized, deletion must go through the trusted delete workflow so
   -- metadata and Storage cannot silently drift apart.
   and not exists (
-    select 1 from public.ad_media m where m.storage_path = name
+    select 1 where kala_private.is_own_finalized_media_path(name)
   )
 );
 
