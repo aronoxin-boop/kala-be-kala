@@ -6,6 +6,7 @@ const db = readFileSync(new URL('supabase/drafts/20261222000400_harden_ads_and_a
 const storage = readFileSync(new URL('supabase/drafts/20261222000500_storage_ad_media_policies.sql', root), 'utf8');
 const finalizeRpc = readFileSync(new URL('supabase/drafts/20261222000600_finalize_ad_media_rpc.sql', root), 'utf8');
 const finalizeTest = readFileSync(new URL('scripts/sql-test/media-finalize-rpc.sql', root), 'utf8');
+const finalizeEdge = readFileSync(new URL('supabase/functions/finalize-ad-media/index.ts', root), 'utf8');
 const plan = readFileSync(new URL('docs/phase1-security-hardening-test-plan.md', root), 'utf8');
 const mediaDelivery = readFileSync(new URL('docs/media-upload-finalization-and-delivery-design.md', root), 'utf8');
 const moderationRunbook = readFileSync(new URL('docs/first-admin-bootstrap-and-moderation-runbook.md', root), 'utf8');
@@ -73,5 +74,15 @@ assert.doesNotMatch(finalizeRpc, /security definer/i, 'The finalization RPC must
 assert.match(finalizeTest, /Idempotent retry returned a different media UUID/i, 'The SQL test must verify idempotent retries');
 assert.match(finalizeTest, /Wrong owner was unexpectedly accepted/i, 'The SQL test must reject a mismatched owner');
 assert.match(finalizeTest, /Oversized metadata was unexpectedly accepted/i, 'The SQL test must reject oversized metadata');
+
+
+assert.match(finalizeEdge, /auth\.getUser\(bearer\[1\]\)/, 'The Edge Function must verify the caller JWT with Auth');
+assert.match(finalizeEdge, /createSignedUrl\(storagePath, SIGNED_URL_TTL_SECONDS\)/, 'The Edge Function must use a short-lived signed URL for private object inspection');
+assert.match(finalizeEdge, /Range: `bytes=0-\$\{HEADER_RANGE_END\}`/, 'The Edge Function must inspect only a bounded byte range');
+assert.match(finalizeEdge, /response\.status !== 206/, 'The Edge Function must reject Storage responses that ignore byte-range requests');
+assert.match(finalizeEdge, /admin\.rpc\(\s*"finalize_ad_media"/, 'The Edge Function must use the atomic database finalizer');
+assert.match(finalizeEdge, /readLimitedBody\(req, MAX_BODY_CHARS\)/, 'The Edge Function must bound request-body reads');
+assert.doesNotMatch(finalizeEdge, /storage\.from\([^)]*\)\.download\(/, 'The Edge Function must not buffer complete media files');
+assert.doesNotMatch(finalizeEdge, /console\.(log|error)\(/, 'The Edge Function must not log tokens, signed URLs or user data');
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
