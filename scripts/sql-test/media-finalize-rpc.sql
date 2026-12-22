@@ -7,9 +7,8 @@ on conflict do nothing;
 insert into public.ads(id,title,status,owner_id)
 values (7001,'Finalize RPC draft','draft','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 
-create temporary table expected_finalize_id (id uuid not null);
-
 set role service_role;
+create temporary table expected_finalize_id (id uuid not null);
 select set_config('request.jwt.claim.role','service_role',false);
 
 insert into expected_finalize_id
@@ -79,6 +78,18 @@ begin
     );
     raise exception 'Oversized metadata was unexpectedly accepted';
   exception when check_violation then
+    null;
+  end;
+
+  begin
+    perform public.finalize_ad_media(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      7001,
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg',
+      'image/jpeg', 2048, 0
+    );
+    raise exception 'Changed metadata for an existing path was unexpectedly accepted';
+  exception when unique_violation then
     null;
   end;
 end
