@@ -5,7 +5,7 @@ import { isJsonContentType, parseAllowedOrigins } from "../_shared/media-deliver
 const BUCKET = "ad-media";
 const SIGNED_URL_TTL_SECONDS = 60;
 const HEADER_RANGE_END = 15;
-const MAX_BODY_CHARS = 4096;
+const MAX_BODY_BYTES = 4096;
 
 function responseHeaders(origin: string | null, allowedOrigins: Set<string>): Headers {
   const headers = new Headers({
@@ -106,7 +106,11 @@ async function readLimitedBody(req: Request, maxBytes: number): Promise<string |
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
 }
 
 
@@ -216,11 +220,16 @@ Deno.serve(async (req: Request) => {
   if (!isJsonContentType(req.headers.get("content-type"))) {
     return json(415, { error: "unsupported_media_type" }, origin, allowedOrigins);
   }
-  const declaredBodyLength = Number(req.headers.get("content-length") ?? "0");
-  if (declaredBodyLength > MAX_BODY_CHARS) {
-    return json(413, { error: "request_too_large" }, origin, allowedOrigins);
+  const contentLength = req.headers.get("content-length");
+  if (contentLength !== null) {
+    if (!/^[0-9]+$/.test(contentLength)) {
+      return json(400, { error: "invalid_request" }, origin, allowedOrigins);
+    }
+    if (Number(contentLength) > MAX_BODY_BYTES) {
+      return json(413, { error: "request_too_large" }, origin, allowedOrigins);
+    }
   }
-  const rawBody = await readLimitedBody(req, MAX_BODY_CHARS);
+  const rawBody = await readLimitedBody(req, MAX_BODY_BYTES);
   if (!rawBody || rawBody.length === 0) {
     return json(400, { error: "invalid_request" }, origin, allowedOrigins);
   }
