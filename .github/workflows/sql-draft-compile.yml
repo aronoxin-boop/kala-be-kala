@@ -47,7 +47,7 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/assertions.sql
-      - name: Exercise RLS and media limits with two test users
+      - name: Exercise two-user ads and Storage RLS behavior
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
