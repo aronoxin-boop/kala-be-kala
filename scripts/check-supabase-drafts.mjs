@@ -68,7 +68,7 @@ assert.match(finalizeRpc, /for update/i, 'Finalization must lock the parent ad a
 assert.match(finalizeRpc, /owner_id is distinct from p_owner_id/i, 'Finalization must verify the supplied owner against the locked ad');
 assert.match(finalizeRpc, /v_ad_status is distinct from 'draft'/i, 'Finalization must accept only draft ads');
 assert.match(finalizeRpc, /where m\.storage_path = p_storage_path/i, 'Finalization must be idempotent by unique storage path');
-assert.match(finalizeRpc, /grant execute[\\s\\S]*to service_role/i, 'Only the trusted service role may execute the finalization RPC');
+assert.match(finalizeRpc, /grant execute[\s\S]*to service_role/i, 'Only the trusted service role may execute the finalization RPC');
 assert.doesNotMatch(finalizeRpc, /security definer/i, 'The finalization RPC must not bypass RLS with SECURITY DEFINER');
 assert.match(finalizeTest, /Idempotent retry returned a different media UUID/i, 'The SQL test must verify idempotent retries');
 assert.match(finalizeTest, /Wrong owner was unexpectedly accepted/i, 'The SQL test must reject a mismatched owner');
