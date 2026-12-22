@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAdMediaService } from "../src/services/ad-media.js";
 
-function makeClient({ reserve, upload, finalize, user = { id: "user-1" } } = {}) {
+function makeClient({ reserve, upload, finalize, user = { id: "11111111-1111-4111-8111-111111111111" } } = {}) {
   const calls = [];
   const client = {
     auth: { getUser: async () => ({ data: { user }, error: null }) },
@@ -10,7 +10,7 @@ function makeClient({ reserve, upload, finalize, user = { id: "user-1" } } = {})
       invoke: async (name, options) => {
         calls.push(["invoke", name, options]);
         if (name === "reserve-ad-media-upload") return reserve
-          ? reserve(options) : { data: { status: "reserved", reservationId: "r1", storagePath: "user-1/42/file.jpg" }, error: null };
+          ? reserve(options) : { data: { status: "reserved", reservationId: "22222222-2222-4222-8222-222222222222", storagePath: "11111111-1111-4111-8111-111111111111/42/33333333-3333-4333-8333-333333333333.jpg" }, error: null };
         if (name === "finalize-ad-media") return finalize
           ? finalize(options) : { data: { status: "finalized", mediaId: "media-1" }, error: null };
         throw new Error("unexpected function");
@@ -93,4 +93,22 @@ test("rejects invalid ad IDs and unsupported files", async () => {
     adId: "42", files: [file("bad.svg", "image/svg+xml")],
   }));
   assert.equal(calls.length, 0);
+});
+
+test("rejects a reservation path for another user or listing before Storage upload", async () => {
+  const { client, calls } = makeClient({
+    reserve: async () => ({
+      data: {
+        status: "reserved",
+        reservationId: "22222222-2222-4222-8222-222222222222",
+        storagePath: "99999999-9999-4999-8999-999999999999/42/33333333-3333-4333-8333-333333333333.jpg",
+      },
+      error: null,
+    }),
+  });
+  await assert.rejects(
+    createAdMediaService(client).uploadForDraft({ adId: "42", files: [file()] }),
+    /مسیر فایل/,
+  );
+  assert.equal(calls.filter((call) => call[0] === "upload").length, 0);
 });
