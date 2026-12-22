@@ -1,0 +1,8 @@
+{
+  "name": "kala-be-kala",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

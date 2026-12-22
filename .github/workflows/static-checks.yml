@@ -6,6 +6,7 @@ on:
       - "**"
     paths:
       - "index.html"
+      - "package.json"
       - "src/**"
       - "tests/**"
       - "scripts/**"
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "package.json"
       - "src/**"
       - "tests/**"
       - "scripts/**"
@@ -38,6 +40,6 @@ jobs:
       - name: Run dependency-free static checks
         run: node scripts/check-static.mjs
       - name: Test frontend listing validation
-        run: node --test tests/*.test.mjs
+        run: npm test
       - name: Check Supabase security draft guardrails
         run: node scripts/check-supabase-drafts.mjs
