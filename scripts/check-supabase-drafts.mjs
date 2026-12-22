@@ -11,6 +11,8 @@ const deletionEdge = readFileSync(new URL('supabase/functions/delete-ad-media/in
 const deletionQuota = readFileSync(new URL('supabase/drafts/20261222000800_add_media_deletion_quota.sql', root), 'utf8');
 const deletionQuotaTest = readFileSync(new URL('scripts/sql-test/media-delete-quota.sql', root), 'utf8');
 const cleanupEdge = readFileSync(new URL('supabase/functions/cleanup-ad-media-orphans/index.ts', root), 'utf8');
+const atomicListingRpc = readFileSync(new URL('supabase/drafts/20261222001000_atomic_listing_draft.sql', root), 'utf8');
+const atomicListingTest = readFileSync(new URL('scripts/sql-test/atomic-listing-draft.sql', root), 'utf8');
 const mediaDeliveryEdge = readFileSync(new URL('supabase/functions/get-ad-media-urls/index.ts', root), 'utf8');
 const finalizeTest = readFileSync(new URL('scripts/sql-test/media-finalize-rpc.sql', root), 'utf8');
 const finalizeEdge = readFileSync(new URL('supabase/functions/finalize-ad-media/index.ts', root), 'utf8');
@@ -143,5 +145,16 @@ assert.match(cleanupEdge, /MEDIA_CLEANUP_SECRET/i, 'Orphan cleanup must require 
 assert.match(cleanupEdge, /claim_ad_media_orphans/i, 'Orphan cleanup must claim a bounded batch');
 assert.match(cleanupEdge, /storage\.from\(BUCKET\)\.remove\(\[path\]\)/, 'Orphan cleanup must use Storage API remove');
 assert.match(mediaDeliveryEdge, /deletion_state !== "ready"/, 'Media marked for deletion must not receive signed URLs');
+
+assert.match(atomicListingRpc, /DRAFT ONLY/i, 'Atomic listing RPC must remain draft-only');
+assert.match(atomicListingRpc, /security definer[\\s\\S]*?set search_path = ''/i, 'Private atomic implementation must pin an empty search_path');
+assert.match(atomicListingRpc, /v_user_id := auth\\.uid\\(\\)/i, 'Listing owner must come from auth.uid()');
+assert.match(atomicListingRpc, /status, published_at, deleted_at[\\s\\S]*?'draft', null, null/i, 'New listings must be created as unpublished drafts');
+assert.match(atomicListingRpc, /revoke insert on table public\\.listings, public\\.listing_wants,[\\s\\S]*?listing_cash_terms from public, anon, authenticated/i, 'Direct client INSERT must be revoked');
+assert.match(atomicListingRpc, /grant execute on function public\\.create_listing_draft[\\s\\S]*?to authenticated/i, 'Only authenticated users may call the public wrapper');
+assert.match(atomicListingRpc, /p_cash_amount_minor bigint/i, 'RPC cash amount must be explicit integer rials');
+assert.match(atomicListingTest, /User B can read A private draft/i, 'Atomic listing tests must cover cross-user isolation');
+assert.match(atomicListingTest, /partial parent listing/i, 'Atomic listing tests must verify rollback after child failure');
+assert.match(atomicListingTest, /direct listing INSERT path/i, 'Atomic listing tests must verify direct INSERT revocation');
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
