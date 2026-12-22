@@ -1,5 +1,10 @@
-import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { MAX_MEDIA_BYTES, validateMediaObject } from "./media-validation.ts";
+
+function assertEquals(actual: unknown, expected: unknown, message = "assertion failed") {
+  if (actual !== expected) {
+    throw new Error(`${message}: expected ${String(expected)}, got ${String(actual)}`);
+  }
+}
 
 const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const fileId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
