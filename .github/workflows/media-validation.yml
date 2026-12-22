@@ -6,6 +6,7 @@ on:
     paths:
       - 'supabase/functions/_shared/**'
       - 'supabase/functions/finalize-ad-media/**'
+      - 'supabase/functions/get-ad-media-urls/**'
       - '.github/workflows/media-validation.yml'
   pull_request:
     paths:
@@ -23,6 +24,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check finalization Edge Function
-        run: deno check supabase/functions/finalize-ad-media/index.ts
+        run: deno check supabase/functions/finalize-ad-media/index.ts supabase/functions/get-ad-media-urls/index.ts
       - name: Run media validation tests
-        run: deno test --deny-net supabase/functions/_shared/media-validation.test.ts
+        run: deno test --deny-net supabase/functions/_shared/media-validation.test.ts supabase/functions/_shared/media-delivery.test.ts
