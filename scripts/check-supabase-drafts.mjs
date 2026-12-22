@@ -34,6 +34,7 @@ assert.doesNotMatch(storage, /create policy\s+ad_media_storage_public_read_publi
 assert.match(storage, /short-lived signed URLs/i, 'Published media must be delivered through signed URLs');
 assert.match(storage, /ad_media_storage_owner_read/i, 'Owner reads need a separate authenticated policy');
 assert.match(storage, /ad_media_storage_owner_delete_draft/i, 'Owner deletion must be draft-scoped');
+assert.match(storage, /not exists \([\\s\\S]*?public\.ad_media m where m\.storage_path = name/i, 'Direct Storage deletion must be blocked after media finalization');
 assert.doesNotMatch(storage, /for update\s+to\s+(anon|authenticated)/i, 'No Storage UPDATE/overwrite policy may be created');
 assert.match(plan, /JWT واقعی A و B و anon/i, 'The test plan must require real-user JWT tests');
 assert.match(plan, /هیچ SQL، bucket، policy یا تنظیمی روی پروژه اصلی اجرا نشده/i, 'The plan must disclose that production was not changed');
@@ -66,6 +67,7 @@ assert.match(moderationRunbook, /آخرین admin/i, 'The final active admin mus
 assert.match(finalizeRpc, /DRAFT ONLY/i, 'The finalization RPC must remain a draft');
 assert.match(finalizeRpc, /security invoker/i, 'The finalization RPC must use invoker privileges');
 assert.match(finalizeRpc, /for update/i, 'Finalization must lock the parent ad against concurrent publication');
+assert.match(finalizeRpc, /from storage\.objects o[\\s\\S]*?for key share/i, 'Finalization must lock the uploaded Storage object against concurrent deletion');
 assert.match(finalizeRpc, /v_ad_owner is distinct from p_owner_id/i, 'Finalization must verify the supplied owner against the locked ad');
 assert.match(finalizeRpc, /v_ad_status is distinct from 'draft'/i, 'Finalization must accept only draft ads');
 assert.match(finalizeRpc, /where m\.storage_path = p_storage_path/i, 'Finalization must be idempotent by unique storage path');
