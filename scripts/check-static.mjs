@@ -24,7 +24,11 @@ const inlineScripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?
 assert.ok(inlineScripts.length > 0, 'At least one inline application script is required');
 
 for (const [index, match] of inlineScripts.entries()) {
-  new vm.Script(match[1], { filename: `index.html:inline-script-${index + 1}` });
+  const isModule = /\\btype=["']module["']/.test(match[0]);
+  const source = isModule
+    ? match[1].replace(/^\\s*import\\s+\\{[^}]+\\}\\s+from\\s+['"][^'"]+['"];\\s*$/gm, '')
+    : match[1];
+  new vm.Script(source, { filename: `index.html:inline-script-${index + 1}` });
 }
 
 assert.match(html, /wantedList\.children\.length\s*>=\s*5/, 'The form must cap swap wants at five');
