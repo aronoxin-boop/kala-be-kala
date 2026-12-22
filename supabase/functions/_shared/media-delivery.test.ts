@@ -1,4 +1,5 @@
 import {
+  isJsonContentType,
   MAX_MEDIA_IDS_PER_REQUEST,
   parseAllowedOrigins,
   parseMediaDeliveryRequest,
@@ -33,6 +34,15 @@ Deno.test("rejects malformed, duplicate, empty and oversized requests", () => {
   }) === null, "more than eight IDs must fail");
   assert(parseMediaDeliveryRequest({ adId: "42", mediaIds: [idA], storagePath: "attacker/path" })?.mediaIds.length === 1,
     "extra path fields must be ignored; the endpoint never trusts caller paths");
+});
+
+Deno.test("accepts JSON media type with parameters and rejects lookalike types", () => {
+  assert(isJsonContentType("application/json"), "plain JSON must be accepted");
+  assert(isJsonContentType("Application/JSON; charset=utf-8"), "JSON charset parameter must be accepted");
+  assert(isJsonContentType(" application/json ; charset=UTF-8 "), "surrounding whitespace must be normalized");
+  assert(!isJsonContentType("application/jsonp"), "JSONP lookalike must be rejected");
+  assert(!isJsonContentType("text/json"), "non-standard JSON media type must be rejected");
+  assert(!isJsonContentType(null), "missing content type must be rejected");
 });
 
 Deno.test("accepts exact HTTPS origins and rejects wildcard or malformed origins", () => {
