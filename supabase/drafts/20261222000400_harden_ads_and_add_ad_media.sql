@@ -78,7 +78,23 @@ create table public.ad_media (
   sort_order smallint not null default 0 check (sort_order between 0 and 7),
   created_at timestamptz not null default now(),
   constraint ad_media_path_shape check (
-    storage_path ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp|mp4|webm)$'
+    case
+      when pg_catalog.array_length(pg_catalog.string_to_array(storage_path, '/'), 1) = 3
+       and pg_catalog.length(pg_catalog.split_part(storage_path, '/', 1)) = 36
+       and pg_catalog.split_part(storage_path, '/', 1) ~* '^[0-9a-f-]+$'
+       and pg_catalog.split_part(storage_path, '/', 2) ~ '^[1-9][0-9]*$'
+       and pg_catalog.split_part(storage_path, '/', 3) ~* '^[0-9a-f-]{36}[.](jpg|jpeg|png|webp|mp4|webm)$'
+      then
+        pg_catalog.split_part(storage_path, '/', 1)::uuid::text =
+          pg_catalog.lower(pg_catalog.split_part(storage_path, '/', 1))
+        and pg_catalog.split_part(
+          pg_catalog.split_part(storage_path, '/', 3), '.', 1
+        )::uuid::text = pg_catalog.lower(
+          pg_catalog.split_part(pg_catalog.split_part(storage_path, '/', 3), '.', 1)
+        )
+      else false
+    end
+
   )
 );
 
