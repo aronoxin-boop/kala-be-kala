@@ -3,7 +3,7 @@
 -- Fixed identities make the fixture deterministic and entirely disposable.
 INSERT INTO auth.users (id) VALUES
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.ads (title,status,owner_id) VALUES
@@ -53,6 +53,17 @@ INSERT INTO storage.objects (bucket_id,name,owner_id)
 VALUES ('ad-media',
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/1/dddddddd-dddd-4ddd-8ddd-dddddddddddd.jpg',
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+
+-- A cannot directly delete an object after it has been finalized into metadata.
+DO $
+DECLARE n integer;
+BEGIN
+  DELETE FROM storage.objects
+  WHERE bucket_id='ad-media'
+    AND name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/7001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'A unexpectedly deleted finalized media'; END IF;
+END $;
 
 DO $$
 BEGIN
