@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
-import { validateMediaObject } from "../_shared/media-validation.ts";
+import { readExactBytes, validateMediaObject } from "../_shared/media-validation.ts";
 import { isJsonContentType, parseAllowedOrigins } from "../_shared/media-delivery.ts";
 
 const BUCKET = "ad-media";
@@ -181,14 +181,8 @@ async function inspectObjectHeader(
   const contentType = (response.headers.get("content-type") ?? "")
     .split(";")[0].trim().toLowerCase();
 
-  let headerBytes: Uint8Array;
-  try {
-    const buffer = await response.arrayBuffer();
-    if (buffer.byteLength !== 16) return null;
-    headerBytes = new Uint8Array(buffer);
-  } catch {
-    return null;
-  }
+  const headerBytes = await readExactBytes(response.body, HEADER_RANGE_END + 1);
+  if (!headerBytes) return null;
 
   return { contentType, byteSize, headerBytes };
 }
