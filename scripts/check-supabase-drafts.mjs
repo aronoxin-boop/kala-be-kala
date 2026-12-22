@@ -98,6 +98,11 @@ assert.match(finalizeEdge, /response\.status !== 206/, 'The Edge Function must r
 assert.match(finalizeEdge, /admin\.rpc\(\s*"finalize_ad_media"/, 'The Edge Function must use the atomic database finalizer');
 assert.match(finalizeEdge, /consume_ad_media_finalize_quota/, 'The Edge Function must consume the database-backed request quota');
 
+assert.match(finalizeEdge, /parseAllowedOrigins\(Deno\.env\.get\("ALLOWED_ORIGINS"\)\)/, 'The finalizer must use an exact server-side origin allowlist');
+assert.match(finalizeEdge, /origin_not_allowed/, 'The finalizer must reject origins outside its allowlist');
+assert.match(finalizeEdge, /responseHeaders\(origin, allowedOrigins\)/, 'CORS headers must be emitted only for configured origins');
+assert.doesNotMatch(finalizeEdge, /Access-Control-Allow-Origin["']\s*:\s*["']\*|Access-Control-Allow-Origin.*\*/, 'The finalizer must never use wildcard CORS');
+
 assert.match(finalizeEdge, /readLimitedBody\(req, MAX_BODY_CHARS\)/, 'The Edge Function must bound request-body reads');
 assert.doesNotMatch(finalizeEdge, /storage\.from\([^)]*\)\.download\(/, 'The Edge Function must not buffer complete media files');
 assert.doesNotMatch(finalizeEdge, /console\.(log|error)\(/, 'The Edge Function must not log tokens, signed URLs or user data');
