@@ -13,7 +13,9 @@ Status: partially implemented on `architecture/blueprint-v1`; draft only. No liv
 - `get-listing-media-urls` now issues short-lived (120-second) signed URLs only for ready media belonging to active, non-deleted, unexpired listings. It validates canonical owner/listing/file UUID paths and returns no storage paths.
 - Safe deletion now has owner-checked claim/finalize/restore RPCs, a per-user quota, and an authenticated `delete-listing-media` Edge Function. Metadata is removed only after the private Storage removal succeeds; retries can resume an item marked `deleting`.
 - `src/services/listing-media.js` now speaks the UUID listing contract for upload, signed-URL retrieval and draft-media deletion. It is intentionally not connected to the listing form yet; tests cover reservation path ownership, ordered upload/finalization, delivery and deletion calls.
-- CI tests cover schema constraints, private Storage RLS owner isolation, owner spoofing rejection, direct-delete denial, reservation/finalization, deletion lifecycle and quota behavior. The deletion SQL test passed in isolated PostgreSQL CI; the new browser-service tests are running.
+- Expired upload reservations now move through a bounded cleanup queue: claims use `SKIP LOCKED`, have a 10-minute lease, retry up to 20 times, and are quarantined after repeated failure. The worker validates canonical UUID paths, removes objects only through the private Storage API, handles already-absent objects idempotently, and requires a dedicated `MEDIA_CLEANUP_SECRET`.
+- The cleanup worker is configured as a secret-protected internal Edge Function with JWT verification disabled only for that function. It is not scheduled or deployed; the secret and scheduler must be configured deliberately after review.
+- CI tests cover schema constraints, private Storage RLS owner isolation, owner spoofing rejection, direct-delete denial, reservation/finalization, deletion lifecycle, quota, and expired-reservation cleanup. The media workflow has passed Deno type-check, JavaScript service tests and shared media tests; the newest SQL cleanup run is still executing.
 - The delivery and deletion Edge Functions have passed Deno type-check in the media validation workflow.
 
 These are draft assets and isolated CI results, not a deployed upload feature.
@@ -63,3 +65,12 @@ That is not compatible with the canonical listings model. The current media uplo
 The browser upload orchestrator remains unconnected to the form. It validates the returned reservation path against the authenticated user, requested parent identifier, generated file UUID and MIME-derived extension before it calls Storage. This is a defense-in-depth check, not a substitute for the server and RLS checks above.
 
 No live Supabase schema, Storage bucket, Auth provider, Edge Function, secret or production deployment is changed by this decision.
+
+
+## Orphan cleanup operational guardrails
+
+- Function: `cleanup-listing-media-orphans`; POST only, no browser Origin, header `x-cleanup-secret`.
+- Required server-only values: `SUPABASE_URL`, `SUPABASE_SECRET_KEYS` (or legacy service-role key), and a high-entropy `MEDIA_CLEANUP_SECRET`. Never place the cleanup secret in frontend code or commit it.
+- Maximum batch size: 30 objects per invocation; reservation expiry: 15 minutes; claim lease: 10 minutes; maximum attempts: 20.
+- The worker may be invoked manually by an authorized operator during testing. Do not configure a recurring scheduler until logs, alerts, retention, and failure recovery are reviewed.
+- A row in cleanup state `dead` requires operator investigation; do not delete the reservation record or Storage object manually without reconciling both.
