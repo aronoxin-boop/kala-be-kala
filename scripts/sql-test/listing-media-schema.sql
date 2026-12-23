@@ -185,4 +185,77 @@ BEGIN
 END $block$;
 RESET ROLE;
 
+
+-- Public media visibility must follow every listing publication lifecycle state.
+-- Owner access remains available for their own media while a listing is paused,
+-- deleted, or expired; anonymous access must be revoked immediately.
+UPDATE public.listings
+SET status='paused'
+WHERE id='22222222-2222-4222-8222-222222222222';
+SET ROLE anon;
+SELECT set_config('request.jwt.claim.sub','',false);
+DO $block$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='22222222-2222-4222-8222-222222222222';
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Paused listing media must not be public'; END IF;
+END $block$;
+RESET ROLE;
+
+UPDATE public.listings
+SET status='active', deleted_at=now()
+WHERE id='22222222-2222-4222-8222-222222222222';
+SET ROLE anon;
+DO $block$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='22222222-2222-4222-8222-222222222222';
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Deleted listing media must not be public'; END IF;
+END $block$;
+RESET ROLE;
+
+UPDATE public.listings
+SET deleted_at=NULL, expires_at=now() - interval '1 second'
+WHERE id='22222222-2222-4222-8222-222222222222';
+SET ROLE anon;
+DO $block$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='22222222-2222-4222-8222-222222222222';
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Expired listing media must not be public'; END IF;
+END $block$;
+RESET ROLE;
+
+-- Reactivation/unpause with no deletion and a future expiry restores visibility.
+UPDATE public.listings
+SET status='active', deleted_at=NULL, expires_at=now() + interval '1 day'
+WHERE id='22222222-2222-4222-8222-222222222222';
+SET ROLE anon;
+DO $block$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='22222222-2222-4222-8222-222222222222';
+  IF v_count <> 1 THEN RAISE EXCEPTION 'Reactivated listing media should be public'; END IF;
+END $block$;
+RESET ROLE;
+
+-- Owner B retains private management visibility through pause/delete/expiry.
+UPDATE public.listings
+SET status='paused', deleted_at=now(), expires_at=now() - interval '1 second'
+WHERE id='22222222-2222-4222-8222-222222222222';
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+DO $block$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='22222222-2222-4222-8222-222222222222';
+  IF v_count <> 1 THEN RAISE EXCEPTION 'Owner must retain access to their hidden listing media'; END IF;
+END $block$;
+RESET ROLE;
+
 \echo 'Canonical UUID listing media tests passed.'
