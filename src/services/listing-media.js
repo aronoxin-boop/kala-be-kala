@@ -1,0 +1,126 @@
+/**
+ * UUID listing-media client orchestration.
+ *
+ * The server derives owner identity and storage paths. This service is kept
+ * separate from the legacy numeric ad-media service and is not wired to the
+ * listing form until the full media lifecycle is integration-tested.
+ */
+import { validateMediaFiles } from "../features/media/validation.js";
+
+const BUCKET = "listing-media";
+const MEDIA_EXTENSIONS = Object.freeze({
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+});
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function requireClient(client) {
+  if (!client?.functions?.invoke || !client?.storage?.from ||
+      typeof client.auth?.getUser !== "function") {
+    throw new TypeError("An authenticated Supabase client is required.");
+  }
+}
+
+function unwrap(result, message) {
+  if (result?.error) throw result.error;
+  if (!result?.data || typeof result.data !== "object") throw new Error(message);
+  return result.data;
+}
+
+function validReservation(value, userId, listingId, file) {
+  if (!value || value.status !== "reserved" ||
+      typeof value.reservationId !== "string" || !UUID.test(value.reservationId) ||
+      typeof value.storagePath !== "string") return false;
+  const parts = value.storagePath.split("/");
+  return parts.length === 3 && parts[0].toLowerCase() === userId.toLowerCase() &&
+    parts[1].toLowerCase() === listingId.toLowerCase() &&
+    UUID.test(parts[2].slice(0, parts[2].lastIndexOf("."))) &&
+    parts[2].slice(parts[2].lastIndexOf(".") + 1).toLowerCase() === MEDIA_EXTENSIONS[file.type];
+}
+
+function validListingId(value) {
+  return typeof value === "string" && UUID.test(value);
+}
+
+export function createListingMediaService(client) {
+  requireClient(client);
+  return Object.freeze({
+    async uploadForDraft({ listingId, files }) {
+      if (!validListingId(listingId)) throw new TypeError("شناسه پیش‌نویس معتبر نیست.");
+      const validation = validateMediaFiles(files);
+      if (!validation.valid) throw new Error("فایل‌های انتخاب‌شده معتبر نیستند.");
+
+      const { data: userData, error: userError } = await client.auth.getUser();
+      if (userError) throw userError;
+      const userId = userData?.user?.id;
+      if (!userId) throw new Error("برای بارگذاری رسانه ابتدا وارد حساب شو.");
+
+      const completed = [];
+      for (let index = 0; index < validation.files.length; index += 1) {
+        const file = validation.files[index];
+        const reservation = unwrap(
+          await client.functions.invoke("reserve-listing-media-upload", {
+            body: { listingId, mimeType: file.type, byteSize: file.size },
+          }),
+          "رزرو بارگذاری رسانه انجام نشد.",
+        );
+        if (!validReservation(reservation, userId, listingId, file)) {
+          throw new Error("پاسخ رزرو بارگذاری معتبر نیست؛ مسیر فایل با حساب یا آگهی تطابق ندارد.");
+        }
+
+        const { error: uploadError } = await client.storage.from(BUCKET).upload(
+          reservation.storagePath,
+          file,
+          { contentType: file.type, upsert: false },
+        );
+        if (uploadError) throw uploadError;
+
+        const finalized = unwrap(
+          await client.functions.invoke("finalize-listing-media", {
+            body: { listingId, storagePath: reservation.storagePath, sortOrder: index },
+          }),
+          "تأیید نهایی رسانه انجام نشد؛ فایل برای پاک‌سازی امن علامت‌گذاری خواهد شد.",
+        );
+        if (finalized.status !== "finalized" || typeof finalized.mediaId !== "string" ||
+            !UUID.test(finalized.mediaId)) {
+          throw new Error("پاسخ تأیید نهایی رسانه معتبر نیست.");
+        }
+        completed.push(finalized.mediaId);
+      }
+      return Object.freeze(completed);
+    },
+
+    async getPublishedMediaUrls({ listingId, mediaIds }) {
+      if (!validListingId(listingId) || !Array.isArray(mediaIds) ||
+          mediaIds.length < 1 || mediaIds.length > 8 ||
+          mediaIds.some((id) => !validListingId(id)) ||
+          new Set(mediaIds.map((id) => id.toLowerCase())).size !== mediaIds.length) {
+        throw new TypeError("شناسه‌های رسانه معتبر نیستند.");
+      }
+      return unwrap(
+        await client.functions.invoke("get-listing-media-urls", {
+          body: { listingId, mediaIds },
+        }),
+        "دریافت نشانی امن رسانه انجام نشد.",
+      );
+    },
+
+    async deleteFromDraft({ mediaId }) {
+      if (!validListingId(mediaId)) throw new TypeError("شناسه رسانه معتبر نیست.");
+      const { data: userData, error: userError } = await client.auth.getUser();
+      if (userError) throw userError;
+      if (!userData?.user?.id) throw new Error("برای حذف رسانه ابتدا وارد حساب شو.");
+      const result = unwrap(
+        await client.functions.invoke("delete-listing-media", { body: { mediaId } }),
+        "حذف رسانه انجام نشد.",
+      );
+      if (result.deleted !== true || result.mediaId !== mediaId) {
+        throw new Error("پاسخ حذف رسانه معتبر نیست.");
+      }
+      return true;
+    },
+  });
+}
