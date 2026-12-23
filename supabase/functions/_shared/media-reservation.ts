@@ -31,3 +31,31 @@ export function parseMediaReservationInput(value: unknown): MediaReservationInpu
 
   return { adId: body.adId, mimeType, byteSize: body.byteSize, extension };
 }
+
+
+// Canonical listing model: UUID listing IDs are distinct from legacy numeric ad IDs.
+const LISTING_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export type ListingMediaReservationInput = {
+  listingId: string;
+  mimeType: string;
+  byteSize: number;
+  extension: string;
+};
+
+export function parseListingMediaReservationInput(
+  value: unknown,
+): ListingMediaReservationInput | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.listingId !== "string" ||
+      !LISTING_UUID_PATTERN.test(body.listingId)) return null;
+  if (typeof body.mimeType !== "string") return null;
+  const mimeType = body.mimeType.trim().toLowerCase();
+  const extension = MEDIA_EXTENSIONS[mimeType];
+  if (!extension) return null;
+  if (typeof body.byteSize !== "number" || !Number.isSafeInteger(body.byteSize) ||
+      body.byteSize < 1 || body.byteSize > MAX_MEDIA_UPLOAD_BYTES) return null;
+  return { listingId: body.listingId.toLowerCase(), mimeType, byteSize: body.byteSize, extension };
+}
