@@ -93,7 +93,7 @@ BEGIN
   IF NOT v_failed THEN
     RAISE EXCEPTION 'Cleanup batch limit was not enforced';
   END IF;
-END $$;
+END $block$;
 
 DO $block$
 DECLARE
