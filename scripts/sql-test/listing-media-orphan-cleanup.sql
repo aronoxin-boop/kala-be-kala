@@ -95,4 +95,51 @@ BEGIN
   END IF;
 END $$;
 
+DO $
+DECLARE
+  v_claim record;
+  i integer;
+BEGIN
+  INSERT INTO kala_private.listing_media_upload_reservations(
+    id, owner_id, listing_id, storage_path, mime_type, expected_byte_size,
+    state, created_at, expires_at
+  ) VALUES (
+    '88888888-8888-4888-8888-888888888888',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '33333333-3333-4333-8333-333333333333',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/99999999-9999-4999-8999-999999999999.webp',
+    'image/webp', 2048, 'reserved', now()-interval '2 hours', now()-interval '1 hour'
+  );
+
+  FOR i IN 1..19 LOOP
+    SELECT * INTO v_claim
+    FROM public.claim_listing_media_upload_orphans(30)
+    WHERE reservation_id='88888888-8888-4888-8888-888888888888';
+    IF v_claim.reservation_id IS NULL OR v_claim.attempt <> i THEN
+      RAISE EXCEPTION 'Cleanup retry % was not claimed in order', i;
+    END IF;
+    IF public.release_listing_media_upload_orphan(v_claim.reservation_id) IS DISTINCT FROM true THEN
+      RAISE EXCEPTION 'Cleanup retry % could not be released', i;
+    END IF;
+  END LOOP;
+
+  SELECT * INTO v_claim
+  FROM public.claim_listing_media_upload_orphans(30)
+  WHERE reservation_id='88888888-8888-4888-8888-888888888888';
+  IF v_claim.reservation_id IS NULL OR v_claim.attempt <> 20 THEN
+    RAISE EXCEPTION 'Final cleanup lease was not claimed at retry ceiling';
+  END IF;
+
+  -- Simulate a worker crash after taking its final lease.
+  UPDATE kala_private.listing_media_upload_reservations
+  SET cleanup_claimed_at=now()-interval '11 minutes'
+  WHERE id=v_claim.reservation_id;
+  PERFORM * FROM public.claim_listing_media_upload_orphans(30);
+
+  IF (SELECT cleanup_state FROM kala_private.listing_media_upload_reservations
+      WHERE id='88888888-8888-4888-8888-888888888888') <> 'dead' THEN
+    RAISE EXCEPTION 'An abandoned final lease was not quarantined';
+  END IF;
+END $;
+
 \echo 'UUID listing media orphan cleanup tests passed.'
