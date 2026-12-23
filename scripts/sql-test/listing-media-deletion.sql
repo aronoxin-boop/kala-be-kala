@@ -9,6 +9,7 @@ DECLARE
   v_allowed boolean;
   i integer;
   v_deleted boolean;
+  v_media_id uuid;
 BEGIN
   FOR i IN 1..10 LOOP
     v_allowed := public.consume_listing_media_delete_quota('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -21,16 +22,18 @@ BEGIN
     RAISE EXCEPTION 'Delete quota did not deny request above the limit';
   END IF;
 
-  SELECT storage_path INTO v_path
+  SELECT storage_path, id INTO v_path, v_media_id
   FROM public.listing_media
   WHERE listing_id='33333333-3333-4333-8333-333333333333'
   LIMIT 1;
-  IF v_path IS NULL THEN RAISE EXCEPTION 'Expected finalized listing media fixture'; END IF;
+  IF v_path IS NULL OR v_media_id IS NULL THEN
+    RAISE EXCEPTION 'Expected finalized listing media fixture';
+  END IF;
 
   BEGIN
     PERFORM public.claim_listing_media_delete(
       'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-      (SELECT id FROM public.listing_media WHERE storage_path=v_path)
+      v_media_id
     );
   EXCEPTION WHEN insufficient_privilege THEN
     v_failed := true;
@@ -39,7 +42,7 @@ BEGIN
 
   v_path := public.claim_listing_media_delete(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    (SELECT id FROM public.listing_media WHERE storage_path=v_path)
+    v_media_id
   );
   IF v_path IS NULL THEN RAISE EXCEPTION 'Owner could not claim media deletion'; END IF;
 
@@ -49,9 +52,18 @@ BEGIN
 
   -- Simulate successful Storage API removal; SQL never deletes Storage objects itself.
   DELETE FROM storage.objects WHERE bucket_id='listing-media' AND name=v_path;
+
+  -- Simulate a lost HTTP response after Storage succeeded. A retry must
+  -- reclaim the same deleting row and allow metadata finalization.
+  IF public.claim_listing_media_delete(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', v_media_id
+  ) IS DISTINCT FROM v_path THEN
+    RAISE EXCEPTION 'Deletion retry could not reconcile an already-absent Storage object';
+  END IF;
+
   v_deleted := public.finish_listing_media_delete(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    (SELECT id FROM public.listing_media WHERE storage_path=v_path)
+    v_media_id
   );
   IF v_deleted IS DISTINCT FROM true THEN RAISE EXCEPTION 'Metadata finalization failed'; END IF;
   IF EXISTS (SELECT 1 FROM public.listing_media WHERE storage_path=v_path) THEN
