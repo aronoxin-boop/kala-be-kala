@@ -16,18 +16,19 @@ Status: partially implemented on `architecture/blueprint-v1`; draft only. No liv
 - `src/app/listing-submission-controller.js` orchestrates the real draft service and media service: it creates one unpublished draft, uploads media against the returned UUID, and can resume remaining files in the same session after a partial failure. An integration test exercises the actual service adapters together with a mocked Supabase client. The UI form is not wired to this flow yet.
 - Expired upload reservations now move through a bounded cleanup queue: claims use `SKIP LOCKED`, have a 10-minute lease, retry up to 20 times, and are quarantined after repeated failure. The worker validates canonical UUID paths, removes objects only through the private Storage API, handles already-absent objects idempotently, and requires a dedicated `MEDIA_CLEANUP_SECRET`.
 - The cleanup worker is configured as a secret-protected internal Edge Function with JWT verification disabled only for that function. It is not scheduled or deployed; the secret and scheduler must be configured deliberately after review.
-- CI tests cover schema constraints, private Storage RLS owner isolation, owner spoofing rejection, direct-delete denial, reservation/finalization, deletion lifecycle, quota, and expired-reservation cleanup. The media workflow has passed Deno type-check, JavaScript service tests, shared media tests and the draft-to-media integration tests, including after correcting the cleanup worker to query the `storage` schema explicitly. The SQL cleanup migration and its isolated PostgreSQL test have passed.
+- CI tests cover schema constraints, anonymous/public media visibility, Owner A/Owner B draft isolation, private Storage RLS owner isolation, owner spoofing rejection, direct-delete denial, reservation/finalization, deletion lifecycle, quota, expired-reservation cleanup and retry-ceiling quarantine. The full isolated PostgreSQL SQL workflow passed after the RLS assertions were corrected. The media workflow has passed Deno type-check, JavaScript service tests, shared media tests and the draft-to-media integration tests.
 - The delivery and deletion Edge Functions have passed Deno type-check in the media validation workflow.
 
 These are draft assets and isolated CI results, not a deployed upload feature.
 
 ## Remaining before the listing form can use media
 
-1. Implement retryable orphan cleanup for abandoned reservations and objects, with a bounded worker and observability.
-2. Align the browser upload service and form contract with listing UUIDs and the new Edge Function names; add end-to-end integration tests.
-3. Add full two-user RLS coverage for metadata visibility and publication transitions.
-4. Review idempotent deletion recovery, signed-URL delivery behavior, and storage failure cases in integration tests.
-5. Provision the private bucket and deploy migrations/functions only after review and explicit approval.
+1. Extend RLS coverage for paused, deleted and expired listings, plus publication/unpublication transitions and race conditions.
+2. Add deeper integration coverage for signed-URL delivery, deletion recovery after Storage succeeds but metadata finalization fails, and browser refresh during a partial upload.
+3. Configure the Auth provider, exact allowed origins, private bucket and server-only secrets in a reviewed environment; none are currently provisioned by this branch.
+4. Wire the HTML form to the submission controller only after the backend migration and Edge Functions are installed and verified. The current UI remains preview-only.
+5. Configure a recurring cleanup schedule only after operational logs, alerts and recovery procedures are reviewed.
+6. Apply migrations, provision Storage and deploy Edge Functions only after review and explicit approval.
 
 ## Canonical product identity
 
