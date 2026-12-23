@@ -145,32 +145,44 @@ END $block$;
 -- Exercise metadata RLS as each client role, not just table ACLs.
 SET ROLE anon;
 SELECT set_config('request.jwt.claim.sub','',false);
-SELECT CASE WHEN count(id)=1 THEN true ELSE 1/0=0 END
-FROM public.listing_media
-WHERE listing_id='22222222-2222-4222-8222-222222222222';
-SELECT CASE WHEN count(id)=0 THEN true ELSE 1/0=0 END
-FROM public.listing_media
-WHERE listing_id='11111111-1111-4111-8111-111111111111';
+DO $block$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='22222222-2222-4222-8222-222222222222';
+  IF v_count <> 1 THEN RAISE EXCEPTION 'Anonymous users must see exactly one published listing media row; saw %', v_count; END IF;
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='11111111-1111-4111-8111-111111111111';
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Anonymous users must not see draft listing media'; END IF;
+END $block$;
 RESET ROLE;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
-SELECT CASE WHEN count(id)=8 THEN true ELSE 1/0=0 END
-FROM public.listing_media
-WHERE listing_id='11111111-1111-4111-8111-111111111111';
-SELECT CASE WHEN count(id)=1 THEN true ELSE 1/0=0 END
-FROM public.listing_media
-WHERE listing_id='22222222-2222-4222-8222-222222222222';
+DO $block$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='11111111-1111-4111-8111-111111111111';
+  IF v_count <> 8 THEN RAISE EXCEPTION 'Owner A must see all eight of their draft media rows; saw %', v_count; END IF;
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='22222222-2222-4222-8222-222222222222';
+  IF v_count <> 1 THEN RAISE EXCEPTION 'Owner A must see published media from listing B'; END IF;
+END $block$;
 RESET ROLE;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
-SELECT CASE WHEN count(id)=0 THEN true ELSE 1/0=0 END
-FROM public.listing_media
-WHERE listing_id='11111111-1111-4111-8111-111111111111';
-SELECT CASE WHEN count(id)=1 THEN true ELSE 1/0=0 END
-FROM public.listing_media
-WHERE listing_id='22222222-2222-4222-8222-222222222222';
+DO $block$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='11111111-1111-4111-8111-111111111111';
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Owner B must not see Owner A draft media'; END IF;
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='22222222-2222-4222-8222-222222222222';
+  IF v_count <> 1 THEN RAISE EXCEPTION 'Owner B must see their published media'; END IF;
+END $block$;
 RESET ROLE;
 
 \echo 'Canonical UUID listing media tests passed.'
