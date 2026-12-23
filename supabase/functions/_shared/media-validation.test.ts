@@ -1,4 +1,4 @@
-import { MAX_MEDIA_BYTES, readExactBytes, validateMediaObject } from "./media-validation.ts";
+import { MAX_MEDIA_BYTES, readExactBytes, validateListingMediaObject, validateMediaObject } from "./media-validation.ts";
 
 function assertEquals(actual: unknown, expected: unknown, message = "assertion failed") {
   if (actual !== expected) {
