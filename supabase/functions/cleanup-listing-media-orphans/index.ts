@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 const BUCKET = "listing-media";
 const BATCH_SIZE = 30;
 const MAX_ATTEMPTS = 20;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PATH_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|jpeg|png|webp|mp4|webm)$/i;
 
 function json(status: number, body: Record<string, unknown>): Response {
@@ -81,10 +82,18 @@ Deno.serve(async (req: Request) => {
       const reservationId = candidate?.reservation_id;
       const path = candidate?.storage_path;
       const attempt = candidate?.attempt;
-      if (typeof reservationId !== "string" || typeof path !== "string" ||
-          !PATH_PATTERN.test(path) || !Number.isInteger(attempt) ||
-          (attempt as number) < 1 || (attempt as number) > MAX_ATTEMPTS) {
+      if (typeof reservationId !== "string" || !UUID.test(reservationId)) {
         deferred += 1;
+        continue;
+      }
+      if (typeof path !== "string" || !PATH_PATTERN.test(path) ||
+          !Number.isInteger(attempt) || (attempt as number) < 1 ||
+          (attempt as number) > MAX_ATTEMPTS) {
+        await admin.rpc("release_listing_media_upload_orphan", {
+          p_reservation_id: reservationId,
+        });
+        if (attempt === MAX_ATTEMPTS) quarantined += 1;
+        else deferred += 1;
         continue;
       }
 
