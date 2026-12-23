@@ -132,8 +132,13 @@ Deno.serve(async (req: Request) => {
     }
 
     const paths = media.map((item) => item.storage_path);
-    if (paths.some((path) => typeof path !== "string" ||
-        !path.startsWith(input.listingId) && !path.includes(`/${input.listingId}/`))) {
+    if (paths.some((path) => {
+      if (typeof path !== "string") return true;
+      const parts = path.split("/");
+      return parts.length !== 3 || !UUID.test(parts[0]) ||
+        parts[1].toLowerCase() !== input.listingId ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.](jpg|jpeg|png|webp|mp4|webm)$/i.test(parts[2]);
+    })) {
       return json(404, { error: "media_unavailable" }, origin, allowed);
     }
 
