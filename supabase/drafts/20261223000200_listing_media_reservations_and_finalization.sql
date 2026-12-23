@@ -208,6 +208,7 @@ begin
 
   perform 1 from storage.objects o
   where o.bucket_id = 'listing-media' and o.name = p_storage_path
+    and o.owner_id = p_owner_id::text
   for key share;
   if not found then
     raise exception 'Uploaded media object is unavailable' using errcode = '42501';
