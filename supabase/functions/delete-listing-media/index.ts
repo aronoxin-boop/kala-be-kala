@@ -117,10 +117,28 @@ Deno.serve(async (req: Request) => {
       return json(503, { error: "media_temporarily_unavailable" }, origin, allowed);
     }
 
-    const { error: removeError } = await admin.storage.from("listing-media").remove([storagePath]);
-    if (removeError) {
-      await admin.rpc("restore_listing_media_after_delete_failure", { p_owner_id: user.id, p_media_id: mediaId });
+    // Reconcile Storage state before retrying deletion. If the previous request
+    // removed the object but lost its response before metadata finalization,
+    // a retry must finish the metadata step rather than trying to restore a
+    // now-missing object to the user's visible media list.
+    const { data: object, error: objectError } = await admin
+      .schema("storage").from("objects")
+      .select("id")
+      .eq("bucket_id", "listing-media")
+      .eq("name", storagePath)
+      .maybeSingle();
+    if (objectError) {
+      // Keep the row in 'deleting': a later retry can safely reconcile it.
       return json(503, { error: "media_temporarily_unavailable" }, origin, allowed);
+    }
+
+    if (object) {
+      const { error: removeError } = await admin.storage.from("listing-media").remove([storagePath]);
+      if (removeError) {
+        // Storage removal can succeed remotely while its response is lost.
+        // Do not reset to 'ready'; retry will check object existence first.
+        return json(503, { error: "media_temporarily_unavailable" }, origin, allowed);
+      }
     }
 
     const { data: deleted, error: finishError } = await admin.rpc(
