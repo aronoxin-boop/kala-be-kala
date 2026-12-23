@@ -133,3 +133,43 @@ export async function readExactBytes(
     return null;
   }
 }
+
+
+// Canonical UUID listing validator. Kept separate from the legacy numeric ad validator.
+export type ListingMediaValidationInput = Omit<MediaValidationInput, "adId"> & {
+  listingId: string;
+};
+
+export function validateListingMediaObject(
+  input: ListingMediaValidationInput,
+): MediaValidationResult {
+  const userId = input.authenticatedUserId.toLowerCase();
+  const listingId = input.listingId.toLowerCase();
+  if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(listingId)) {
+    return { ok: false, reason: "invalid_listing_identity" };
+  }
+  if (!Number.isSafeInteger(input.byteSize) ||
+      input.byteSize < 1 || input.byteSize > MAX_MEDIA_BYTES) {
+    return { ok: false, reason: "invalid_file_size" };
+  }
+  const segments = input.storagePath.split("/");
+  if (segments.length !== 3 ||
+      segments[0].toLowerCase() !== userId ||
+      segments[1].toLowerCase() !== listingId) {
+    return { ok: false, reason: "invalid_storage_path" };
+  }
+  const filenameMatch = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpg|jpeg|png|webp|mp4|webm)$/i
+    .exec(segments[2]);
+  if (!filenameMatch || !UUID_PATTERN.test(filenameMatch[1])) {
+    return { ok: false, reason: "invalid_storage_filename" };
+  }
+  const extension = filenameMatch[2].toLowerCase() as MediaExtension;
+  const expectedContentType = MEDIA_TYPES[extension];
+  if (input.declaredContentType.toLowerCase() !== expectedContentType) {
+    return { ok: false, reason: "content_type_extension_mismatch" };
+  }
+  if (!hasSignature(extension, input.headerBytes)) {
+    return { ok: false, reason: "file_signature_mismatch" };
+  }
+  return { ok: true, extension, contentType: expectedContentType };
+}
