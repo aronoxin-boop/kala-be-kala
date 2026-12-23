@@ -21,7 +21,26 @@ values (
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 );
 
-DO $$
+DO $
+BEGIN
+  IF has_function_privilege('anon', 'public.claim_listing_media_upload_orphans(integer)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.claim_listing_media_upload_orphans(integer)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.release_listing_media_upload_orphan(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.complete_listing_media_upload_orphan(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Client roles can execute privileged orphan cleanup RPCs';
+  END IF;
+  IF NOT has_function_privilege('service_role', 'public.claim_listing_media_upload_orphans(integer)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.release_listing_media_upload_orphan(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.complete_listing_media_upload_orphan(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Service role is missing orphan cleanup RPC privileges';
+  END IF;
+  IF has_table_privilege('anon', 'kala_private.listing_media_upload_reservations', 'SELECT')
+     OR has_table_privilege('authenticated', 'kala_private.listing_media_upload_reservations', 'SELECT') THEN
+    RAISE EXCEPTION 'Client roles can read private media reservation records';
+  END IF;
+END $;
+
+DO $
 DECLARE
   v_claim record;
   v_reclaimed record;
