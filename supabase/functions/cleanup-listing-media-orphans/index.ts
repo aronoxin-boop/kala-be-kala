@@ -72,7 +72,6 @@ Deno.serve(async (req: Request) => {
     let deleted = 0;
     let alreadyAbsent = 0;
     let deferred = 0;
-    let quarantined = 0;
 
     for (const candidate of candidates as Array<{
       reservation_id?: unknown;
@@ -92,8 +91,7 @@ Deno.serve(async (req: Request) => {
         await admin.rpc("release_listing_media_upload_orphan", {
           p_reservation_id: reservationId,
         });
-        if (attempt === MAX_ATTEMPTS) quarantined += 1;
-        else deferred += 1;
+        deferred += 1;
         continue;
       }
 
@@ -143,7 +141,6 @@ Deno.serve(async (req: Request) => {
       deleted,
       alreadyAbsent,
       deferred,
-      quarantined,
     });
   } catch {
     return json(503, { error: "cleanup_temporarily_unavailable" });
