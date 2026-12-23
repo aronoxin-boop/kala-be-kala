@@ -53,6 +53,11 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/phase1_core_schema.sql
+      - name: Compile canonical UUID listing media schema draft
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261223000100_create_listing_media.sql
       - name: Compile atomic listing draft RPC
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
