@@ -18,6 +18,7 @@ on:
       - 'supabase/functions/get-ad-media-urls/**'
       - 'supabase/functions/get-listing-media-urls/**'
       - 'supabase/functions/delete-listing-media/**'
+      - 'supabase/functions/cleanup-listing-media-orphans/**'
       - 'supabase/functions/delete-ad-media/**'
       - 'supabase/functions/cleanup-ad-media-orphans/**'
       - '.github/workflows/media-validation.yml'
@@ -42,7 +43,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check media Edge Functions
-        run: deno check supabase/functions/finalize-ad-media/index.ts supabase/functions/finalize-listing-media/index.ts supabase/functions/get-listing-media-urls/index.ts supabase/functions/delete-listing-media/index.ts supabase/functions/reserve-ad-media-upload/index.ts supabase/functions/reserve-listing-media-upload/index.ts supabase/functions/get-ad-media-urls/index.ts supabase/functions/delete-ad-media/index.ts supabase/functions/cleanup-ad-media-orphans/index.ts
+        run: deno check supabase/functions/finalize-ad-media/index.ts supabase/functions/finalize-listing-media/index.ts supabase/functions/get-listing-media-urls/index.ts supabase/functions/delete-listing-media/index.ts supabase/functions/cleanup-listing-media-orphans/index.ts supabase/functions/reserve-ad-media-upload/index.ts supabase/functions/reserve-listing-media-upload/index.ts supabase/functions/get-ad-media-urls/index.ts supabase/functions/delete-ad-media/index.ts supabase/functions/cleanup-ad-media-orphans/index.ts
       - name: Run JavaScript service tests
         run: npm test
       - name: Run media validation, reservation and delivery tests
