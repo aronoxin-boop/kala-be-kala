@@ -21,7 +21,7 @@ values (
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 );
 
-DO $
+DO $block$
 BEGIN
   IF has_function_privilege('anon', 'public.claim_listing_media_upload_orphans(integer)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.claim_listing_media_upload_orphans(integer)', 'EXECUTE')
@@ -38,9 +38,9 @@ BEGIN
      OR has_table_privilege('authenticated', 'kala_private.listing_media_upload_reservations', 'SELECT') THEN
     RAISE EXCEPTION 'Client roles can read private media reservation records';
   END IF;
-END $;
+END $block$;
 
-DO $
+DO $block$
 DECLARE
   v_claim record;
   v_reclaimed record;
@@ -95,7 +95,7 @@ BEGIN
   END IF;
 END $$;
 
-DO $
+DO $block$
 DECLARE
   v_claim record;
   i integer;
@@ -140,6 +140,6 @@ BEGIN
       WHERE id='88888888-8888-4888-8888-888888888888') <> 'dead' THEN
     RAISE EXCEPTION 'An abandoned final lease was not quarantined';
   END IF;
-END $;
+END $block$;
 
 \echo 'UUID listing media orphan cleanup tests passed.'
