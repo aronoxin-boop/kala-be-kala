@@ -88,6 +88,16 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/listing-media-reservations.sql
+      - name: Compile safe UUID listing media deletion
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261223000500_listing_media_safe_deletion.sql
+      - name: Test safe UUID listing media deletion
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/listing-media-deletion.sql
       - name: Compile atomic listing draft RPC
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
