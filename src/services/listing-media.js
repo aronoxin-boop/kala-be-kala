@@ -48,10 +48,16 @@ function validListingId(value) {
 export function createListingMediaService(client) {
   requireClient(client);
   return Object.freeze({
-    async uploadForDraft({ listingId, files }) {
+    async uploadForDraft({ listingId, files, startOrder = 0 }) {
       if (!validListingId(listingId)) throw new TypeError("شناسه پیش‌نویس معتبر نیست.");
+      if (!Number.isInteger(startOrder) || startOrder < 0 || startOrder > 7) {
+        throw new TypeError("ترتیب رسانه معتبر نیست.");
+      }
       const validation = validateMediaFiles(files);
       if (!validation.valid) throw new Error("فایل‌های انتخاب‌شده معتبر نیستند.");
+      if (startOrder + validation.files.length > 8) {
+        throw new TypeError("تعداد رسانه‌ها از سقف مجاز بیشتر است.");
+      }
 
       const { data: userData, error: userError } = await client.auth.getUser();
       if (userError) throw userError;
@@ -61,6 +67,7 @@ export function createListingMediaService(client) {
       const completed = [];
       for (let index = 0; index < validation.files.length; index += 1) {
         const file = validation.files[index];
+        try {
         const reservation = unwrap(
           await client.functions.invoke("reserve-listing-media-upload", {
             body: { listingId, mimeType: file.type, byteSize: file.size },
@@ -80,7 +87,7 @@ export function createListingMediaService(client) {
 
         const finalized = unwrap(
           await client.functions.invoke("finalize-listing-media", {
-            body: { listingId, storagePath: reservation.storagePath, sortOrder: index },
+            body: { listingId, storagePath: reservation.storagePath, sortOrder: startOrder + index },
           }),
           "تأیید نهایی رسانه انجام نشد؛ فایل برای پاک‌سازی امن علامت‌گذاری خواهد شد.",
         );
@@ -89,6 +96,14 @@ export function createListingMediaService(client) {
           throw new Error("پاسخ تأیید نهایی رسانه معتبر نیست.");
         }
         completed.push(finalized.mediaId);
+        } catch (cause) {
+          const error = new Error(cause?.message || "بارگذاری یکی از رسانه‌ها کامل نشد.");
+          error.cause = cause;
+          error.completedMediaIds = Object.freeze([...completed]);
+          error.failedIndex = startOrder + index;
+          error.listingId = listingId;
+          throw error;
+        }
       }
       return Object.freeze(completed);
     },
