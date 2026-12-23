@@ -64,15 +64,15 @@ BEGIN
     RAISE EXCEPTION 'Owner A can read Owner B Storage objects';
   END IF;
 
-  v_failed := false;
-  BEGIN
-    DELETE FROM storage.objects
-    WHERE bucket_id='listing-media'
-      AND name LIKE 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/%';
-  EXCEPTION WHEN insufficient_privilege THEN
-    v_failed := true;
-  END;
-  IF NOT v_failed THEN
+  DELETE FROM storage.objects
+  WHERE bucket_id='listing-media'
+    AND name LIKE 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/%';
+
+  SELECT count(*)::integer INTO v_visible
+  FROM storage.objects
+  WHERE bucket_id='listing-media'
+    AND name LIKE 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/%';
+  IF v_visible <> 1 THEN
     RAISE EXCEPTION 'Client unexpectedly deleted a Storage object directly';
   END IF;
 END $$;
