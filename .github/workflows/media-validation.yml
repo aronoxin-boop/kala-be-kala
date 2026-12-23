@@ -8,6 +8,8 @@ on:
       - 'supabase/functions/_shared/**'
       - 'src/services/ad-media.js'
       - 'src/services/listing-media.js'
+      - 'src/app/listing-submission-controller.js'
+      - 'tests/listing-submission-controller.test.mjs'
       - 'tests/listing-media-service.test.mjs'
       - 'tests/**'
       - 'supabase/functions/finalize-ad-media/**'
