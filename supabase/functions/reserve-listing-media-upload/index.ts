@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
       "reserve_listing_media_upload",
       {
         p_owner_id: user.id,
-        p_ad_id: input.adId,
+        p_listing_id: input.listingId,
         p_storage_path: storagePath,
         p_mime_type: input.mimeType,
         p_expected_byte_size: input.byteSize,
