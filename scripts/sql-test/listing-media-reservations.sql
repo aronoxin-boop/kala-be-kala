@@ -66,7 +66,7 @@ BEGIN
   v_retry_id := public.finalize_listing_media(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '33333333-3333-4333-8333-333333333333',
-    v_path, 'image/jpeg', 2048, 0
+    v_path, 'image/jpeg', 2048, 0::smallint
   );
   IF v_retry_id <> v_media_id THEN
     RAISE EXCEPTION 'Finalization retry was not idempotent';
