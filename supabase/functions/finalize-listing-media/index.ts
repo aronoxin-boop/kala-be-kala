@@ -67,7 +67,7 @@ function parseRequestBody(value: unknown): {
   if (typeof body.listingId !== "string") return null;
   if (typeof body.storagePath !== "string" || body.storagePath.length > 256) return null;
 
-  const adId = String(body.adId);
+  const listingId = String(body.listingId);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(listingId)) return null;
 
   const sortOrder = body.sortOrder === undefined ? 0 : body.sortOrder;
@@ -282,7 +282,7 @@ Deno.serve(async (req: Request) => {
     const validation = validateListingMediaObject({
       storagePath: input.storagePath,
       authenticatedUserId: user.id,
-      adId: input.adId,
+      listingId: input.listingId,
       declaredContentType: inspected.contentType,
       byteSize: inspected.byteSize,
       headerBytes: inspected.headerBytes,
@@ -293,7 +293,7 @@ Deno.serve(async (req: Request) => {
       "finalize_listing_media",
       {
         p_owner_id: user.id,
-        p_ad_id: input.adId,
+        p_listing_id: input.listingId,
         p_storage_path: input.storagePath,
         p_mime_type: validation.contentType,
         p_byte_size: inspected.byteSize,
