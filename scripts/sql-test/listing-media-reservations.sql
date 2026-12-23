@@ -57,7 +57,7 @@ BEGIN
   v_media_id := public.finalize_listing_media(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '33333333-3333-4333-8333-333333333333',
-    v_path, 'image/jpeg', 2048, 0
+    v_path, 'image/jpeg', 2048, 0::smallint
   );
   IF v_media_id IS NULL THEN
     RAISE EXCEPTION 'Finalization RPC did not return a media ID';
