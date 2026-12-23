@@ -83,3 +83,27 @@ BEGIN
 END $$;
 
 \echo 'UUID listing media reservation/finalization tests passed.'
+
+
+DO $$
+DECLARE
+  v_allowed boolean;
+  i integer;
+BEGIN
+  FOR i IN 1..10 LOOP
+    v_allowed := public.consume_listing_media_finalize_quota(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    );
+    IF v_allowed IS DISTINCT FROM true THEN
+      RAISE EXCEPTION 'Finalize quota denied request % before the limit', i;
+    END IF;
+  END LOOP;
+  v_allowed := public.consume_listing_media_finalize_quota(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  );
+  IF v_allowed IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Finalize quota did not deny request above the limit';
+  END IF;
+END $$;
+
+\echo 'UUID listing media finalization quota tests passed.'
