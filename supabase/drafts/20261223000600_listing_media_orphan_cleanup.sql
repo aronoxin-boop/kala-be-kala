@@ -6,7 +6,7 @@ begin;
 
 alter table kala_private.listing_media_upload_reservations
   add column cleanup_state text not null default 'waiting'
-    check (cleanup_state in ('waiting','pending','claimed','done')),
+    check (cleanup_state in ('waiting','pending','claimed','done','dead')),
   add column cleanup_claimed_at timestamptz,
   add column cleanup_attempts integer not null default 0
     check (cleanup_attempts between 0 and 100000),
@@ -37,11 +37,19 @@ begin
     raise exception 'Invalid cleanup batch size' using errcode = '22023';
   end if;
 
+  with expired_batch as (
+    select r.id
+    from kala_private.listing_media_upload_reservations r
+    where r.state = 'reserved' and r.expires_at <= clock_timestamp()
+      and r.cleanup_state = 'waiting'
+    order by r.expires_at, r.id
+    for update skip locked
+    limit (p_limit * 10)
+  )
   update kala_private.listing_media_upload_reservations r
   set state = 'expired', cleanup_state = 'pending'
-  where r.state = 'reserved'
-    and r.expires_at <= clock_timestamp()
-    and r.cleanup_state = 'waiting';
+  from expired_batch b
+  where r.id = b.id;
 
   return query
   with candidates as (
@@ -76,7 +84,8 @@ declare
   v_rows integer;
 begin
   update kala_private.listing_media_upload_reservations
-  set cleanup_state = 'pending', cleanup_claimed_at = null
+  set cleanup_state = case when cleanup_attempts >= 20 then 'dead' else 'pending' end,
+      cleanup_claimed_at = null
   where id = p_reservation_id and state = 'expired'
     and cleanup_state = 'claimed';
   get diagnostics v_rows = row_count;
