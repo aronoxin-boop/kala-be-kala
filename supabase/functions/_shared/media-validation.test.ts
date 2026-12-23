@@ -118,3 +118,38 @@ Deno.test("rejects a truncated media header prefix", async () => {
   });
   assertEquals(await readExactBytes(stream, 16), null);
 });
+
+
+Deno.test("accepts canonical UUID listing media signature and owner path", () => {
+  const listingId = "33333333-3333-4333-8333-333333333333";
+  const result = validateListingMediaObject({
+    storagePath: `${userId}/${listingId}/${fileId}.jpg`,
+    authenticatedUserId: userId,
+    listingId,
+    declaredContentType: "image/jpeg",
+    byteSize: 1024,
+    headerBytes: new Uint8Array([0xff, 0xd8, 0xff, 0xdb]),
+  });
+  assertEquals(result.ok, true);
+});
+
+Deno.test("rejects numeric, mismatched-owner and malformed listing media paths", () => {
+  const listingId = "33333333-3333-4333-8333-333333333333";
+  const base = {
+    storagePath: `${userId}/${listingId}/${fileId}.jpg`,
+    authenticatedUserId: userId,
+    listingId,
+    declaredContentType: "image/jpeg",
+    byteSize: 1024,
+    headerBytes: new Uint8Array([0xff, 0xd8, 0xff]),
+  };
+  assertEquals(validateListingMediaObject({ ...base, listingId: "42" }).ok, false);
+  assertEquals(validateListingMediaObject({
+    ...base,
+    storagePath: `cccccccc-cccc-4ccc-8ccc-cccccccccccc/${listingId}/${fileId}.jpg`,
+  }).ok, false);
+  assertEquals(validateListingMediaObject({
+    ...base,
+    storagePath: `${userId}/42/${fileId}.jpg`,
+  }).ok, false);
+});
