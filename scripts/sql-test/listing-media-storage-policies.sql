@@ -41,6 +41,21 @@ BEGIN
     RAISE EXCEPTION 'Owner A unexpectedly uploaded into Owner B listing';
   END IF;
 
+  v_failed := false;
+  BEGIN
+    INSERT INTO storage.objects(bucket_id, name, owner_id)
+    VALUES (
+      'listing-media',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/aaaaaaaa-9999-4999-8999-999999999999.jpg',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Owner A unexpectedly spoofed another Storage object owner';
+  END IF;
+
   SELECT count(*)::integer INTO v_visible
   FROM storage.objects
   WHERE bucket_id='listing-media'
