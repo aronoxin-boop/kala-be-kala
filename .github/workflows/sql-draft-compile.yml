@@ -98,6 +98,16 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/listing-media-deletion.sql
+      - name: Compile UUID listing media orphan cleanup
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261223000600_listing_media_orphan_cleanup.sql
+      - name: Test UUID listing media orphan cleanup
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/listing-media-orphan-cleanup.sql
       - name: Compile atomic listing draft RPC
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
