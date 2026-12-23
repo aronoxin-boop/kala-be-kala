@@ -53,7 +53,7 @@ UPDATE public.listings
 SET status='active', published_at=now()
 WHERE id='22222222-2222-4222-8222-222222222222';
 
-DO $
+DO $block$
 DECLARE
   i integer;
   v_path text;
@@ -84,9 +84,9 @@ BEGIN
       WHERE listing_id='11111111-1111-4111-8111-111111111111') <> 8 THEN
     RAISE EXCEPTION 'Listing media cap did not remain exactly eight';
   END IF;
-END $$;
+END $block$;
 
-DO $$
+DO $block$
 DECLARE
   v_failed boolean := false;
 BEGIN
@@ -104,9 +104,9 @@ BEGIN
   IF NOT v_failed THEN
     RAISE EXCEPTION 'A media path for a different owner was unexpectedly accepted';
   END IF;
-END $$;
+END $block$;
 
-DO $$
+DO $block$
 DECLARE
   v_failed boolean := false;
 BEGIN
@@ -124,9 +124,9 @@ BEGIN
   IF NOT v_failed THEN
     RAISE EXCEPTION 'Media for a published listing was unexpectedly accepted';
   END IF;
-END $$;
+END $block$;
 
-DO $$
+DO $block$
 BEGIN
   IF has_table_privilege('anon', 'public.listing_media', 'INSERT')
      OR has_table_privilege('authenticated', 'public.listing_media', 'INSERT')
@@ -140,7 +140,7 @@ BEGIN
   IF NOT has_column_privilege('anon', 'public.listing_media', 'mime_type', 'SELECT') THEN
     RAISE EXCEPTION 'Public display metadata is not readable';
   END IF;
-END $$;
+END $block$;
 
 -- Exercise metadata RLS as each client role, not just table ACLs.
 SET ROLE anon;
