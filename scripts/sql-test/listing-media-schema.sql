@@ -37,7 +37,23 @@ select
 from public.categories c where c.slug='other'
 on conflict (id) do nothing;
 
-DO $$
+-- Create media for Owner B while the listing is still a draft, then publish it.
+UPDATE public.listings
+SET status='draft', published_at=NULL
+WHERE id='22222222-2222-4222-8222-222222222222';
+
+INSERT INTO public.listing_media(listing_id, storage_path, mime_type, byte_size, sort_order)
+VALUES (
+  '22222222-2222-4222-8222-222222222222',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/22222222-2222-4222-8222-222222222222/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp',
+  'image/webp', 1024, 0
+);
+
+UPDATE public.listings
+SET status='active', published_at=now()
+WHERE id='22222222-2222-4222-8222-222222222222';
+
+DO $
 DECLARE
   i integer;
   v_path text;
@@ -125,5 +141,36 @@ BEGIN
     RAISE EXCEPTION 'Public display metadata is not readable';
   END IF;
 END $$;
+
+-- Exercise metadata RLS as each client role, not just table ACLs.
+SET ROLE anon;
+SELECT set_config('request.jwt.claim.sub','',false);
+SELECT CASE WHEN count(*)=1 THEN true ELSE 1/0=0 END
+FROM public.listing_media
+WHERE listing_id='22222222-2222-4222-8222-222222222222';
+SELECT CASE WHEN count(*)=0 THEN true ELSE 1/0=0 END
+FROM public.listing_media
+WHERE listing_id='11111111-1111-4111-8111-111111111111';
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+SELECT CASE WHEN count(*)=8 THEN true ELSE 1/0=0 END
+FROM public.listing_media
+WHERE listing_id='11111111-1111-4111-8111-111111111111';
+SELECT CASE WHEN count(*)=1 THEN true ELSE 1/0=0 END
+FROM public.listing_media
+WHERE listing_id='22222222-2222-4222-8222-222222222222';
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+SELECT CASE WHEN count(*)=0 THEN true ELSE 1/0=0 END
+FROM public.listing_media
+WHERE listing_id='11111111-1111-4111-8111-111111111111';
+SELECT CASE WHEN count(*)=1 THEN true ELSE 1/0=0 END
+FROM public.listing_media
+WHERE listing_id='22222222-2222-4222-8222-222222222222';
+RESET ROLE;
 
 \echo 'Canonical UUID listing media tests passed.'
