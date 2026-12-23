@@ -48,6 +48,8 @@ revoke all privileges on table public.listing_media from public, anon, authentic
 grant select (id, listing_id, mime_type, byte_size, sort_order, created_at)
   on public.listing_media to anon, authenticated;
 grant select, insert, update, delete on public.listing_media to service_role;
+grant select, update on public.listings to service_role;
+grant usage on schema kala_private to service_role;
 
 create policy listing_media_public_read_published on public.listing_media
 for select to anon, authenticated
@@ -122,6 +124,7 @@ $trigger$;
 
 revoke all on function kala_private.enforce_listing_media_insert()
   from public, anon, authenticated;
+grant execute on function kala_private.enforce_listing_media_insert() to service_role;
 create trigger listing_media_validate_before_insert
 before insert on public.listing_media
 for each row execute function kala_private.enforce_listing_media_insert();
