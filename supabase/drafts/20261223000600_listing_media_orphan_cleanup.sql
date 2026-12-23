@@ -51,6 +51,12 @@ begin
   from expired_batch b
   where r.id = b.id;
 
+  update kala_private.listing_media_upload_reservations r
+  set cleanup_state = 'dead', cleanup_claimed_at = null
+  where r.state = 'expired' and r.cleanup_state = 'claimed'
+    and r.cleanup_attempts >= 20
+    and r.cleanup_claimed_at <= clock_timestamp() - interval '10 minutes';
+
   return query
   with candidates as (
     select r.id
