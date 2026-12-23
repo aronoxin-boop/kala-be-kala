@@ -13,3 +13,8 @@ verify_jwt = true
 # Internal scheduled cleanup. The handler additionally requires MEDIA_CLEANUP_SECRET.
 [functions.cleanup-ad-media-orphans]
 verify_jwt = false
+
+# Internal scheduled cleanup for expired UUID listing-media reservations.
+# JWT verification is disabled only because the handler requires a dedicated secret.
+[functions.cleanup-listing-media-orphans]
+verify_jwt = false
