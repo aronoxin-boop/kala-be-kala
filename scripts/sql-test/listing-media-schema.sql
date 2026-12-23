@@ -1,0 +1,129 @@
+\set ON_ERROR_STOP on
+
+-- Isolated PostgreSQL tests for the canonical UUID listing_media schema.
+-- Run after phase1_core_schema.sql and 20261223000100_create_listing_media.sql.
+
+insert into auth.users(id) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+on conflict do nothing;
+
+insert into public.profiles(id, display_name) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Owner A'),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Owner B')
+on conflict (id) do nothing;
+
+insert into public.listings(
+ id, owner_id, category_id, title, offered_item, description,
+ province_name, city_name, status
+)
+select
+ '11111111-1111-4111-8111-111111111111',
+ 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+ c.id, 'Draft listing A', 'Item A', 'Test listing',
+ 'خوزستان', 'مسجدسلیمان', 'draft'
+from public.categories c where c.slug='other'
+on conflict (id) do nothing;
+
+insert into public.listings(
+ id, owner_id, category_id, title, offered_item, description,
+ province_name, city_name, status, published_at
+)
+select
+ '22222222-2222-4222-8222-222222222222',
+ 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+ c.id, 'Active listing B', 'Item B', 'Test active listing',
+ 'خوزستان', 'اهواز', 'active', now()
+from public.categories c where c.slug='other'
+on conflict (id) do nothing;
+
+DO $$
+DECLARE
+  i integer;
+  v_path text;
+  v_failed boolean := false;
+BEGIN
+  FOR i IN 1..8 LOOP
+    v_path := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/' ||
+      lpad(to_hex(i), 8, '0') || '-1111-4111-8111-111111111111.jpg';
+    INSERT INTO public.listing_media(listing_id, storage_path, mime_type, byte_size, sort_order)
+    VALUES ('11111111-1111-4111-8111-111111111111', v_path, 'image/jpeg', 1024, i-1);
+  END LOOP;
+
+  BEGIN
+    INSERT INTO public.listing_media(
+      listing_id, storage_path, mime_type, byte_size, sort_order
+    ) VALUES (
+      '11111111-1111-4111-8111-111111111111',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/99999999-1111-4111-8111-111111111111.jpg',
+      'image/jpeg', 1024, 7
+    );
+  EXCEPTION WHEN check_violation THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'A ninth media file was unexpectedly accepted';
+  END IF;
+  IF (SELECT count(*) FROM public.listing_media
+      WHERE listing_id='11111111-1111-4111-8111-111111111111') <> 8 THEN
+    RAISE EXCEPTION 'Listing media cap did not remain exactly eight';
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  v_failed boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.listing_media(
+      listing_id, storage_path, mime_type, byte_size
+    ) VALUES (
+      '11111111-1111-4111-8111-111111111111',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/11111111-1111-4111-8111-111111111111/33333333-1111-4111-8111-111111111111.jpg',
+      'image/jpeg', 1024
+    );
+  EXCEPTION WHEN invalid_parameter_value THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'A media path for a different owner was unexpectedly accepted';
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  v_failed boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.listing_media(
+      listing_id, storage_path, mime_type, byte_size
+    ) VALUES (
+      '22222222-2222-4222-8222-222222222222',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/22222222-2222-4222-8222-222222222222/44444444-1111-4111-8111-111111111111.jpg',
+      'image/jpeg', 1024
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Media for a published listing was unexpectedly accepted';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF has_table_privilege('anon', 'public.listing_media', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.listing_media', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.listing_media', 'DELETE') THEN
+    RAISE EXCEPTION 'Client roles have unexpected write privileges on listing_media';
+  END IF;
+  IF has_column_privilege('anon', 'public.listing_media', 'storage_path', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.listing_media', 'storage_path', 'SELECT') THEN
+    RAISE EXCEPTION 'Private Storage path is exposed to client roles';
+  END IF;
+  IF NOT has_column_privilege('anon', 'public.listing_media', 'mime_type', 'SELECT') THEN
+    RAISE EXCEPTION 'Public display metadata is not readable';
+  END IF;
+END $$;
+
+\echo 'Canonical UUID listing media tests passed.'
