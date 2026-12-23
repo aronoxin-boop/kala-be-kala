@@ -99,3 +99,47 @@ test("deletes draft media only through authenticated server function", async () 
   assert.equal(calls[0][1], "delete-listing-media");
   assert.deepEqual(calls[0][2].body, { mediaId });
 });
+
+test("reports completed media and absolute index when a later file fails", async () => {
+  let reservationCount = 0;
+  let uploadCount = 0;
+  const secondFileId = "66666666-6666-4666-8666-666666666666";
+  const { client, calls } = makeClient({
+    reserve: async () => {
+      reservationCount += 1;
+      const selectedId = reservationCount === 1 ? fileId : secondFileId;
+      return { data: {
+        status: "reserved", reservationId,
+        storagePath: `${userId}/${listingId}/${selectedId}.jpg`,
+      }, error: null };
+    },
+    upload: async () => {
+      uploadCount += 1;
+      return uploadCount === 1 ? { error: null } : { error: new Error("second file failed") };
+    },
+  });
+  await assert.rejects(
+    createListingMediaService(client).uploadForDraft({
+      listingId, files: [file(), file()], startOrder: 3,
+    }),
+    error => {
+      assert.deepEqual(error.completedMediaIds, [mediaId]);
+      assert.equal(error.failedIndex, 4);
+      assert.equal(error.listingId, listingId);
+      return /second file failed/.test(error.message);
+    },
+  );
+  const finalization = calls.find(x => x[1] === "finalize-listing-media");
+  assert.equal(finalization[2].body.sortOrder, 3);
+});
+
+test("rejects a resumed upload that would exceed the eight-file ordering cap", async () => {
+  const { client, calls } = makeClient();
+  await assert.rejects(
+    createListingMediaService(client).uploadForDraft({
+      listingId, files: [file(), file()], startOrder: 7,
+    }),
+    /سقف مجاز/,
+  );
+  assert.equal(calls.length, 0);
+});
