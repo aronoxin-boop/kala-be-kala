@@ -68,6 +68,11 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261223000400_listing_media_storage_policies.sql
+      - name: Test private listing-media Storage RLS
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/listing-media-storage-policies.sql
       - name: Compile UUID listing media reservations and finalization
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
