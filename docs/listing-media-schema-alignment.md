@@ -23,7 +23,7 @@ These are draft assets and isolated CI results, not a deployed upload feature.
 
 ## Remaining before the listing form can use media
 
-1. Extend RLS coverage for paused, deleted and expired listings, plus publication/unpublication transitions and race conditions.
+1. RLS coverage now verifies that paused, soft-deleted and expired listings lose anonymous media visibility, that reactivation restores it, and that owners retain private metadata visibility. Remaining: publication/unpublication race-condition tests and end-to-end signed-URL delivery/deletion-recovery tests.
 2. Add deeper integration coverage for signed-URL delivery, deletion recovery after Storage succeeds but metadata finalization fails, and browser refresh during a partial upload.
 3. Configure the Auth provider, exact allowed origins, private bucket and server-only secrets in a reviewed environment; none are currently provisioned by this branch.
 4. Wire the HTML form to the submission controller only after the backend migration and Edge Functions are installed and verified. The current UI remains preview-only.
