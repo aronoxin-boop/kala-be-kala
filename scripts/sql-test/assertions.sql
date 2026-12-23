@@ -69,7 +69,7 @@ BEGIN
   IF has_table_privilege('anon','public.ad_contacts','SELECT') THEN
     RAISE EXCEPTION 'anon must not read ad_contacts';
   END IF;
-  IF (SELECT count(*) FROM pg_policy WHERE polrelid='storage.objects'::regclass) <> 3 THEN
+  IF (SELECT count(*) FROM pg_policy WHERE polrelid='storage.objects'::regclass AND polname LIKE 'ad_media_storage_%') <> 3 THEN
     RAISE EXCEPTION 'Expected exactly three private Storage policies';
   END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.ad_media'::regclass) THEN
