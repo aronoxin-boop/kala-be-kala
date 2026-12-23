@@ -1,6 +1,27 @@
 # Listing and media identity alignment
 
-Status: architecture decision and implementation blocker. Draft only; no database or production changes.
+Status: partially implemented on `architecture/blueprint-v1`; draft only. No live database or production changes.
+
+## Implemented in the isolated development branch
+
+- `public.listing_media` uses UUID `listing_id` and keeps Storage paths private from client roles.
+- UUID reservation RPC validates owner, draft state, MIME/extension, file size, per-listing file count and aggregate byte budget.
+- UUID finalization RPC requires a matching unexpired reservation and a Storage object owned by the authenticated user; retries are idempotent.
+- Private `listing-media` Storage policy draft restricts upload/read to the owner's draft/listing paths; no client delete/update policy and no public bucket read.
+- Per-user finalization quota is implemented.
+- `reserve-listing-media-upload` and `finalize-listing-media` Edge Functions validate authenticated identity and UUID path contracts.
+- CI tests cover schema constraints, private Storage RLS owner isolation, owner spoofing rejection, direct-delete denial, reservation/finalization and quota behavior.
+- Latest relevant SQL draft CI and static quality checks passed; media unit tests and Edge Function type-check passed after correcting the test import.
+
+These are draft assets and isolated CI results, not a deployed upload feature.
+
+## Remaining before the listing form can use media
+
+1. Implement UUID-based signed-URL delivery for active listings.
+2. Implement safe UUID-based deletion, retryable orphan cleanup and associated quotas.
+3. Align the browser upload service and form contract with listing UUIDs and the new Edge Function names; add end-to-end integration tests.
+4. Add full two-user RLS coverage for metadata visibility and publication transitions.
+5. Provision the private bucket and deploy migrations/functions only after review and explicit approval.
 
 ## Canonical product identity
 
