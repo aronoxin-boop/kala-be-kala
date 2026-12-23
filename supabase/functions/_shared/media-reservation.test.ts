@@ -40,3 +40,29 @@ Deno.test("rejects malformed IDs, unsupported MIME types and unsafe sizes", () =
     assert(parseMediaReservationInput(input) === null, "invalid reservation input must fail closed");
   }
 });
+
+
+Deno.test("accepts canonical UUID listing media reservations", async () => {
+  const { parseListingMediaReservationInput } = await import("./media-reservation.ts");
+  const input = {
+    listingId: "33333333-3333-4333-8333-333333333333",
+    mimeType: "image/jpeg",
+    byteSize: 1024,
+  };
+  const result = parseListingMediaReservationInput(input);
+  assert(result?.listingId === input.listingId, "UUID listing ID should be retained");
+  assert(result.extension === "jpg", "JPEG extension should be derived server-side");
+});
+
+Deno.test("rejects numeric, malformed or missing listing IDs", async () => {
+  const { parseListingMediaReservationInput } = await import("./media-reservation.ts");
+  const invalid = [
+    { listingId: "42", mimeType: "image/jpeg", byteSize: 100 },
+    { listingId: "not-a-uuid", mimeType: "image/jpeg", byteSize: 100 },
+    { listingId: null, mimeType: "image/jpeg", byteSize: 100 },
+    { listingId: "33333333-3333-4333-8333-333333333333", mimeType: "image/svg+xml", byteSize: 100 },
+  ];
+  for (const input of invalid) {
+    assert(parseListingMediaReservationInput(input) === null, "invalid listing reservation must fail closed");
+  }
+});
