@@ -145,30 +145,30 @@ END $$;
 -- Exercise metadata RLS as each client role, not just table ACLs.
 SET ROLE anon;
 SELECT set_config('request.jwt.claim.sub','',false);
-SELECT CASE WHEN count(*)=1 THEN true ELSE 1/0=0 END
+SELECT CASE WHEN count(id)=1 THEN true ELSE 1/0=0 END
 FROM public.listing_media
 WHERE listing_id='22222222-2222-4222-8222-222222222222';
-SELECT CASE WHEN count(*)=0 THEN true ELSE 1/0=0 END
+SELECT CASE WHEN count(id)=0 THEN true ELSE 1/0=0 END
 FROM public.listing_media
 WHERE listing_id='11111111-1111-4111-8111-111111111111';
 RESET ROLE;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
-SELECT CASE WHEN count(*)=8 THEN true ELSE 1/0=0 END
+SELECT CASE WHEN count(id)=8 THEN true ELSE 1/0=0 END
 FROM public.listing_media
 WHERE listing_id='11111111-1111-4111-8111-111111111111';
-SELECT CASE WHEN count(*)=1 THEN true ELSE 1/0=0 END
+SELECT CASE WHEN count(id)=1 THEN true ELSE 1/0=0 END
 FROM public.listing_media
 WHERE listing_id='22222222-2222-4222-8222-222222222222';
 RESET ROLE;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
-SELECT CASE WHEN count(*)=0 THEN true ELSE 1/0=0 END
+SELECT CASE WHEN count(id)=0 THEN true ELSE 1/0=0 END
 FROM public.listing_media
 WHERE listing_id='11111111-1111-4111-8111-111111111111';
-SELECT CASE WHEN count(*)=1 THEN true ELSE 1/0=0 END
+SELECT CASE WHEN count(id)=1 THEN true ELSE 1/0=0 END
 FROM public.listing_media
 WHERE listing_id='22222222-2222-4222-8222-222222222222';
 RESET ROLE;
