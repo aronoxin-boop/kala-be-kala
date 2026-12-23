@@ -9,7 +9,9 @@ on:
       - 'src/services/ad-media.js'
       - 'tests/**'
       - 'supabase/functions/finalize-ad-media/**'
+      - 'supabase/functions/finalize-listing-media/**'
       - 'supabase/functions/reserve-ad-media-upload/**'
+      - 'supabase/functions/finalize-listing-media/**'
       - 'supabase/functions/reserve-listing-media-upload/**'
       - 'supabase/functions/get-ad-media-urls/**'
       - 'supabase/functions/delete-ad-media/**'
@@ -36,7 +38,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check media Edge Functions
-        run: deno check supabase/functions/finalize-ad-media/index.ts supabase/functions/reserve-ad-media-upload/index.ts supabase/functions/reserve-listing-media-upload/index.ts supabase/functions/get-ad-media-urls/index.ts supabase/functions/delete-ad-media/index.ts supabase/functions/cleanup-ad-media-orphans/index.ts
+        run: deno check supabase/functions/finalize-ad-media/index.ts supabase/functions/finalize-listing-media/index.ts supabase/functions/reserve-ad-media-upload/index.ts supabase/functions/reserve-listing-media-upload/index.ts supabase/functions/get-ad-media-urls/index.ts supabase/functions/delete-ad-media/index.ts supabase/functions/cleanup-ad-media-orphans/index.ts
       - name: Run JavaScript service tests
         run: npm test
       - name: Run media validation, reservation and delivery tests
