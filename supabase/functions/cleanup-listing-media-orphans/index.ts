@@ -100,7 +100,7 @@ Deno.serve(async (req: Request) => {
       // The path is validated against the database's owner/listing/file UUID shape.
       // Storage objects are removed only through the Storage API, never SQL DELETE.
       const { data: object, error: objectError } = await admin
-        .from("objects")
+        .schema("storage").from("objects")
         .select("id")
         .eq("bucket_id", BUCKET)
         .eq("name", path)
