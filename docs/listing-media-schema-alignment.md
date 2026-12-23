@@ -12,7 +12,8 @@ Status: partially implemented on `architecture/blueprint-v1`; draft only. No liv
 - `reserve-listing-media-upload` and `finalize-listing-media` Edge Functions validate authenticated identity and UUID path contracts.
 - `get-listing-media-urls` now issues short-lived (120-second) signed URLs only for ready media belonging to active, non-deleted, unexpired listings. It validates canonical owner/listing/file UUID paths and returns no storage paths.
 - Safe deletion now has owner-checked claim/finalize/restore RPCs, a per-user quota, and an authenticated `delete-listing-media` Edge Function. Metadata is removed only after the private Storage removal succeeds; retries can resume an item marked `deleting`.
-- CI tests cover schema constraints, private Storage RLS owner isolation, owner spoofing rejection, direct-delete denial, reservation/finalization, and quota behavior. A deletion lifecycle/quota test has been added and is awaiting the current CI run.
+- `src/services/listing-media.js` now speaks the UUID listing contract for upload, signed-URL retrieval and draft-media deletion. It is intentionally not connected to the listing form yet; tests cover reservation path ownership, ordered upload/finalization, delivery and deletion calls.
+- CI tests cover schema constraints, private Storage RLS owner isolation, owner spoofing rejection, direct-delete denial, reservation/finalization, deletion lifecycle and quota behavior. The deletion SQL test passed in isolated PostgreSQL CI; the new browser-service tests are running.
 - The delivery and deletion Edge Functions have passed Deno type-check in the media validation workflow.
 
 These are draft assets and isolated CI results, not a deployed upload feature.
