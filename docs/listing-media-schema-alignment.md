@@ -10,17 +10,19 @@ Status: partially implemented on `architecture/blueprint-v1`; draft only. No liv
 - Private `listing-media` Storage policy draft restricts upload/read to the owner's draft/listing paths; no client delete/update policy and no public bucket read.
 - Per-user finalization quota is implemented.
 - `reserve-listing-media-upload` and `finalize-listing-media` Edge Functions validate authenticated identity and UUID path contracts.
-- CI tests cover schema constraints, private Storage RLS owner isolation, owner spoofing rejection, direct-delete denial, reservation/finalization and quota behavior.
-- Latest relevant SQL draft CI and static quality checks passed; media unit tests and Edge Function type-check passed after correcting the test import.
+- `get-listing-media-urls` now issues short-lived (120-second) signed URLs only for ready media belonging to active, non-deleted, unexpired listings. It validates canonical owner/listing/file UUID paths and returns no storage paths.
+- Safe deletion now has owner-checked claim/finalize/restore RPCs, a per-user quota, and an authenticated `delete-listing-media` Edge Function. Metadata is removed only after the private Storage removal succeeds; retries can resume an item marked `deleting`.
+- CI tests cover schema constraints, private Storage RLS owner isolation, owner spoofing rejection, direct-delete denial, reservation/finalization, and quota behavior. A deletion lifecycle/quota test has been added and is awaiting the current CI run.
+- The delivery and deletion Edge Functions have passed Deno type-check in the media validation workflow.
 
 These are draft assets and isolated CI results, not a deployed upload feature.
 
 ## Remaining before the listing form can use media
 
-1. Implement UUID-based signed-URL delivery for active listings.
-2. Implement safe UUID-based deletion, retryable orphan cleanup and associated quotas.
-3. Align the browser upload service and form contract with listing UUIDs and the new Edge Function names; add end-to-end integration tests.
-4. Add full two-user RLS coverage for metadata visibility and publication transitions.
+1. Implement retryable orphan cleanup for abandoned reservations and objects, with a bounded worker and observability.
+2. Align the browser upload service and form contract with listing UUIDs and the new Edge Function names; add end-to-end integration tests.
+3. Add full two-user RLS coverage for metadata visibility and publication transitions.
+4. Review idempotent deletion recovery, signed-URL delivery behavior, and storage failure cases in integration tests.
 5. Provision the private bucket and deploy migrations/functions only after review and explicit approval.
 
 ## Canonical product identity
