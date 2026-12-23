@@ -60,7 +60,8 @@ CREATE TABLE storage.buckets (
   allowed_mime_types text[]
 );
 INSERT INTO storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
-VALUES ('ad-media','ad-media',false,52428800,ARRAY['image/jpeg','image/png','image/webp','video/mp4','video/webm']);
+VALUES ('ad-media','ad-media',false,52428800,ARRAY['image/jpeg','image/png','image/webp','video/mp4','video/webm']),
+       ('listing-media','listing-media',false,52428800,ARRAY['image/jpeg','image/png','image/webp','video/mp4','video/webm']);
 
 CREATE TABLE storage.objects (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
