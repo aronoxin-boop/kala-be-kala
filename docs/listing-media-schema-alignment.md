@@ -11,7 +11,7 @@ Status: partially implemented on `architecture/blueprint-v1`; draft only. No liv
 - Per-user finalization quota is implemented.
 - `reserve-listing-media-upload` and `finalize-listing-media` Edge Functions validate authenticated identity and UUID path contracts.
 - `get-listing-media-urls` now issues short-lived (120-second) signed URLs only for ready media belonging to active, non-deleted, unexpired listings. It validates canonical owner/listing/file UUID paths and returns no storage paths.
-- Safe deletion now has owner-checked claim/finalize/restore RPCs, a per-user quota, and an authenticated `delete-listing-media` Edge Function. Metadata is removed only after the private Storage removal succeeds; retries can resume an item marked `deleting`.
+- Safe deletion now has owner-checked claim/finalize RPCs, a per-user quota, and an authenticated `delete-listing-media` Edge Function. Metadata is removed only after Storage is confirmed absent. If Storage removal succeeds but the HTTP response or metadata finalization fails, the row remains `deleting`; a retry checks `storage.objects` first and safely completes metadata deletion without attempting to restore a missing object.
 - `src/services/listing-media.js` now speaks the UUID listing contract for upload, signed-URL retrieval and draft-media deletion. Upload failures report already-finalized media IDs and the exact next file index so retries do not duplicate the listing or completed media.
 - `src/app/listing-submission-controller.js` orchestrates the real draft service and media service: it creates one unpublished draft, uploads media against the returned UUID, and can resume remaining files in the same session after a partial failure. An integration test exercises the actual service adapters together with a mocked Supabase client. The UI form is not wired to this flow yet.
 - Expired upload reservations now move through a bounded cleanup queue: claims use `SKIP LOCKED`, have a 10-minute lease, retry up to 20 times, and are quarantined after repeated failure. The worker validates canonical UUID paths, removes objects only through the private Storage API, handles already-absent objects idempotently, and requires a dedicated `MEDIA_CLEANUP_SECRET`.
@@ -23,8 +23,8 @@ These are draft assets and isolated CI results, not a deployed upload feature.
 
 ## Remaining before the listing form can use media
 
-1. RLS coverage now verifies that paused, soft-deleted and expired listings lose anonymous media visibility, that reactivation restores it, and that owners retain private metadata visibility. Remaining: publication/unpublication race-condition tests and end-to-end signed-URL delivery/deletion-recovery tests.
-2. Add deeper integration coverage for signed-URL delivery, deletion recovery after Storage succeeds but metadata finalization fails, and browser refresh during a partial upload.
+1. RLS coverage now verifies that paused, soft-deleted and expired listings lose anonymous media visibility, that reactivation restores it, and that owners retain private metadata visibility. Remaining: publication/unpublication race-condition tests and end-to-end signed-URL delivery tests.
+2. Add deeper integration coverage for signed-URL delivery and browser refresh during a partial upload. SQL tests now exercise deletion retry after Storage removal but before metadata finalization; the Edge Function reconciles the actual Storage object before retrying.
 3. Configure the Auth provider, exact allowed origins, private bucket and server-only secrets in a reviewed environment; none are currently provisioned by this branch.
 4. Wire the HTML form to the submission controller only after the backend migration and Edge Functions are installed and verified. The current UI remains preview-only.
 5. Configure a recurring cleanup schedule only after operational logs, alerts and recovery procedures are reviewed.
