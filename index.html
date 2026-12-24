@@ -154,6 +154,8 @@ textarea {
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
   <script type="module">
     import { mountMarketplace } from './src/app/marketplace-controller.js';
+    import { createAuthEntryController } from './src/app/auth-entry-controller.js';
+    import { mountAuthEntryView } from './src/app/auth-entry-view.js';
     import { createAuthService } from './src/services/auth.js';
     import { watchAuthSession } from './src/services/auth-session.js';
     import { createProfileService } from './src/services/profiles.js';
@@ -167,12 +169,25 @@ textarea {
     let mediaUrls=[];
     let marketplace=null;
     let stopWatchingAuth=()=>{};
+    let authEntryController=null;
+    let authEntryView=null;
     function showState(message){adsList.replaceChildren();const box=document.createElement('div');box.className='state';box.textContent=message;adsList.appendChild(box);}
     function addText(parent,tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value||'';parent.appendChild(el);return el;}
     try {
       if (!window.supabase) throw new Error('Supabase browser library unavailable');
       const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
       const authService=createAuthService(client);
+      // Provider/redirect are intentionally not configured; keep sign-in disabled.
+      authEntryController=createAuthEntryController({
+        authService,
+        isConfigured:false,
+        onState(state){authEntryView?.update(state);}
+      });
+      authEntryView=mountAuthEntryView({
+        button:document.getElementById('signInBtn'),
+        status:document.getElementById('signInStatus'),
+        controller:authEntryController
+      });
       const profilePanel=document.createElement('section');
       profilePanel.className='account-panel';
       profilePanel.hidden=true;
@@ -340,7 +355,7 @@ textarea {
       msg.style.cssText='color:#087f78;margin-top:15px;font-weight:bold';
       preview.scrollIntoView({behavior:'smooth',block:'nearest'});
     });
-    window.addEventListener('beforeunload',()=>{mediaUrls.forEach(URL.revokeObjectURL);stopWatchingAuth();marketplace?.destroy();});
+    window.addEventListener('beforeunload',()=>{mediaUrls.forEach(URL.revokeObjectURL);stopWatchingAuth();marketplace?.destroy();authEntryView?.destroy();authEntryController?.dispose();});
   </script>
 </body>
 </html>
