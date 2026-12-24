@@ -1,6 +1,7 @@
 import {
   isCanonicalListingMediaPath,
   isJsonContentType,
+  isListingPubliclyVisible,
   MAX_MEDIA_IDS_PER_REQUEST,
   parseAllowedOrigins,
   parseMediaDeliveryRequest,
@@ -82,4 +83,22 @@ Deno.test("accepts only canonical owner/listing/file paths matching the MIME typ
   assert(!isCanonicalListingMediaPath(
     `${ownerId}/${listingId}/not-a-uuid.webp`, ownerId, listingId, "image/webp",
   ), "malformed file UUID must be rejected");
+});
+
+Deno.test("fails closed for hidden, expired or malformed listing publication state", () => {
+  const now = Date.parse("2026-12-24T18:00:00.000Z");
+  assert(isListingPubliclyVisible("active", null, null, now),
+    "active listing without expiry should be visible");
+  assert(isListingPubliclyVisible("active", null, "2026-12-24T19:00:00.000Z", now),
+    "active listing with future expiry should be visible");
+  assert(!isListingPubliclyVisible("paused", null, null, now),
+    "paused listing must be hidden");
+  assert(!isListingPubliclyVisible("active", "2026-12-24T17:00:00.000Z", null, now),
+    "soft-deleted listing must be hidden");
+  assert(!isListingPubliclyVisible("active", null, "2026-12-24T17:59:59.000Z", now),
+    "expired listing must be hidden");
+  assert(!isListingPubliclyVisible("active", null, "not-a-date", now),
+    "malformed expiry must fail closed");
+  assert(!isListingPubliclyVisible("active", null, 123, now),
+    "non-string expiry must fail closed");
 });
