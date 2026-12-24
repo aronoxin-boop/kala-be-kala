@@ -340,3 +340,25 @@ test("retries only the failed tail of recovered media at its original sort order
   assert.equal(calls[1].files.length, 1);
   assert.equal(calls[1].files[0], input.files[1]);
 });
+
+
+test("rejects malformed media metadata before creating a draft", async () => {
+  let draftCalls = 0;
+  let uploadCalls = 0;
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { draftCalls += 1; return draftId; } },
+    mediaService: {
+      async getDraftMediaProgress() { throw new Error("must not query"); },
+      async uploadForDraft() { uploadCalls += 1; },
+    },
+    onState: () => {},
+  });
+  const result = await controller.submit({
+    ...input,
+    files: [{ type: "image/jpeg", size: 1.5 }],
+  });
+  assert.equal(result.reason, "invalid");
+  assert.ok(result.errors.media);
+  assert.equal(draftCalls, 0);
+  assert.equal(uploadCalls, 0);
+});
