@@ -108,6 +108,55 @@ export function createListingMediaService(client) {
       return Object.freeze(completed);
     },
 
+    async getDraftMediaProgress({ listingId }) {
+      if (!validListingId(listingId)) throw new TypeError("شناسه پیش‌نویس معتبر نیست.");
+      const { data: userData, error: userError } = await client.auth.getUser();
+      if (userError) throw userError;
+      const userId = userData?.user?.id;
+      if (!userId) throw new Error("برای بازیابی پیش‌نویس ابتدا وارد حساب شو.");
+
+      const { data: listing, error: listingError } = await client
+        .from("listings")
+        .select("id, owner_id, status, deleted_at")
+        .eq("id", listingId)
+        .maybeSingle();
+      if (listingError) throw listingError;
+      if (!listing || listing.owner_id !== userId ||
+          listing.status !== "draft" || listing.deleted_at !== null) {
+        throw new Error("پیش‌نویس برای این حساب در دسترس نیست.");
+      }
+
+      const { data: media, error: mediaError } = await client
+        .from("listing_media")
+        .select("id, sort_order, mime_type, byte_size")
+        .eq("listing_id", listingId)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+      if (mediaError) throw mediaError;
+      if (!Array.isArray(media) || media.length > 8) {
+        throw new Error("وضعیت رسانه‌های پیش‌نویس معتبر نیست.");
+      }
+
+      const uploadedMediaIds = [];
+      for (let index = 0; index < media.length; index += 1) {
+        const item = media[index];
+        if (!item || !UUID.test(item.id) || item.sort_order !== index ||
+            !Object.hasOwn(MEDIA_EXTENSIONS, item.mime_type) ||
+            !Number.isInteger(item.byte_size) || item.byte_size < 1 ||
+            item.byte_size > 52428800) {
+          throw new Error("ترتیب یا مشخصات رسانه‌های ذخیره‌شده معتبر نیست.");
+        }
+        uploadedMediaIds.push(item.id.toLowerCase());
+      }
+
+      return Object.freeze({
+        listingId: listing.id,
+        uploadedMediaIds: Object.freeze(uploadedMediaIds),
+        nextSortOrder: uploadedMediaIds.length,
+        remainingSlots: 8 - uploadedMediaIds.length,
+      });
+    },
+
     async getPublishedMediaUrls({ listingId, mediaIds }) {
       if (!validListingId(listingId) || !Array.isArray(mediaIds) ||
           mediaIds.length < 1 || mediaIds.length > 8 ||
