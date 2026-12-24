@@ -9,7 +9,7 @@ const fileId = "44444444-4444-4444-8444-444444444444";
 const mediaId = "55555555-5555-4555-8555-555555555555";
 const file = (type = "image/jpeg") => new Blob(["1234567890"], { type });
 
-function makeClient({ reserve, upload, finalize, delivery, remove, user = { id: userId } } = {}) {
+function makeClient({ reserve, upload, finalize, delivery, remove, user = { id: userId }, listing = { id: listingId, owner_id: userId, status: "draft", deleted_at: null }, media = [] } = {}) {
   const calls = [];
   const client = {
     auth: { getUser: async () => ({ data: { user }, error: null }) },
@@ -27,6 +27,20 @@ function makeClient({ reserve, upload, finalize, delivery, remove, user = { id: 
         ? remove(options) : { data: { deleted: true, mediaId: options.body.mediaId }, error: null };
       throw new Error("unexpected function");
     } },
+    from: (table) => {
+      const filters = {};
+      const query = {
+        select: () => query,
+        eq: (key, value) => { filters[key] = value; return query; },
+        order: () => query,
+        maybeSingle: async () => ({ data: table === "listings" && filters.id === listingId ? listing : null, error: null }),
+        then: (resolve, reject) => Promise.resolve({
+          data: table === "listing_media" && filters.listing_id === listingId ? media : [],
+          error: null,
+        }).then(resolve, reject),
+      };
+      return query;
+    },
     storage: { from: (bucket) => ({ upload: async (path, selected, options) => {
       calls.push(["upload", bucket, path, selected, options]);
       return upload ? upload(path, selected, options) : { error: null };
@@ -83,6 +97,36 @@ test("does not finalize when private Storage upload fails", async () => {
 test("does not return success when finalization fails", async () => {
   const { client } = makeClient({ finalize: async () => ({ data: null, error: new Error("finalize failed") }) });
   await assert.rejects(createListingMediaService(client).uploadForDraft({ listingId, files: [file()] }), /finalize failed/);
+});
+
+
+test("recovers draft media progress from owner-visible metadata after a refresh", async () => {
+  const secondMediaId = "66666666-6666-4666-8666-666666666666";
+  const { client } = makeClient({ media: [
+    { id: mediaId, sort_order: 0, mime_type: "image/jpeg", byte_size: 1024 },
+    { id: secondMediaId, sort_order: 1, mime_type: "video/mp4", byte_size: 2048 },
+  ] });
+  const progress = await createListingMediaService(client).getDraftMediaProgress({ listingId });
+  assert.deepEqual(progress, {
+    listingId,
+    uploadedMediaIds: [mediaId, secondMediaId],
+    nextSortOrder: 2,
+    remainingSlots: 6,
+  });
+});
+
+test("does not recover another user's or a non-draft listing", async () => {
+  const foreign = makeClient({ listing: { id: listingId, owner_id: "99999999-9999-4999-8999-999999999999", status: "draft", deleted_at: null } });
+  await assert.rejects(createListingMediaService(foreign.client).getDraftMediaProgress({ listingId }), /در دسترس نیست/);
+  const paused = makeClient({ listing: { id: listingId, owner_id: userId, status: "paused", deleted_at: null } });
+  await assert.rejects(createListingMediaService(paused.client).getDraftMediaProgress({ listingId }), /در دسترس نیست/);
+});
+
+test("fails closed when recovered media order has a gap or invalid metadata", async () => {
+  const { client } = makeClient({ media: [
+    { id: mediaId, sort_order: 1, mime_type: "image/jpeg", byte_size: 1024 },
+  ] });
+  await assert.rejects(createListingMediaService(client).getDraftMediaProgress({ listingId }), /مشخصات رسانه/);
 });
 
 test("requests published media URLs with bounded unique UUIDs", async () => {
