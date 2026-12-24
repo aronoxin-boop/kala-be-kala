@@ -154,7 +154,7 @@ test("does not upload media when draft creation fails", async () => {
   let uploads = 0;
   const controller = createListingSubmissionController({
     listingService: { async createDraft() { throw new Error("database unavailable"); } },
-    mediaService: { async uploadForDraft() { uploads += 1; } },
+    mediaService: { async getDraftMediaProgress() { return { listingId: draftId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 }; }, async uploadForDraft() { uploads += 1; } },
     onState: () => {},
   });
   const result = await controller.submit(input);
@@ -166,7 +166,7 @@ test("rejects malformed draft IDs before media upload", async () => {
   let uploads = 0;
   const controller = createListingSubmissionController({
     listingService: { async createDraft() { return "123"; } },
-    mediaService: { async uploadForDraft() { uploads += 1; } },
+    mediaService: { async getDraftMediaProgress() { return { listingId: draftId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 }; }, async uploadForDraft() { uploads += 1; } },
     onState: () => {},
   });
   const result = await controller.submit(input);
