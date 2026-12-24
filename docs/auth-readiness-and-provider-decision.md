@@ -106,3 +106,15 @@
 - Supabase Changelog — https://supabase.com/changelog.md
 
 این تصمیم‌نامه مجوز فعال‌سازی provider، تغییر تنظیمات Auth، افزودن هزینه یا انتشار سایت نیست.
+
+## ۸. پیاده‌سازی callback در شاخه آزمایشی
+
+ماژول `src/app/auth-return.js` برای تکمیل بازگشت PKCE اضافه شده است:
+- فقط authorization code را از query می‌خواند و آن را از طریق `exchangeCodeForSession` به SDK می‌دهد.
+- پس از exchange، هویت را با `auth.getUser()` بررسی می‌کند؛ صرف وجود session برای اعلام ورود کافی نیست.
+- خطای provider، شکست exchange، شکست تأیید کاربر، بازدید عادی و URL نامعتبر وضعیت‌های جداگانه دارند.
+- متن خطای خام provider و جزئیات حساس در نتیجه بازگردانده نمی‌شوند.
+- این ماژول هنوز به صفحه یا تنظیمات Supabase متصل نشده است. صفحه callback در زمان اتصال باید پس از پردازش، query/hash حساس را با `history.replaceState` پاک کند و هرگز code یا token را log نکند.
+- آزمون‌های واحد در `tests/auth-return.test.mjs` سناریوهای بالا را پوشش می‌دهند.
+
+این پیاده‌سازی هیچ providerی را فعال نمی‌کند و نیازمند credential یا هزینه نیست.
