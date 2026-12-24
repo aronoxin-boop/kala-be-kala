@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createListingFormWorkflow } from "../src/app/listing-form-workflow.js";
+
+const draftId = "22222222-2222-4222-8222-222222222222";
+
+function makeForm() {
+  const values = {
+    "#adTitle": "معاوضه خودرو با زمین",
+    "#adCategory": "ملک و زمین",
+    "#adProvince": "خوزستان",
+    "#adCity": "اهواز",
+    "#adOffered": "خودروی سواری",
+    "#adDescription": "توضیحات",
+    "#cashDirection": "none",
+    "#cashAmount": "",
+  };
+  return {
+    querySelector(selector) {
+      if (selector === "#mediaFiles") return { files: [] };
+      return Object.hasOwn(values, selector) ? { value: values[selector] } : null;
+    },
+    querySelectorAll(selector) {
+      return selector === ".wanted-input" ? [{ value: "زمین کشاورزی" }] : [];
+    },
+  };
+}
+
+function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111" } } = {}) {
+  const calls = [];
+  const states = [];
+  const client = {
+    auth: {
+      async getUser() {
+        calls.push("getUser");
+        return { data: { user }, error: null };
+      },
+      async signInWithOAuth() { return { data: null, error: null }; },
+      async signOut() { return { error: null }; },
+      onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
+    },
+    async rpc(name, args) {
+      calls.push({ name, args });
+      return { data: draftId, error: null };
+    },
+  };
+  const mediaService = {
+    async uploadForDraft() { throw new Error("No media expected in this test"); },
+    async getDraftMediaProgress() { return null; },
+  };
+  const workflow = createListingFormWorkflow({
+    client,
+    mediaService,
+    onState: state => states.push(state),
+  });
+  return { workflow, calls, states };
+}
+
+test("composes form adapter, verified Auth, atomic draft RPC and controller", async () => {
+  const { workflow, calls, states } = makeDependencies();
+  const result = await workflow.submit(makeForm());
+  assert.equal(result.submitted, true);
+  assert.equal(result.draftId, draftId);
+  assert.deepEqual(calls, [
+    "getUser",
+    {
+      name: "create_listing_draft",
+      args: {
+        p_title: "معاوضه خودرو با زمین",
+        p_category_slug: "real-estate",
+        p_province: "خوزستان",
+        p_city: "اهواز",
+        p_offered_item: "خودروی سواری",
+        p_description: "توضیحات",
+        p_wants: ["زمین کشاورزی"],
+        p_cash_direction: "none",
+        p_cash_amount_minor: null,
+      },
+    },
+  ]);
+  assert.equal(states.at(-1).status, "saved");
+  assert.match(states.at(-1).message, /هنوز منتشر نشده/);
+});
+
+test("does not call the draft RPC for an unauthenticated user", async () => {
+  const { workflow, calls, states } = makeDependencies({ user: null });
+  const result = await workflow.submit(makeForm());
+  assert.equal(result.submitted, false);
+  assert.equal(result.reason, "error");
+  assert.deepEqual(calls, ["getUser"]);
+  assert.equal(states.at(-1).status, "error");
+});
+
+test("does not invoke RPC for an invalid form", async () => {
+  const { workflow, calls } = makeDependencies();
+  const form = makeForm();
+  const original = form.querySelector;
+  form.querySelector = selector => selector === "#adTitle"
+    ? { value: "bad" }
+    : original(selector);
+  const result = await workflow.submit(form);
+  assert.equal(result.submitted, false);
+  assert.equal(result.reason, "invalid");
+  assert.deepEqual(calls, []);
+});
+
+test("requires media service methods before creating a workflow", () => {
+  assert.throws(() => createListingFormWorkflow({
+    client: { auth: {}, rpc() {} },
+    mediaService: {},
+    onState() {},
+  }), /media service/);
+});
