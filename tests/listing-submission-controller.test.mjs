@@ -245,3 +245,57 @@ test("reset invalidates an in-flight recovery response", async () => {
   assert.equal(controller.getState().savedDraftId, null);
   assert.equal(controller.getState().recoveredDraft, false);
 });
+
+
+test("rejects unsupported recovery files before querying the draft", async () => {
+  let lookups = 0;
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress() { lookups += 1; },
+      async uploadForDraft() { throw new Error("must not upload"); },
+    },
+    onState: () => {},
+  });
+  const result = await controller.recoverDraft({
+    draftId,
+    files: [new Blob(["bad"], { type: "application/x-msdownload" })],
+  });
+  assert.equal(result.reason, "invalid-files");
+  assert.equal(lookups, 0);
+});
+
+test("accepts canonical lowercase server ID when recovery input uses uppercase UUID", async () => {
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress() {
+        return { listingId: draftId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 };
+      },
+      async uploadForDraft() { throw new Error("no files supplied"); },
+    },
+    onState: () => {},
+  });
+  const result = await controller.recoverDraft({ draftId: draftId.toUpperCase() });
+  assert.equal(result.submitted, true);
+  assert.equal(result.draftId, draftId);
+});
+
+test("rejects unsupported files when adding media to a recovered draft", async () => {
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress() {
+        return { listingId: draftId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 };
+      },
+      async uploadForDraft() { throw new Error("must not upload"); },
+    },
+    onState: () => {},
+  });
+  await controller.recoverDraft({ draftId });
+  const result = await controller.uploadRecoveredFiles([
+    new Blob(["bad"], { type: "application/x-msdownload" }),
+  ]);
+  assert.equal(result.reason, "invalid-files");
+  assert.equal(controller.getState().remainingCount, 0);
+});
