@@ -7,6 +7,7 @@
  * listing draft.
  */
 import { validateListingDraft } from "../features/listings/validation.js";
+import { validateMediaFiles } from "../features/media/validation.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -157,7 +158,8 @@ export function createListingSubmissionController({ listingService, mediaService
       if (typeof draftId !== "string" || !UUID.test(draftId)) {
         return Object.freeze({ submitted: false, reason: "invalid-draft-id" });
       }
-      if (!Array.isArray(files) || files.length > 8) {
+      const fileValidation = validateMediaFiles(files);
+      if (!fileValidation.valid) {
         return Object.freeze({ submitted: false, reason: "invalid-files" });
       }
 
@@ -167,8 +169,10 @@ export function createListingSubmissionController({ listingService, mediaService
       try {
         const progress = await mediaService.getDraftMediaProgress({ listingId: draftId });
         if (requestGeneration !== generation) return Object.freeze({ submitted: false, reason: "superseded" });
-        if (!progress || progress.listingId !== draftId ||
+        if (!progress || typeof progress.listingId !== "string" ||
+            progress.listingId.toLowerCase() !== draftId.toLowerCase() ||
             !Array.isArray(progress.uploadedMediaIds) ||
+            progress.uploadedMediaIds.length > 8 ||
             progress.nextSortOrder !== progress.uploadedMediaIds.length ||
             progress.remainingSlots !== 8 - progress.uploadedMediaIds.length) {
           throw new Error("وضعیت بازیابی پیش‌نویس معتبر نیست.");
@@ -212,10 +216,12 @@ export function createListingSubmissionController({ listingService, mediaService
     async uploadRecoveredFiles(files) {
       if (pending) return Object.freeze({ submitted: false, reason: "pending" });
       if (!recoveredDraft || !savedDraftId) return Object.freeze({ submitted: false, reason: "no-recovered-draft" });
-      if (!Array.isArray(files) || files.length < 1 || files.length > 8 - uploadedMediaIds.length) {
+      const fileValidation = validateMediaFiles(files);
+      if (!fileValidation.valid || fileValidation.files.length < 1 ||
+          fileValidation.files.length > 8 - uploadedMediaIds.length) {
         return Object.freeze({ submitted: false, reason: "invalid-files" });
       }
-      pendingFiles = [...files];
+      pendingFiles = [...fileValidation.files];
       nextFileIndex = 0;
       pending = true;
       const requestGeneration = ++generation;
