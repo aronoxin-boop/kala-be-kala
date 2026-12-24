@@ -23,6 +23,7 @@ export function createListingSubmissionController({ listingService, mediaService
   let savedDraftId = null;
   let pendingFiles = [];
   let nextFileIndex = 0;
+  let baseFileOrder = 0;
   let uploadedMediaIds = [];
   let recoveredDraft = false;
 
@@ -46,7 +47,7 @@ export function createListingSubmissionController({ listingService, mediaService
       const ids = await mediaService.uploadForDraft({
         listingId: savedDraftId,
         files: remaining,
-        startOrder: nextFileIndex,
+        startOrder: baseFileOrder + nextFileIndex,
       });
       if (requestGeneration !== generation) {
         return Object.freeze({ submitted: false, reason: "superseded" });
@@ -69,9 +70,9 @@ export function createListingSubmissionController({ listingService, mediaService
         uploadedMediaIds.push(...error.completedMediaIds);
       }
       if (Number.isInteger(error?.failedIndex) &&
-          error.failedIndex >= nextFileIndex &&
-          error.failedIndex < pendingFiles.length) {
-        nextFileIndex = error.failedIndex;
+          error.failedIndex >= baseFileOrder + nextFileIndex &&
+          error.failedIndex < baseFileOrder + pendingFiles.length) {
+        nextFileIndex = error.failedIndex - baseFileOrder;
       }
       publish("media-pending", {
         message: "پیش‌نویس ذخیره شد، اما بارگذاری همه رسانه‌ها کامل نشد. می‌توانی بدون ساخت آگهی تکراری دوباره تلاش کنی.",
@@ -107,6 +108,7 @@ export function createListingSubmissionController({ listingService, mediaService
       const requestGeneration = ++generation;
       pendingFiles = [...validation.value.files];
       nextFileIndex = 0;
+      baseFileOrder = 0;
       uploadedMediaIds = [];
       publish("saving-draft", { message: "در حال ذخیره پیش‌نویس آگهی…" });
 
@@ -181,6 +183,7 @@ export function createListingSubmissionController({ listingService, mediaService
 
         savedDraftId = draftId.toLowerCase();
         uploadedMediaIds = progress.uploadedMediaIds.map(id => id.toLowerCase());
+        baseFileOrder = uploadedMediaIds.length;
         pendingFiles = [...files];
         nextFileIndex = 0;
         recoveredDraft = true;
