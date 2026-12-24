@@ -299,3 +299,44 @@ test("rejects unsupported files when adding media to a recovered draft", async (
   assert.equal(result.reason, "invalid-files");
   assert.equal(controller.getState().remainingCount, 0);
 });
+
+
+test("retries only the failed tail of recovered media at its original sort order", async () => {
+  const calls = [];
+  let attempt = 0;
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress() {
+        return { listingId: draftId, uploadedMediaIds: [mediaIds[0]], nextSortOrder: 1, remainingSlots: 7 };
+      },
+      async uploadForDraft(value) {
+        calls.push(value);
+        attempt += 1;
+        if (attempt === 1) {
+          const error = new Error("last file failed");
+          error.completedMediaIds = [mediaIds[1]];
+          error.failedIndex = 2;
+          throw error;
+        }
+        return [ "55555555-5555-4555-8555-555555555555" ];
+      },
+    },
+    onState: () => {},
+  });
+
+  await controller.recoverDraft({ draftId });
+  const first = await controller.uploadRecoveredFiles(input.files);
+  assert.equal(first.reason, "media-pending");
+  assert.equal(controller.getState().uploadedCount, 2);
+  assert.equal(controller.getState().remainingCount, 1);
+
+  const retry = await controller.retryMedia();
+  assert.equal(retry.submitted, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].startOrder, 1);
+  assert.equal(calls[0].files.length, 2);
+  assert.equal(calls[1].startOrder, 2);
+  assert.equal(calls[1].files.length, 1);
+  assert.equal(calls[1].files[0], input.files[1]);
+});
