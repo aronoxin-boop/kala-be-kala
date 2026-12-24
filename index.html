@@ -156,6 +156,7 @@ textarea {
     import { mountMarketplace } from './src/app/marketplace-controller.js';
     import { createAuthEntryController } from './src/app/auth-entry-controller.js';
     import { mountAuthEntryView } from './src/app/auth-entry-view.js';
+    import { handleAuthReturn } from './src/app/auth-return-handler.js';
     import { createAuthService } from './src/services/auth.js';
     import { watchAuthSession } from './src/services/auth-session.js';
     import { createProfileService } from './src/services/profiles.js';
@@ -176,6 +177,15 @@ textarea {
     try {
       if (!window.supabase) throw new Error('Supabase browser library unavailable');
       const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+      const authReturn=await handleAuthReturn({
+        url:window.location.href,
+        auth:client.auth,
+        replaceUrl:cleanUrl=>window.history.replaceState(window.history.state,'',cleanUrl)
+      });
+      const signInStatus=document.getElementById('signInStatus');
+      if(authReturn.status==='authenticated') signInStatus.textContent='ورود با موفقیت تأیید شد؛ در حال بارگذاری حساب…';
+      else if(authReturn.status==='provider-error') signInStatus.textContent='فرایند ورود لغو شد یا ارائه‌دهنده ورود خطا داد؛ در صورت تمایل دوباره تلاش کن.';
+      else if(authReturn.status==='exchange-failed'||authReturn.status==='verification-failed') signInStatus.textContent='تأیید ورود کامل نشد؛ دوباره تلاش کن.';
       const authService=createAuthService(client);
       // Provider/redirect are intentionally not configured; keep sign-in disabled.
       authEntryController=createAuthEntryController({
