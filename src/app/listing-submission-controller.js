@@ -13,6 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export function createListingSubmissionController({ listingService, mediaService, onState }) {
   if (!listingService || typeof listingService.createDraft !== "function" ||
       !mediaService || typeof mediaService.uploadForDraft !== "function" ||
+      typeof mediaService.getDraftMediaProgress !== "function" ||
       typeof onState !== "function") {
     throw new TypeError("Listing service, media service and state callback are required.");
   }
@@ -23,6 +24,7 @@ export function createListingSubmissionController({ listingService, mediaService
   let pendingFiles = [];
   let nextFileIndex = 0;
   let uploadedMediaIds = [];
+  let recoveredDraft = false;
 
   const publish = (status, extra = {}) => {
     onState(Object.freeze({ status, ...extra }));
@@ -76,6 +78,7 @@ export function createListingSubmissionController({ listingService, mediaService
         draftId: savedDraftId,
         uploadedCount: uploadedMediaIds.length,
         remainingCount: Math.max(0, pendingFiles.length - nextFileIndex),
+        recoveredDraft,
         error: error?.message || "بارگذاری رسانه کامل نشد.",
       });
       return Object.freeze({ submitted: false, reason: "media-pending",
@@ -144,6 +147,83 @@ export function createListingSubmissionController({ listingService, mediaService
         });
         return Object.freeze({ submitted: false, reason: "error", error });
       }
+    },
+
+    async recoverDraft({ draftId, files = [] }) {
+      if (pending) return Object.freeze({ submitted: false, reason: "pending" });
+      if (savedDraftId) return Object.freeze({ submitted: false, reason: "draft-already-loaded", draftId: savedDraftId });
+      if (typeof draftId !== "string" || !UUID.test(draftId)) {
+        return Object.freeze({ submitted: false, reason: "invalid-draft-id" });
+      }
+      if (!Array.isArray(files) || files.length > 8) {
+        return Object.freeze({ submitted: false, reason: "invalid-files" });
+      }
+
+      pending = true;
+      const requestGeneration = ++generation;
+      publish("recovering-draft", { message: "در حال بازیابی وضعیت پیش‌نویس…" });
+      try {
+        const progress = await mediaService.getDraftMediaProgress({ listingId: draftId });
+        if (requestGeneration !== generation) return Object.freeze({ submitted: false, reason: "superseded" });
+        if (!progress || progress.listingId !== draftId ||
+            !Array.isArray(progress.uploadedMediaIds) ||
+            progress.nextSortOrder !== progress.uploadedMediaIds.length ||
+            progress.remainingSlots !== 8 - progress.uploadedMediaIds.length) {
+          throw new Error("وضعیت بازیابی پیش‌نویس معتبر نیست.");
+        }
+        if (progress.uploadedMediaIds.some(id => typeof id !== "string" || !UUID.test(id)) ||
+            new Set(progress.uploadedMediaIds.map(id => id.toLowerCase())).size !== progress.uploadedMediaIds.length) {
+          throw new Error("شناسه رسانه‌های بازیابی‌شده معتبر نیست.");
+        }
+        if (files.length > progress.remainingSlots) {
+          throw new Error("تعداد فایل‌های انتخابی از ظرفیت باقی‌مانده بیشتر است.");
+        }
+
+        savedDraftId = draftId.toLowerCase();
+        uploadedMediaIds = progress.uploadedMediaIds.map(id => id.toLowerCase());
+        pendingFiles = [...files];
+        nextFileIndex = 0;
+        recoveredDraft = true;
+        pending = false;
+        publish("draft-recovered", {
+          message: "پیش‌نویس بازیابی شد. فایل‌های قبلی محفوظ‌اند؛ برای ادامه، فایل‌های باقی‌مانده را انتخاب کن.",
+          draftId: savedDraftId,
+          mediaIds: Object.freeze([...uploadedMediaIds]),
+          uploadedCount: uploadedMediaIds.length,
+          remainingSlots: progress.remainingSlots,
+        });
+        return Object.freeze({
+          submitted: true,
+          draftId: savedDraftId,
+          mediaIds: Object.freeze([...uploadedMediaIds]),
+          remainingSlots: progress.remainingSlots,
+        });
+      } catch (error) {
+        if (requestGeneration !== generation) return Object.freeze({ submitted: false, reason: "superseded" });
+        pending = false;
+        publish("recovery-error", { message: error?.message || "بازیابی پیش‌نویس انجام نشد." });
+        return Object.freeze({ submitted: false, reason: "recovery-error", error });
+      }
+    },
+
+    async uploadRecoveredFiles(files) {
+      if (pending) return Object.freeze({ submitted: false, reason: "pending" });
+      if (!recoveredDraft || !savedDraftId) return Object.freeze({ submitted: false, reason: "no-recovered-draft" });
+      if (!Array.isArray(files) || files.length < 1 || files.length > 8 - uploadedMediaIds.length) {
+        return Object.freeze({ submitted: false, reason: "invalid-files" });
+      }
+      pendingFiles = [...files];
+      nextFileIndex = 0;
+      pending = true;
+      const requestGeneration = ++generation;
+      publish("uploading-media", {
+        message: "در حال بارگذاری رسانه‌های انتخاب‌شده برای پیش‌نویس بازیابی‌شده…",
+        draftId: savedDraftId,
+        uploadedCount: uploadedMediaIds.length,
+      });
+      const result = await uploadRemaining(requestGeneration);
+      pending = false;
+      return result;
     },
 
     async retryMedia() {
