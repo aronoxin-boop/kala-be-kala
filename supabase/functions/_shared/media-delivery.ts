@@ -81,3 +81,16 @@ export function isCanonicalListingMediaPath(
   return Boolean(match && UUID_PATTERN.test(match[1]) &&
     extensions.includes(match[2].toLowerCase()));
 }
+
+export function isListingPubliclyVisible(
+  status: unknown,
+  deletedAt: unknown,
+  expiresAt: unknown,
+  nowMs = Date.now(),
+): boolean {
+  if (status !== "active" || deletedAt !== null) return false;
+  if (expiresAt === null) return true;
+  if (typeof expiresAt !== "string") return false;
+  const expiryMs = Date.parse(expiresAt);
+  return Number.isFinite(expiryMs) && expiryMs > nowMs;
+}
