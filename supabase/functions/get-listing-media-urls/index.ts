@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
-import { isJsonContentType, parseAllowedOrigins } from "../_shared/media-delivery.ts";
+import { isCanonicalListingMediaPath, isJsonContentType, parseAllowedOrigins, SIGNED_MEDIA_URL_TTL_SECONDS } from "../_shared/media-delivery.ts";
 
 const BUCKET = "listing-media";
 const MAX_BODY_BYTES = 4096;
@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: listing, error: listingError } = await admin
       .from("listings")
-      .select("id, status, deleted_at, expires_at")
+      .select("id, owner_id, status, deleted_at, expires_at")
       .eq("id", input.listingId)
       .maybeSingle();
     if (listingError || !listing || listing.status !== "active" || listing.deleted_at !== null ||
@@ -132,22 +132,31 @@ Deno.serve(async (req: Request) => {
     }
 
     const paths = media.map((item) => item.storage_path);
-    if (paths.some((path) => {
-      if (typeof path !== "string") return true;
-      const parts = path.split("/");
-      return parts.length !== 3 || !UUID.test(parts[0]) ||
-        parts[1].toLowerCase() !== input.listingId ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.](jpg|jpeg|png|webp|mp4|webm)$/i.test(parts[2]);
-    })) {
+    if (media.some((item) =>
+      !isCanonicalListingMediaPath(item.storage_path, listing.owner_id, input.listingId, item.mime_type)
+    )) {
       return json(404, { error: "media_unavailable" }, origin, allowed);
     }
 
     const { data: signed, error: signedError } = await admin.storage
       .from(BUCKET)
-      .createSignedUrls(paths, 120);
+      .createSignedUrls(paths, SIGNED_MEDIA_URL_TTL_SECONDS);
     if (signedError || !signed || signed.length !== media.length ||
         signed.some((item) => !item.signedUrl || item.error)) {
       return json(503, { error: "media_temporarily_unavailable" }, origin, allowed);
+    }
+
+    // Re-check publication after URL creation to narrow the pause/delete race.
+    // URLs remain short-lived, and the next request will fail closed once hidden.
+    const { data: currentListing, error: currentListingError } = await admin
+      .from("listings")
+      .select("id, status, deleted_at, expires_at")
+      .eq("id", input.listingId)
+      .maybeSingle();
+    if (currentListingError || !currentListing || currentListing.status !== "active" ||
+        currentListing.deleted_at !== null ||
+        (currentListing.expires_at !== null && new Date(currentListing.expires_at).getTime() <= Date.now())) {
+      return json(404, { error: "media_unavailable" }, origin, allowed);
     }
 
     return json(200, {
