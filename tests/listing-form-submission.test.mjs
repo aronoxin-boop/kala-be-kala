@@ -63,3 +63,29 @@ test("propagates controller result and does not claim publication", async () => 
 test("requires a real submission controller", () => {
   assert.throws(() => createListingFormSubmission({}), /submission controller/);
 });
+
+test("preserves selected media File objects for strict preflight in the submission controller", async () => {
+  const file = new Blob(["image"], { type: "image/jpeg" });
+  Object.defineProperty(file, "name", { value: "photo.jpg" });
+  const form = makeForm();
+  const original = form.querySelector;
+  form.querySelector = selector => selector === "#mediaFiles"
+    ? { files: [file] }
+    : original(selector);
+  let received;
+  const bridge = createListingFormSubmission({
+    controller: { async submit(input) { received = input; return { submitted: false, reason: "invalid" }; } },
+  });
+  const result = await bridge.submit(form);
+  assert.equal(received.files.length, 1);
+  assert.equal(received.files[0], file);
+  assert.equal(result.reason, "invalid");
+});
+
+test("does not convert submission controller failures into successful results", async () => {
+  const failure = new Error("backend unavailable");
+  const bridge = createListingFormSubmission({
+    controller: { async submit() { throw failure; } },
+  });
+  await assert.rejects(bridge.submit(makeForm()), error => error === failure);
+});
