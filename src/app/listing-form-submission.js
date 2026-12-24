@@ -1,0 +1,38 @@
+/**
+ * Narrow bridge between the current DOM form and the tested submission
+ * controller. This module does not construct Supabase clients or publish ads.
+ */
+import { serializeListingForm } from "./listing-form-adapter.js";
+
+export function createListingFormSubmission({ controller, onState } = {}) {
+  if (!controller || typeof controller.submit !== "function") {
+    throw new TypeError("A listing submission controller is required.");
+  }
+  if (onState !== undefined && typeof onState !== "function") {
+    throw new TypeError("onState must be a function.");
+  }
+
+  return Object.freeze({
+    async submit(form) {
+      let input;
+      try {
+        input = serializeListingForm(form);
+      } catch (error) {
+        const result = Object.freeze({
+          submitted: false,
+          reason: "invalid-form",
+          error,
+        });
+        onState?.(Object.freeze({
+          status: "invalid",
+          message: "فرم ثبت آگهی کامل بارگذاری نشده؛ صفحه را تازه‌سازی کن.",
+          error,
+        }));
+        return result;
+      }
+
+      const result = await controller.submit(input);
+      return result;
+    },
+  });
+}
