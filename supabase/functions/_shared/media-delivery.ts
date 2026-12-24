@@ -54,3 +54,30 @@ export function parseAllowedOrigins(value: string | undefined): Set<string> | nu
   }
   return normalized.size > 0 ? normalized : null;
 }
+
+const LISTING_MEDIA_EXTENSIONS: Record<string, string[]> = {
+  "image/jpeg": ["jpg", "jpeg"],
+  "image/png": ["png"],
+  "image/webp": ["webp"],
+  "video/mp4": ["mp4"],
+  "video/webm": ["webm"],
+};
+
+export function isCanonicalListingMediaPath(
+  path: unknown,
+  ownerId: unknown,
+  listingId: unknown,
+  mimeType: unknown,
+): path is string {
+  if (typeof path !== "string" || typeof ownerId !== "string" ||
+      typeof listingId !== "string" || typeof mimeType !== "string" ||
+      !UUID_PATTERN.test(ownerId) || !UUID_PATTERN.test(listingId)) return false;
+  const extensions = LISTING_MEDIA_EXTENSIONS[mimeType];
+  if (!extensions) return false;
+  const parts = path.split("/");
+  if (parts.length !== 3 || parts[0].toLowerCase() !== ownerId.toLowerCase() ||
+      parts[1].toLowerCase() !== listingId.toLowerCase()) return false;
+  const match = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([a-z0-9]+)$/i.exec(parts[2]);
+  return Boolean(match && UUID_PATTERN.test(match[1]) &&
+    extensions.includes(match[2].toLowerCase()));
+}
