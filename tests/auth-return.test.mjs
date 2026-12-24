@@ -75,3 +75,36 @@ test("rejects malformed URLs and requires a real Auth client", async () => {
     /Supabase Auth client/,
   );
 });
+
+test("recognizes provider errors returned in the URL fragment", async () => {
+  const auth = makeAuth();
+  const result = await completeAuthReturn({
+    url: "https://example.test/auth/return#error=access_denied&error_code=provider_rejected",
+    auth,
+  });
+  assert.deepEqual(result, { status: "provider-error", code: "provider_rejected" });
+  assert.deepEqual(auth.calls, []);
+});
+
+test("does not authenticate when the post-exchange user lookup fails", async () => {
+  const auth = makeAuth({ userError: new Error("private backend detail") });
+  const result = await completeAuthReturn({
+    url: "https://example.test/auth/return?code=valid",
+    auth,
+  });
+  assert.deepEqual(result, { status: "verification-failed" });
+  assert.equal(JSON.stringify(result).includes("private"), false);
+});
+
+test("contains thrown exchange errors and never returns their details", async () => {
+  const auth = {
+    async exchangeCodeForSession() { throw new Error("sensitive provider detail"); },
+    async getUser() { throw new Error("must not be called"); },
+  };
+  const result = await completeAuthReturn({
+    url: "https://example.test/auth/return?code=one-time",
+    auth,
+  });
+  assert.deepEqual(result, { status: "exchange-failed" });
+  assert.equal(JSON.stringify(result).includes("sensitive"), false);
+});
