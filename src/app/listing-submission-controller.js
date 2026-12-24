@@ -105,9 +105,25 @@ export function createListingSubmissionController({ listingService, mediaService
         return Object.freeze({ submitted: false, reason: "invalid", errors: validation.errors });
       }
 
+      // Apply the strict media preflight before creating a database draft.
+      // The form validator is intentionally user-friendly; this is the final
+      // client-side gate for actual File/Blob objects and integer byte sizes.
+      const mediaValidation = validateMediaFiles(validation.value.files);
+      if (!mediaValidation.valid) {
+        const errors = Object.freeze({
+          ...validation.errors,
+          media: Object.freeze(["یکی از فایل‌ها معتبر نیست؛ فایل واقعی و با حجم صحیح انتخاب کن."]),
+        });
+        publish("invalid", {
+          message: "فایل‌های انتخاب‌شده معتبر نیستند؛ پیش‌نویس ساخته نشد.",
+          errors,
+        });
+        return Object.freeze({ submitted: false, reason: "invalid", errors });
+      }
+
       pending = true;
       const requestGeneration = ++generation;
-      pendingFiles = [...validation.value.files];
+      pendingFiles = [...mediaValidation.files];
       nextFileIndex = 0;
       baseFileOrder = 0;
       uploadedMediaIds = [];
