@@ -252,7 +252,9 @@ export function createListingSubmissionController({ listingService, mediaService
       savedDraftId = null;
       pendingFiles = [];
       nextFileIndex = 0;
+      baseFileOrder = 0;
       uploadedMediaIds = [];
+      recoveredDraft = false;
       publish("idle", { message: "فرم آماده ثبت آگهی تازه است." });
     },
 
@@ -263,6 +265,7 @@ export function createListingSubmissionController({ listingService, mediaService
         nextFileIndex,
         uploadedCount: uploadedMediaIds.length,
         remainingCount: Math.max(0, pendingFiles.length - nextFileIndex),
+        recoveredDraft,
       });
     },
   });
