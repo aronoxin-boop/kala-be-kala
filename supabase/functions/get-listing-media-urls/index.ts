@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
-import { isCanonicalListingMediaPath, isJsonContentType, parseAllowedOrigins, SIGNED_MEDIA_URL_TTL_SECONDS } from "../_shared/media-delivery.ts";
+import { isCanonicalListingMediaPath, isJsonContentType, isListingPubliclyVisible, parseAllowedOrigins, SIGNED_MEDIA_URL_TTL_SECONDS } from "../_shared/media-delivery.ts";
 
 const BUCKET = "listing-media";
 const MAX_BODY_BYTES = 4096;
@@ -114,8 +114,8 @@ Deno.serve(async (req: Request) => {
       .select("id, owner_id, status, deleted_at, expires_at")
       .eq("id", input.listingId)
       .maybeSingle();
-    if (listingError || !listing || listing.status !== "active" || listing.deleted_at !== null ||
-        (listing.expires_at !== null && new Date(listing.expires_at).getTime() <= Date.now())) {
+    if (listingError || !listing ||
+        !isListingPubliclyVisible(listing.status, listing.deleted_at, listing.expires_at)) {
       return json(404, { error: "media_unavailable" }, origin, allowed);
     }
 
@@ -153,9 +153,8 @@ Deno.serve(async (req: Request) => {
       .select("id, status, deleted_at, expires_at")
       .eq("id", input.listingId)
       .maybeSingle();
-    if (currentListingError || !currentListing || currentListing.status !== "active" ||
-        currentListing.deleted_at !== null ||
-        (currentListing.expires_at !== null && new Date(currentListing.expires_at).getTime() <= Date.now())) {
+    if (currentListingError || !currentListing ||
+        !isListingPubliclyVisible(currentListing.status, currentListing.deleted_at, currentListing.expires_at)) {
       return json(404, { error: "media_unavailable" }, origin, allowed);
     }
 
