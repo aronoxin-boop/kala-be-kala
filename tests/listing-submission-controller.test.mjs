@@ -29,7 +29,7 @@ test("creates one UUID draft then uploads media in sequence", async () => {
       assert.deepEqual(value.files, []);
       return draftId;
     } },
-    mediaService: { async uploadForDraft(value) {
+    mediaService: { async getDraftMediaProgress() { return { listingId: draftId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 }; }, async uploadForDraft(value) {
       calls.push(["media", value]);
       return mediaIds;
     } },
@@ -53,7 +53,7 @@ test("resumes remaining files without creating a duplicate draft", async () => {
   let attempts = 0;
   const controller = createListingSubmissionController({
     listingService: { async createDraft() { draftCalls.push(1); return draftId; } },
-    mediaService: { async uploadForDraft(value) {
+    mediaService: { async getDraftMediaProgress() { return { listingId: draftId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 }; }, async uploadForDraft(value) {
       mediaCalls.push(value);
       attempts += 1;
       if (attempts === 1) {
@@ -84,11 +84,58 @@ test("resumes remaining files without creating a duplicate draft", async () => {
   assert.equal(states.at(-1).status, "saved");
 });
 
+
+test("recovers a draft after refresh and uploads only newly selected files at the next sort order", async () => {
+  const priorMedia = [mediaIds[0]];
+  const mediaCalls = [];
+  const states = [];
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create a new draft"); } },
+    mediaService: {
+      async getDraftMediaProgress({ listingId }) {
+        assert.equal(listingId, draftId);
+        return { listingId, uploadedMediaIds: priorMedia, nextSortOrder: 1, remainingSlots: 7 };
+      },
+      async uploadForDraft(value) { mediaCalls.push(value); return [mediaIds[1]]; },
+    },
+    onState: state => states.push(state),
+  });
+
+  const recovered = await controller.recoverDraft({ draftId });
+  assert.equal(recovered.submitted, true);
+  assert.deepEqual(recovered.mediaIds, priorMedia);
+  assert.equal(recovered.remainingSlots, 7);
+  assert.equal(states.at(-1).status, "draft-recovered");
+
+  const uploaded = await controller.uploadRecoveredFiles([input.files[0]]);
+  assert.equal(uploaded.submitted, true);
+  assert.deepEqual(uploaded.mediaIds, mediaIds);
+  assert.equal(mediaCalls.length, 1);
+  assert.equal(mediaCalls[0].startOrder, 1);
+  assert.equal(mediaCalls[0].files.length, 1);
+});
+
+test("rejects recovery when the chosen files exceed remaining media slots", async () => {
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress() {
+        return { listingId: draftId, uploadedMediaIds: mediaIds, nextSortOrder: 2, remainingSlots: 6 };
+      },
+      async uploadForDraft() { throw new Error("must not upload"); },
+    },
+    onState: () => {},
+  });
+  const result = await controller.recoverDraft({ draftId, files: Array(7).fill(input.files[0]) });
+  assert.equal(result.reason, "recovery-error");
+  assert.match(result.error.message, /ظرفیت باقی‌مانده/);
+});
+
 test("does not create another draft if submit is called after media failure", async () => {
   let draftCalls = 0;
   const controller = createListingSubmissionController({
     listingService: { async createDraft() { draftCalls += 1; return draftId; } },
-    mediaService: { async uploadForDraft() {
+    mediaService: { async getDraftMediaProgress() { return { listingId: draftId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 }; }, async uploadForDraft() {
       const error = new Error("upload failed");
       error.completedMediaIds = [];
       error.failedIndex = 0;
