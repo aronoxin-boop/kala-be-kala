@@ -14,9 +14,11 @@ Status: isolated frontend foundation; not yet wired into the live page.
 - `src/features/listings/validation.js`: pure listing and media validation.
 - `src/services/ads.js`: read-only active-ad query.
 - `src/app/marketplace-controller.js`: DOM controller with dependency injection and safe text rendering.
-- `tests/listing-validation.test.mjs`: dependency-free tests.
+- `src/app/listing-form-adapter.js`: pure serialization of the existing form into validated domain input.
+- `src/app/listing-form-submission.js`: narrow bridge from the DOM form to the tested submission controller; it does not instantiate Supabase or publish ads.
+- `tests/listing-validation.test.mjs`, `tests/listing-form-adapter.test.mjs`, `tests/listing-form-submission.test.mjs`: dependency-free contract tests.
 
 ## Not done yet
 - No Auth, listing insert/update, media upload, moderation, or offer/chat writes are enabled.
 - No Supabase migration, bucket, policy, function, or production setting was changed.
-- The current `index.html` still uses the prototype script. Wiring the new modules is a separate acceptance-tested step.
+- The current `index.html` still uses the prototype preview handler. The form-to-controller bridge is implemented and unit-tested but is not yet wired into the page; wiring it must wait for deployed Auth, schema/RLS, private Storage, Edge Functions, and end-to-end acceptance tests.
