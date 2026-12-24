@@ -117,12 +117,14 @@ export function createListingMediaService(client) {
 
       const { data: listing, error: listingError } = await client
         .from("listings")
-        .select("id, owner_id, status, deleted_at")
+        .select("id, owner_id, status, deleted_at, expires_at")
         .eq("id", listingId)
         .maybeSingle();
       if (listingError) throw listingError;
+      const expiry = listing?.expires_at == null ? null : Date.parse(listing.expires_at);
       if (!listing || listing.owner_id !== userId ||
-          listing.status !== "draft" || listing.deleted_at !== null) {
+          listing.status !== "draft" || listing.deleted_at !== null ||
+          (listing.expires_at != null && (!Number.isFinite(expiry) || expiry <= Date.now()))) {
         throw new Error("پیش‌نویس برای این حساب در دسترس نیست.");
       }
 
