@@ -9,7 +9,7 @@ const fileId = "44444444-4444-4444-8444-444444444444";
 const mediaId = "55555555-5555-4555-8555-555555555555";
 const file = (type = "image/jpeg") => new Blob(["1234567890"], { type });
 
-function makeClient({ reserve, upload, finalize, delivery, remove, user = { id: userId }, listing = { id: listingId, owner_id: userId, status: "draft", deleted_at: null }, media = [] } = {}) {
+function makeClient({ reserve, upload, finalize, delivery, remove, user = { id: userId }, listing = { id: listingId, owner_id: userId, status: "draft", deleted_at: null, expires_at: null }, media = [] } = {}) {
   const calls = [];
   const client = {
     auth: { getUser: async () => ({ data: { user }, error: null }) },
@@ -186,4 +186,24 @@ test("rejects a resumed upload that would exceed the eight-file ordering cap", a
     /سقف مجاز/,
   );
   assert.equal(calls.length, 0);
+});
+
+
+test("does not recover expired or malformed-expiry drafts", async () => {
+  const expired = makeClient({ listing: {
+    id: listingId, owner_id: userId, status: "draft", deleted_at: null,
+    expires_at: "2020-01-01T00:00:00.000Z",
+  } });
+  await assert.rejects(
+    createListingMediaService(expired.client).getDraftMediaProgress({ listingId }),
+    /در دسترس نیست/,
+  );
+  const malformed = makeClient({ listing: {
+    id: listingId, owner_id: userId, status: "draft", deleted_at: null,
+    expires_at: "not-a-date",
+  } });
+  await assert.rejects(
+    createListingMediaService(malformed.client).getDraftMediaProgress({ listingId }),
+    /در دسترس نیست/,
+  );
 });
