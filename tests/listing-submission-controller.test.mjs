@@ -177,3 +177,71 @@ test("rejects malformed draft IDs before media upload", async () => {
 test("requires both services and state callback", () => {
   assert.throws(() => createListingSubmissionController({}), /Listing service/);
 });
+
+
+test("rejects malformed recovery IDs before contacting the media service", async () => {
+  let lookups = 0;
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress() { lookups += 1; },
+      async uploadForDraft() { throw new Error("must not upload"); },
+    },
+    onState: () => {},
+  });
+  const result = await controller.recoverDraft({ draftId: "not-a-uuid" });
+  assert.equal(result.reason, "invalid-draft-id");
+  assert.equal(lookups, 0);
+});
+
+test("prevents concurrent and duplicate draft recovery", async () => {
+  let release;
+  let lookups = 0;
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress({ listingId }) {
+        lookups += 1;
+        await new Promise(resolve => { release = resolve; });
+        return { listingId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 };
+      },
+      async uploadForDraft() { throw new Error("must not upload"); },
+    },
+    onState: () => {},
+  });
+
+  const firstPromise = controller.recoverDraft({ draftId });
+  const concurrent = await controller.recoverDraft({ draftId });
+  assert.equal(concurrent.reason, "pending");
+  assert.equal(lookups, 1);
+  release();
+  const first = await firstPromise;
+  assert.equal(first.submitted, true);
+
+  const duplicate = await controller.recoverDraft({ draftId });
+  assert.equal(duplicate.reason, "draft-already-loaded");
+  assert.equal(lookups, 1);
+});
+
+test("reset invalidates an in-flight recovery response", async () => {
+  let release;
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress({ listingId }) {
+        await new Promise(resolve => { release = resolve; });
+        return { listingId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 };
+      },
+      async uploadForDraft() { throw new Error("must not upload"); },
+    },
+    onState: () => {},
+  });
+
+  const recoveryPromise = controller.recoverDraft({ draftId });
+  controller.reset();
+  release();
+  const result = await recoveryPromise;
+  assert.equal(result.reason, "superseded");
+  assert.equal(controller.getState().savedDraftId, null);
+  assert.equal(controller.getState().recoveredDraft, false);
+});
