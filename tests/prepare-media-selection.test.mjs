@@ -39,6 +39,13 @@ test("does not pass through a source image when browser conversion fails", async
   assert.equal(result.statuses[0].reason, "browser_cannot_decode_source_image");
 });
 
+test("accepts canonical MP4 when a mobile browser omits the MIME type", async () => {
+  const mp4 = media("camera.mp4", "");
+  const result = await prepareMediaSelection([mp4]);
+  assert.equal(result.ready, true);
+  assert.deepEqual(result.files, [mp4]);
+});
+
 test("does not mark MOV, 3GP or M4V as upload-ready without transcoding", async () => {
   for (const [name, type] of [
     ["iphone.mov", "video/quicktime"],
