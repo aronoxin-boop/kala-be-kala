@@ -118,3 +118,14 @@ test("initial marketplace fetch failure is not mislabeled as an empty marketplac
   assert.doesNotMatch(list.children[0].textContent, /آگهی فعالی برای نمایش وجود ندارد/);
   controller.destroy();
 });
+
+
+test("repeated marketplace fetch failures do not stack duplicate error messages", async () => {
+  const { list, loadMore, controller } = setupMarketplace([], new Error("offline"));
+  await controller.load();
+  loadMore.emit("click");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(list.children.length, 1);
+  assert.match(list.children[0].textContent, /دریافت آگهی‌های بیشتر ممکن نشد/);
+  controller.destroy();
+});
