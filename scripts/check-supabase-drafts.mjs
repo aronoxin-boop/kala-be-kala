@@ -196,6 +196,7 @@ assert.equal((barterOffers.match(/^commit;$/gim) ?? []).length, 1, 'Barter offer
 const barterOfferTest = readFileSync(new URL('scripts/sql-test/barter-offer-engine.sql', root), 'utf8');
 assert.match(barterOffers, /swap_offer_completions/i, 'Bilateral completion confirmations must be persisted');
 assert.match(barterOffers, /create policy swap_completions_party_read/i, 'Completion confirmations must be party-readable only');
+assert.match(barterOffers, /grant select \(version_id, user_id, confirmed_at\)[\\s\\S]*on public[.]swap_offer_completions to authenticated/i, 'Participants must be able to read bilateral completion confirmations');
 assert.match(barterOffers, /create or replace function kala_private[.]complete_swap_offer/i, 'A transactional bilateral completion routine is required');
 assert.match(barterOffers, /create or replace function kala_private[.]dispute_swap_offer/i, 'Dispute reporting must be available for accepted offers');
 assert.match(barterOffers, /delete from kala_private[.]swap_offer_listing_locks/i, 'Successful bilateral completion must release listing locks');
