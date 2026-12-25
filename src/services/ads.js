@@ -29,6 +29,7 @@ export function createAdsService(client) {
         .select(PUBLIC_AD_FIELDS)
         .eq("status", "active")
         .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
         .range(safeOffset, safeOffset + safeLimit - 1);
 
       if (error) throw error;
