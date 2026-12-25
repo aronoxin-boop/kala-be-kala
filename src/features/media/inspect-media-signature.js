@@ -23,7 +23,12 @@ function isTiff(bytes) {
 
 function isIsoBmff(bytes, extension) {
   if (ascii(bytes, 4, 4) !== "ftyp") return false;
-  const brands = [ascii(bytes, 8, 4), ascii(bytes, 16, 4), ascii(bytes, 20, 4), ascii(bytes, 24, 4)];
+  const brands = [ascii(bytes, 8, 4)];
+  // ISO-BMFF compatible brands begin after the minor-version field.
+  // Inspect every complete brand available in the bounded header slice.
+  for (let offset = 16; offset + 4 <= bytes.length; offset += 4) {
+    brands.push(ascii(bytes, offset, 4));
+  }
   const accepted = new Set([
     "avif", "avis", "heic", "heix", "hevc", "hevx", "mif1", "msf1",
     "isom", "iso2", "mp41", "mp42", "avc1", "M4V ", "qt  ",
