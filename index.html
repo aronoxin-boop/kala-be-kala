@@ -322,7 +322,9 @@ textarea {
         const url=URL.createObjectURL(file);mediaUrls.push(url);
         const item=document.createElement('div');item.className='media-item';
         const media=file.type.startsWith('image/')?document.createElement('img'):document.createElement('video');
-        media.src=url;if(media.tagName==='VIDEO')media.controls=true;
+        media.src=url;
+        if(media.tagName==='VIDEO'){media.controls=true;media.setAttribute('aria-label','پیش‌نمایش ویدئو: '+file.name);}
+        else media.alt='پیش‌نمایش تصویر: '+file.name;
         item.append(media,document.createTextNode(file.name));preview.appendChild(item);
       }
     });
