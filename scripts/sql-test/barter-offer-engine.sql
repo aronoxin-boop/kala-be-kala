@@ -251,7 +251,7 @@ select public.submit_swap_offer(
  '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
    {"listing_id":"88888888-8888-4888-8888-888888888888","giver":"recipient"}]'::jsonb,
  null,pg_catalog.now()+interval '2 days'
-) as offer_id \\gset
+) as offer_id \gset
 select set_config('test.cancel_offer_id', :'offer_id', false);
 select public.accept_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 reset session authorization;
@@ -260,7 +260,7 @@ select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 select public.accept_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 reset session authorization;
-do $
+do $$
 declare s text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.cancel_offer_id')::uuid;
@@ -269,12 +269,12 @@ begin
  if s<>'accepted' or n<>2 then
    raise exception 'One-sided cancellation must preserve accepted state and listing locks';
  end if;
-end $;
+end $$;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 reset session authorization;
-do $
+do $$
 declare s text; v text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.cancel_offer_id')::uuid;
@@ -288,7 +288,7 @@ begin
  where id in ('77777777-7777-4777-8777-777777777777','88888888-8888-4888-8888-888888888888')
    and status='active';
  if n<>2 then raise exception 'Bilateral cancellation must restore eligible listings'; end if;
-end $;
+end $$;
 
 -- User C, who is not a party, cannot read the offer or its children.
 reset session authorization;
