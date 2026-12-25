@@ -102,6 +102,10 @@ begin
 end $$;
 
 -- The actual two offer participants create an offer-scoped conversation.
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims',
+ '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select set_config('test.offer_id',public.submit_swap_offer(
  'b2000000-0000-4000-8000-000000000002',null,
  '[{"listing_id":"b2000000-0000-4000-8000-000000000001","giver":"proposer"},
