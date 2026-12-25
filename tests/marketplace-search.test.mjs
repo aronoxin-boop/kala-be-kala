@@ -27,7 +27,7 @@ class FakeElement {
   get innerHTML() { return undefined; }
 }
 
-function setupMarketplace(rows, failure = null) {
+function setupMarketplace(rows, failure = null, options = {}) {
   globalThis.document = { createElement: (tag) => new FakeElement(tag) };
   const list = new FakeElement("main");
   const search = new FakeElement("input");
@@ -43,7 +43,7 @@ function setupMarketplace(rows, failure = null) {
       const query = {
         select() { return this; },
         eq() { return this; },
-        in(_column, ids) { return Promise.resolve({ data: rows.filter((row) => ids.includes(String(row.id))), error: null }); },
+        in(_column, ids) { return options.listByIds ? options.listByIds(ids, rows) : Promise.resolve({ data: rows.filter((row) => ids.includes(String(row.id))), error: null }); },
         order() { return this; },
         range(from, to) { return Promise.resolve({ data: failure ? null : rows.slice(from, to + 1), error: failure }); },
       };
@@ -53,6 +53,7 @@ function setupMarketplace(rows, failure = null) {
   const controller = mountMarketplace({
     client,
     elements: { list, search, searchButton, categories, loadMore, savedButton, province, city },
+    ...(options.savedStore ? { savedStore: options.savedStore } : {}),
   });
   return { list, search, categories, loadMore, savedButton, province, city, controller };
 }
@@ -205,5 +206,40 @@ test("saves an ad from its card and shows it in the saved list", async () => {
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(list.children.length, 1);
   assert.equal(list.children[0].children[1].textContent, "زمین کشاورزی");
+  controller.destroy();
+});
+
+
+test("saved-list refresh discards stale results when another tab changes saved IDs in flight", async () => {
+  let ids = ["old"];
+  const listeners = new Set();
+  const savedStore = {
+    list: () => ids.slice(),
+    has: (id) => ids.includes(String(id)),
+    toggle: (id) => { ids = ids.includes(String(id)) ? ids.filter((x) => x !== String(id)) : [String(id), ...ids]; for (const fn of listeners) fn(ids.slice()); return ids; },
+    retain: (next) => { ids = next.map(String); for (const fn of listeners) fn(ids.slice()); return ids; },
+    subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+  };
+  let resolveFirst;
+  let requests = 0;
+  const rows = [
+    { id: "old", title: "نتیجه قدیمی", category: "vehicles" },
+    { id: "new", title: "نتیجه جدید", category: "vehicles" },
+  ];
+  const listByIds = (requested, allRows) => {
+    requests += 1;
+    if (requests === 1) return new Promise((resolve) => { resolveFirst = () => resolve({ data: allRows.filter((row) => requested.includes(String(row.id))), error: null }); });
+    return Promise.resolve({ data: allRows.filter((row) => requested.includes(String(row.id))), error: null });
+  };
+  const { list, savedButton, controller } = setupMarketplace(rows, null, { savedStore, listByIds });
+  savedButton.emit("click");
+  await Promise.resolve();
+  ids = ["new"];
+  for (const listener of listeners) listener(ids.slice());
+  resolveFirst();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(requests, 2);
+  assert.equal(list.children.length, 1);
+  assert.equal(list.children[0].children[1].textContent, "نتیجه جدید");
   controller.destroy();
 });
