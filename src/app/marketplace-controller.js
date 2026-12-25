@@ -30,10 +30,10 @@ function categoryMatches(adCategory, selectedCategory) {
 
 function renderCards(container, ads, query, category, province, city, hasMore) {
   const normalizedQuery = normalizeSearchText(query);
+  const normalizedProvince = normalizeSearchText(province).replace(/\s/g, "");
+  const normalizedCity = normalizeSearchText(city).replace(/\s/g, "");
   const visible = ads.filter((ad) => {
     if (!categoryMatches(ad.category, category)) return false;
-    const normalizedProvince = normalizeSearchText(province).replace(/\s/g, "");
-    const normalizedCity = normalizeSearchText(city).replace(/\s/g, "");
     if (normalizedProvince && !normalizeSearchText(ad.province).replace(/\s/g, "").includes(normalizedProvince)) return false;
     if (normalizedCity && !normalizeSearchText(ad.city).replace(/\s/g, "").includes(normalizedCity)) return false;
     const searchable = [
@@ -94,6 +94,7 @@ export function mountMarketplace({ client, elements }) {
     selectedCategory,
     elements.province?.value ?? "",
     elements.city?.value ?? "",
+    hasMore,
   );
 
   const updateLoadMore = () => {
