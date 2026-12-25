@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mountMarketplace } from "../src/app/marketplace-controller.js";
+
+class FakeElement {
+  constructor(tag = "div") {
+    this.tagName = tag;
+    this.children = [];
+    this.listeners = new Map();
+    this.dataset = {};
+    this.className = "";
+    this.value = "";
+    this.textContent = "";
+    this.classList = { toggle() {} };
+  }
+  append(node) { this.children.push(node); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  addEventListener(type, fn) { this.listeners.set(type, fn); }
+  removeEventListener(type) { this.listeners.delete(type); }
+  contains(node) { return this.children.includes(node); }
+  querySelectorAll() { return this.children; }
+  emit(type, event = {}) { this.listeners.get(type)?.({ target: this, ...event }); }
+  get innerHTML() { return undefined; }
+}
+
+function setupMarketplace(rows) {
+  globalThis.document = { createElement: (tag) => new FakeElement(tag) };
+  const list = new FakeElement("main");
+  const search = new FakeElement("input");
+  const searchButton = new FakeElement("button");
+  const categories = new FakeElement("nav");
+  const client = {
+    from(table) {
+      assert.equal(table, "ads");
+      const query = {
+        select() { return this; },
+        eq() { return this; },
+        order() { return this; },
+        limit() { return Promise.resolve({ data: rows, error: null }); },
+      };
+      return query;
+    },
+  };
+  const controller = mountMarketplace({
+    client,
+    elements: { list, search, searchButton, categories },
+  });
+  return { list, search, controller };
+}
+
+test("marketplace search matches Arabic Yeh/Kaf against Persian listing text", async () => {
+  const { list, search, controller } = setupMarketplace([
+    { id: 1, title: "سیارات کیا", category: "vehicles" },
+    { id: 2, title: "موبایل سامسونگ", category: "digital" },
+  ]);
+  await controller.load();
+  search.value = "سيارات كيا";
+  search.emit("input");
+  assert.equal(list.children.length, 1);
+  assert.equal(list.children[0].children[1].textContent, "سیارات کیا");
+  controller.destroy();
+});
+
+test("marketplace renders listing text as text, not parsed HTML", async () => {
+  const maliciousTitle = "<img src=x onerror=alert(1)>";
+  const { list, controller } = setupMarketplace([
+    { id: 1, title: maliciousTitle, category: "other" },
+  ]);
+  await controller.load();
+  assert.equal(list.children[0].children[1].textContent, maliciousTitle);
+  assert.equal(list.children[0].children[1].children.length, 0);
+  controller.destroy();
+});
