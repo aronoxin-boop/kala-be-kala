@@ -74,7 +74,10 @@ export function validateListingDraft(input = {}) {
       errors.cashAmount = "برای حالت بدون مابه‌التفاوت، مبلغ وارد نکن.";
     }
   } else {
-    cashAmount = Number(rawAmount);
+    const decimalAmount = typeof rawAmount === "string"
+      ? /^\\d+$/.test(rawAmount.trim())
+      : typeof rawAmount === "number" && Number.isSafeInteger(rawAmount);
+    cashAmount = decimalAmount ? Number(rawAmount) : Number.NaN;
     if (!Number.isSafeInteger(cashAmount) || cashAmount <= 0 || !Number.isSafeInteger(cashAmount * 10)) {
       errors.cashAmount = "مبلغ مابه‌التفاوت باید عدد صحیح و مثبت باشد.";
     }
