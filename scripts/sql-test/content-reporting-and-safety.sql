@@ -6,13 +6,15 @@
 insert into auth.users(id) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
- ('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
+ ('dddddddd-dddd-4ddd-8ddd-dddddddddddd')
 on conflict(id) do nothing;
 
 insert into public.profiles(id,display_name) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','گزارش‌دهنده آزمایشی'),
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','کاربر گزارش‌شده'),
- ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','بازبین آزمایشی')
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','بازبین آزمایشی'),
+ ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','گزارش‌دهنده نرخ آزمایشی')
 on conflict(id) do nothing;
 
 insert into public.listings(
@@ -49,9 +51,41 @@ insert into public.listings(
   (select id from public.categories where slug='vehicles'),
   'آگهی آزمایشی گزارش و','خودرو','توضیح آزمایشی و',
   'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days')
+
+ ('b2000000-0000-4000-8000-000000000007',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='vehicles'),
+  'آگهی محدودیت نرخ ۷','خودرو','توضیح آزمایشی ۷',
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
+ ('b2000000-0000-4000-8000-000000000008',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='vehicles'),
+  'آگهی محدودیت نرخ ۸','خودرو','توضیح آزمایشی ۸',
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
+ ('b2000000-0000-4000-8000-000000000009',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='vehicles'),
+  'آگهی محدودیت نرخ ۹','خودرو','توضیح آزمایشی ۹',
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
+ ('b2000000-0000-4000-8000-000000000010',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='vehicles'),
+  'آگهی محدودیت نرخ ۱۰','خودرو','توضیح آزمایشی ۱۰',
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
+ ('b2000000-0000-4000-8000-000000000011',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='vehicles'),
+  'آگهی محدودیت نرخ ۱۱','خودرو','توضیح آزمایشی ۱۱',
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
+ ('b2000000-0000-4000-8000-000000000012',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='vehicles'),
+  'آگهی محدودیت نرخ ۱۲','خودرو','توضیح آزمایشی ۱۲',
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days')
+
 on conflict(id) do nothing;
 
-do $$
+do $
 begin
   if has_function_privilege('anon','public.submit_content_report(text,uuid,text,text)','EXECUTE')
      or has_function_privilege('anon','public.list_my_content_reports()','EXECUTE')
@@ -286,6 +320,32 @@ begin
     raise exception 'Reporter cannot see the final status of their own report';
   end if;
 end $$;
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
+select set_config('request.jwt.claims',
+ '{"sub":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","role":"authenticated","is_anonymous":false}',false);
+do $
+declare v_listing uuid;
+begin
+  foreach v_listing in array array[
+    'b2000000-0000-4000-8000-000000000007'::uuid,
+    'b2000000-0000-4000-8000-000000000008'::uuid,
+    'b2000000-0000-4000-8000-000000000009'::uuid,
+    'b2000000-0000-4000-8000-000000000010'::uuid,
+    'b2000000-0000-4000-8000-000000000011'::uuid
+  ] loop
+    perform public.submit_content_report(v_listing,'other','آزمون محدودیت نرخ');
+  end loop;
+  begin
+    perform public.submit_content_report(
+      'listing','b2000000-0000-4000-8000-000000000012','other','گزارش ششم'
+    );
+    raise exception 'Report rate limit was not enforced';
+  exception when raise_exception then
+    if sqlerrm<>'Content report rate limit exceeded' then raise; end if;
+  end;
+end $;
 reset session authorization;
 
 select 'content reporting and safety tests passed' as result;
