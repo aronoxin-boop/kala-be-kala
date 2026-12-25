@@ -10,7 +10,6 @@ class FakeFile extends Blob {
   constructor(parts, name, options = {}) {
     super(parts, options);
     this.name = name;
-    this.type = options.type ?? "";
     this.lastModified = options.lastModified ?? 0;
   }
 }
