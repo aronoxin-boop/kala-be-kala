@@ -45,6 +45,8 @@ end $$;
 -- A creates a two-sided offer with explicit cash direction.
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select auth.uid() as test_auth_uid;
+select id,owner_id,status,published_at,expires_at,deleted_at from public.listings where id='22222222-2222-4222-8222-222222222222';
 select public.submit_swap_offer(
  '22222222-2222-4222-8222-222222222222',
  null,
