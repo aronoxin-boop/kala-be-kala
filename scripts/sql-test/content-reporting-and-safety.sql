@@ -335,7 +335,7 @@ begin
     'b2000000-0000-4000-8000-000000000010'::uuid,
     'b2000000-0000-4000-8000-000000000011'::uuid
   ] loop
-    perform public.submit_content_report(v_listing,'other','آزمون محدودیت نرخ');
+    perform public.submit_content_report('listing',v_listing,'other','آزمون محدودیت نرخ');
   end loop;
   begin
     perform public.submit_content_report(
