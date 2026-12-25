@@ -10,6 +10,7 @@ const formAdapter = readFileSync(new URL('src/app/listing-form-adapter.js', root
 const localDraftStore = readFileSync(new URL('src/features/listings/local-draft-store.js', root), 'utf8');
 const mediaPreparationErrors = readFileSync(new URL('src/features/media/preparation-errors.js', root), 'utf8');
 const serialMediaQueue = readFileSync(new URL('src/features/media/serial-task-queue.js', root), 'utf8');
+const imageNormalization = readFileSync(new URL('src/features/media/image-normalization.js', root), 'utf8');
 
 assert.match(html, /<!doctype html>/i, 'HTML5 doctype is required');
 assert.match(html, /<html[^>]*lang="fa"[^>]*dir="rtl"/i, 'The document must be Persian RTL');
@@ -76,6 +77,9 @@ assert.match(mediaPreparationErrors, /GENERIC_MESSAGE/, 'Unknown failures must u
 assert.match(mediaValidation, /MAX_MEDIA_FILES\s*=\s*8/, 'The media validator must cap selection at eight files');
 assert.match(mediaValidation, /MAX_MEDIA_FILE_BYTES\s*=\s*50 \* 1024 \* 1024/, 'The media validator must cap each file at 50 MiB');
 assert.match(mediaValidation, /file\.size\s*<=\s*0/, 'The media validator must reject empty files');
+assert.match(imageNormalization, /canvas\.width\s*=\s*0/, 'Image canvas backing memory must be released after normalization');
+assert.match(imageNormalization, /canvas\.height\s*=\s*0/, 'Image canvas dimensions must be reset during cleanup');
+assert.match(imageNormalization, /bitmap\?\.close/, 'Decoded source bitmaps must be closed during cleanup');
 assert.match(html, /URL\.revokeObjectURL/, 'Temporary media URLs must be released');
 assert.match(html, /addEventListener\('pagehide',\(\)=>\{revokeMediaUrls\(\);\}\)/, 'Preview object URLs must be released on pagehide');
 assert.match(html, /addEventListener\('pageshow',event=>\{if\(event\.persisted\)renderMediaQueue\(\);\}\)/, 'Previews must be rebuilt when restored from the back-forward cache');
