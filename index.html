@@ -79,6 +79,7 @@ textarea {
     .media-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:12px 0}
     .media-item{border:1px solid #e5eeeb;border-radius:12px;padding:7px;overflow:hidden;font-size:11px;color:#526b68}
     .media-item img,.media-item video{width:100%;height:90px;object-fit:cover;border-radius:8px;background:#edf3f1}
+    .media-item{display:flex;flex-direction:column;gap:7px;min-width:0}.media-item .media-preview-fallback{margin:0;color:#9a4545;overflow-wrap:anywhere}.media-item-actions{display:flex;gap:5px;flex-wrap:wrap}.media-item-actions button{padding:5px 8px;font-size:12px;background:#edf6f1;color:#176b65}.media-item-actions button.remove-media{background:#fbeeee;color:#9a4545}.media-item-actions button:disabled{opacity:.45;cursor:not-allowed}.media-queue-summary{grid-column:1/-1;margin:0}
     .draft-preview{margin-top:18px;padding:16px;border:1px dashed #79bda4;border-radius:12px;background:#f5fbf7}
     .category-attributes{border:1px solid #e5eeeb;border-radius:14px;padding:14px;margin:18px 0 8px;min-width:0}
     .category-attributes legend{font-weight:bold;color:#176b65;padding:0 6px}
@@ -233,7 +234,8 @@ textarea {
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
     let mediaUrls=[];
-    let mediaSelectionRevision=0;
+    let mediaQueue=[];
+    let mediaQueueSequence=0;
     let marketplace=null;
     let stopWatchingAuth=()=>{};
     let authEntryController=null;
@@ -367,72 +369,114 @@ textarea {
     function refreshRemove(){const rows=[...wantedList.querySelectorAll('.wanted-row')];rows.forEach(row=>row.querySelector('.remove-want').disabled=rows.length===1);const addButton=document.getElementById('addWantBtn');addButton.disabled=rows.length>=5;addButton.setAttribute('aria-disabled',String(rows.length>=5));addButton.title=rows.length>=5?'حداکثر ۵ خواسته مجاز است':'';}
     document.getElementById('addWantBtn').addEventListener('click',()=>{if(wantedList.children.length>=5)return;const row=document.createElement('div');row.className='wanted-row';const input=document.createElement('input');input.className='wanted-input';input.maxLength=160;input.required=true;input.setAttribute('aria-label','خواسته دیگر معاوضه');input.placeholder='خواسته دیگر';const remove=document.createElement('button');remove.type='button';remove.className='remove-want';remove.textContent='×';remove.setAttribute('aria-label','حذف خواسته');remove.addEventListener('click',()=>{row.remove();refreshRemove();clearStaleFormFeedback();});row.append(input,remove);wantedList.appendChild(row);refreshRemove();clearStaleFormFeedback();input.focus();});
     document.getElementById('cashDirection').addEventListener('change',event=>{const wrap=document.getElementById('cashAmountWrap'),amount=document.getElementById('cashAmount');wrap.hidden=event.target.value==='none';amount.required=!wrap.hidden;if(wrap.hidden)amount.value='';amount.setCustomValidity('');amount.removeAttribute('aria-invalid');});
-    document.getElementById('mediaFiles').addEventListener('change',async event=>{
-      mediaSelectionRevision+=1;
-      const revision=mediaSelectionRevision;
-      mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];
-      const field=event.currentTarget;
-      const preview=document.getElementById('mediaPreview');preview.replaceChildren();
-      const result=validateMediaFiles(field.files);
-      if(!result.valid){
-        field.value='';
-        field.setCustomValidity(result.errors.join(' '));
-        field.setAttribute('aria-invalid','true');
-        preview.setAttribute('role','alert');
-        preview.setAttribute('aria-live','assertive');
-        addText(preview,'p','',result.errors.join(' '));
-        return;
-      }
-      field.setCustomValidity('');
-      field.removeAttribute('aria-invalid');
-      preview.setAttribute('role','status');
-      preview.setAttribute('aria-live','polite');
-      addText(preview,'p','hint','در حال آماده‌سازی فایل‌ها برای نمایش سازگار…');
-      const preparation=await prepareMediaSelection(result.files);
-      if(revision!==mediaSelectionRevision) return;
-      preview.replaceChildren();
-      for(const status of preparation.statuses){
+    const mediaField=document.getElementById('mediaFiles');
+    const mediaPreview=document.getElementById('mediaPreview');
+    const MEDIA_QUEUE_LIMIT=8;
+    function revokeMediaUrls(){mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];}
+    function setMediaValidity(){
+      const pending=mediaQueue.some(item=>!item.preparedFile);
+      const message=pending?'برخی فایل‌ها هنوز آماده نیستند؛ فایل ناموفق را حذف یا دوباره تلاش کن و ویدئوهای ناسازگار را به MP4 یا WebM تبدیل کن.':'';
+      mediaField.setCustomValidity(message);
+      if(pending)mediaField.setAttribute('aria-invalid','true');
+      else mediaField.removeAttribute('aria-invalid');
+    }
+    function renderMediaQueue(){
+      revokeMediaUrls();
+      mediaPreview.replaceChildren();
+      mediaPreview.setAttribute('role','status');
+      mediaPreview.setAttribute('aria-live','polite');
+      const summary=document.createElement('p');summary.className='hint media-queue-summary';
+      summary.textContent=mediaQueue.length?mediaQueue.length+' از ۸ فایل در صف رسانه':'هنوز فایلی انتخاب نشده است.';
+      mediaPreview.appendChild(summary);
+      mediaQueue.forEach((entry,index)=>{
         const item=document.createElement('div');item.className='media-item';
-        if(status.status==='unsupported'){
-          const fallback=document.createElement('p');
-          fallback.className='media-preview-fallback';
-          fallback.textContent='این تصویر در مرورگر فعلی قابل تبدیل نیست. لطفاً آن را با دوربین یا برنامه گالری به JPG یا PNG تبدیل و دوباره انتخاب کن.';
-          item.append(fallback,document.createTextNode(status.sourceName));
-          preview.appendChild(item);
-          continue;
+        if(entry.preparedFile){
+          const url=URL.createObjectURL(entry.preparedFile);mediaUrls.push(url);
+          const media=getMediaKind(entry.preparedFile)==='image'?document.createElement('img'):document.createElement('video');
+          media.src=url;
+          if(media.tagName==='VIDEO'){media.controls=true;media.setAttribute('aria-label','پیش‌نمایش ویدئو: '+entry.source.name);}
+          else media.alt='پیش‌نمایش تصویر: '+entry.source.name;
+          item.appendChild(media);
+        } else if(entry.status==='conversion_required'){
+          addText(item,'p','media-preview-fallback','این ویدئو باید پیش از استفاده به MP4 یا WebM تبدیل شود.');
+        } else if(entry.status==='failed'){
+          addText(item,'p','media-preview-fallback','آماده‌سازی این فایل ناموفق بود؛ می‌توانی دوباره تلاش کنی.');
+        } else if(entry.status==='processing'||entry.status==='queued'){
+          addText(item,'p','hint',entry.status==='processing'?'در حال آماده‌سازی…':'در صف آماده‌سازی…');
         }
-        const file=status.file;
-        const url=URL.createObjectURL(file);mediaUrls.push(url);
-        const media=getMediaKind(file)==='image'?document.createElement('img'):document.createElement('video');
-        media.src=url;
-        if(media.tagName==='VIDEO'){media.controls=true;media.setAttribute('aria-label','پیش‌نمایش ویدئو: '+file.name);}
-        else media.alt='پیش‌نمایش تصویر: '+file.name;
-        media.addEventListener('error',()=>{
-          const fallback=document.createElement('p');fallback.className='media-preview-fallback';
-          fallback.textContent='پیش‌نمایش این فایل در مرورگر پشتیبانی نمی‌شود؛ فایل اصلی برای پردازش نهایی نگه داشته نشده است.';
-          item.replaceChildren(fallback,document.createTextNode(status.sourceName));
-        },{once:true});
-        const label=status.status==='converted'?'تصویر تبدیل و آماده شد':status.status==='video_ready'?'ویدئو آماده است':status.status==='conversion_required'?'ویدئو نیازمند تبدیل به MP4 است':'تصویر آماده است';
-        item.append(media,document.createTextNode(status.sourceName+' — '+label));
-        if(status.status==='conversion_required'){
-          const note=document.createElement('p');note.className='media-preview-fallback';
-          note.textContent='برای بارگذاری در نسخه فعلی، این ویدئو را با حفظ کیفیت به MP4 (کدک H.264) تبدیل کن.';
-          item.append(note);
+        addText(item,'p','',entry.source.name+' — '+({
+          queued:'در صف',processing:'در حال پردازش',ready:'آماده',converted:'تصویر بهینه و آماده شد',
+          video_ready:'ویدئو آماده',conversion_required:'نیازمند تبدیل',failed:'ناموفق'
+        }[entry.status]||entry.status));
+        const actions=document.createElement('div');actions.className='media-item-actions';
+        const up=document.createElement('button');up.type='button';up.textContent='↑';up.setAttribute('aria-label','انتقال '+entry.source.name+' به بالا');up.disabled=index===0;up.addEventListener('click',()=>moveMediaItem(entry.id,-1));
+        const down=document.createElement('button');down.type='button';down.textContent='↓';down.setAttribute('aria-label','انتقال '+entry.source.name+' به پایین');down.disabled=index===mediaQueue.length-1;down.addEventListener('click',()=>moveMediaItem(entry.id,1));
+        actions.append(up,down);
+        if(!entry.preparedFile){
+          const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.disabled=entry.status==='processing';retry.addEventListener('click',()=>prepareQueueItem(entry.id));actions.appendChild(retry);
         }
-        preview.appendChild(item);
+        const remove=document.createElement('button');remove.type='button';remove.className='remove-media';remove.textContent='حذف';remove.setAttribute('aria-label','حذف '+entry.source.name);remove.addEventListener('click',()=>removeMediaItem(entry.id));actions.appendChild(remove);
+        item.appendChild(actions);mediaPreview.appendChild(item);
+      });
+      setMediaValidity();
+      if(mediaQueue.length&&mediaQueue.every(item=>item.preparedFile))addText(mediaPreview,'p','hint','فایل‌های آماده فقط در حافظه همین صفحه هستند؛ هنوز در سرور بارگذاری نمی‌شوند.');
+    }
+    function moveMediaItem(id,direction){
+      const index=mediaQueue.findIndex(item=>item.id===id),target=index+direction;
+      if(index<0||target<0||target>=mediaQueue.length)return;
+      [mediaQueue[index],mediaQueue[target]]=[mediaQueue[target],mediaQueue[index]];
+      renderMediaQueue();
+    }
+    function removeMediaItem(id){
+      const entry=mediaQueue.find(item=>item.id===id);
+      if(entry)entry.cancelled=true;
+      mediaQueue=mediaQueue.filter(item=>item.id!==id);
+      renderMediaQueue();
+    }
+    async function prepareQueueItem(id){
+      const entry=mediaQueue.find(item=>item.id===id);
+      if(!entry||entry.status==='processing')return;
+      entry.status='processing';entry.preparedFile=null;renderMediaQueue();
+      try{
+        const result=await prepareMediaSelection([entry.source]);
+        if(!mediaQueue.includes(entry)||entry.cancelled)return;
+        const status=result.statuses[0];
+        if(status?.status==='ready'||status?.status==='converted'||status?.status==='video_ready'){
+          entry.preparedFile=status.file;entry.status=status.status;
+        }else if(status?.status==='conversion_required'){
+          entry.status='conversion_required';
+        }else{
+          entry.status='failed';entry.reason=status?.reason||'media_preparation_failed';
+        }
+      }catch(error){
+        if(!mediaQueue.includes(entry)||entry.cancelled)return;
+        entry.status='failed';entry.reason=error instanceof Error?error.message:'media_preparation_failed';
       }
-      if(!preparation.ready){
-        const message='برخی فایل‌ها هنوز برای بارگذاری آماده نیستند؛ تصاویر را به JPG/PNG و ویدئوها را به MP4 با کدک H.264 تبدیل و دوباره انتخاب کن.';
-        field.setCustomValidity(message);
-        field.setAttribute('aria-invalid','true');
-        addText(preview,'p','media-preview-fallback',message);
-      }else{
-        field.setCustomValidity('');
-        field.removeAttribute('aria-invalid');
-        addText(preview,'p','hint','فایل‌های آماده‌شده فقط در حافظه همین صفحه هستند؛ هنوز در سرور بارگذاری نمی‌شوند.');
+      renderMediaQueue();
+    }
+    mediaField.addEventListener('change',async event=>{
+      const selected=Array.from(event.currentTarget.files??[]);
+      event.currentTarget.value='';
+      const accepted=[],rejected=[];
+      for(const file of selected){
+        const check=validateMediaFiles([file]);
+        if(!check.valid){rejected.push(file.name+': '+check.errors.join(' '));continue;}
+        const duplicate=mediaQueue.some(item=>item.source.name===file.name&&item.source.size===file.size&&item.source.lastModified===file.lastModified&&item.source.type===file.type);
+        if(duplicate){rejected.push(file.name+': این فایل قبلاً به صف اضافه شده است.');continue;}
+        if(mediaQueue.length+accepted.length>=MEDIA_QUEUE_LIMIT){rejected.push(file.name+': ظرفیت صف (۸ فایل) تکمیل است.');continue;}
+        accepted.push(file);
       }
+      for(const file of accepted){
+        const entry={id:++mediaQueueSequence,source:file,status:'queued',preparedFile:null,cancelled:false};
+        mediaQueue.push(entry);
+      }
+      renderMediaQueue();
+      if(rejected.length)addText(mediaPreview,'p','media-preview-fallback',rejected.join(' '));
+      const added=mediaQueue.filter(item=>item.status==='queued');
+      await Promise.all(added.map(item=>prepareQueueItem(item.id)));
+      clearStaleFormFeedback();
     });
-    document.getElementById('clearDraftBtn').addEventListener('click',()=>{const form=document.getElementById('adForm');form.reset();categoryAttributeForm.reset();form.querySelectorAll('input,select,textarea').forEach(field=>{field.setCustomValidity('');field.removeAttribute('aria-invalid');});[...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());document.getElementById('cashAmountWrap').hidden=true;document.getElementById('cashAmount').required=false;document.getElementById('mediaFiles').value='';mediaSelectionRevision+=1;preparedMediaFiles=[];mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];const mediaField=document.getElementById('mediaFiles');mediaField.setCustomValidity('');mediaField.removeAttribute('aria-invalid');const mediaPreview=document.getElementById('mediaPreview');mediaPreview.replaceChildren();mediaPreview.setAttribute('role','status');mediaPreview.setAttribute('aria-live','polite');const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=true;const msg=document.getElementById('formMessage');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');msg.textContent='فرم پاک شد؛ می‌توانی آگهی تازه‌ای وارد کنی.';msg.style.cssText='color:#087f78;margin-top:15px';refreshRemove();});
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{const form=document.getElementById('adForm');form.reset();categoryAttributeForm.reset();form.querySelectorAll('input,select,textarea').forEach(field=>{field.setCustomValidity('');field.removeAttribute('aria-invalid');});[...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());document.getElementById('cashAmountWrap').hidden=true;document.getElementById('cashAmount').required=false;document.getElementById('mediaFiles').value='';mediaQueue.forEach(item=>{item.cancelled=true;});mediaQueue=[];mediaField.value='';revokeMediaUrls();mediaField.setCustomValidity('');mediaField.removeAttribute('aria-invalid');mediaPreview.replaceChildren();mediaPreview.setAttribute('role','status');mediaPreview.setAttribute('aria-live','polite');const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=true;const msg=document.getElementById('formMessage');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');msg.textContent='فرم پاک شد؛ می‌توانی آگهی تازه‌ای وارد کنی.';msg.style.cssText='color:#087f78;margin-top:15px';refreshRemove();});
     // Search filtering is already handled by the marketplace controller's input listener.
     const adForm=document.getElementById('adForm');
     function refreshListingSafetyWarnings(){
@@ -475,7 +519,7 @@ textarea {
       form.querySelectorAll('input,select,textarea').forEach(field=>{field.setCustomValidity('');field.removeAttribute('aria-invalid');});
       let input;
       try {
-        input=serializeListingForm(form);
+        input=serializeListingForm(form,{files:mediaQueue.filter(item=>item.preparedFile).map(item=>item.preparedFile)});
       } catch(error) {
         // Serialization details may contain user-entered values; keep them out of logs.
         const message=document.getElementById('formMessage');message.setAttribute('role','alert');message.setAttribute('aria-live','assertive');message.textContent='فرم کامل بارگذاری نشده؛ صفحه را تازه‌سازی کن و دوباره تلاش کن.';
@@ -542,7 +586,7 @@ textarea {
       msg.style.cssText='color:#087f78;margin-top:15px;font-weight:bold';
       preview.scrollIntoView({behavior:'smooth',block:'nearest'});
     });
-    window.addEventListener('beforeunload',()=>{mediaUrls.forEach(URL.revokeObjectURL);stopWatchingAuth();marketplace?.destroy();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
+    window.addEventListener('beforeunload',()=>{revokeMediaUrls();stopWatchingAuth();marketplace?.destroy();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
   </script>
 </body>
 </html>
