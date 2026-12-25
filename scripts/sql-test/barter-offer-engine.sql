@@ -35,7 +35,9 @@ do $$
 begin
  if has_function_privilege('anon','public.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz)','EXECUTE')
     or has_function_privilege('anon','public.accept_swap_offer(uuid)','EXECUTE')
-    or has_function_privilege('anon','public.complete_swap_offer(uuid)','EXECUTE') then
+    or has_function_privilege('anon','public.complete_swap_offer(uuid)','EXECUTE')
+    or has_function_privilege('anon','public.reject_swap_offer(uuid)','EXECUTE')
+    or has_function_privilege('anon','public.withdraw_swap_offer(uuid)','EXECUTE') then
    raise exception 'anon unexpectedly has offer RPC execution';
  end if;
  if has_table_privilege('authenticated','public.swap_offers','INSERT')
@@ -170,7 +172,11 @@ begin
               '66666666-6666-4666-8666-666666666666')
    and status='completed';
  if n<>3 then raise exception 'All involved listings must become completed'; end if;
-end $$;
+ select count(*) into n from public.swap_offer_completions
+ where version_id=(select id from public.swap_offer_versions
+   where offer_id=current_setting('test.offer_id')::uuid and version_no=2);
+ if n<>2 then raise exception 'Both completion confirmations must be readable by the parties'; end if;
+end $;
 
 -- Offer creator may withdraw their own open proposal; the recipient may not.
 reset session authorization;
