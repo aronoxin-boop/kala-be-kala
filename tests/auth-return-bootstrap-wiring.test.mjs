@@ -18,3 +18,14 @@ test("callback wiring does not enable OAuth before provider configuration", asyn
   assert.match(html, /isConfigured:false/);
   assert.match(html, /authReturn\.status==='authenticated'/);
 });
+
+test("sign-out UI does not write raw Auth SDK errors to the browser console", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const signOutStart = html.indexOf("signOutButton.addEventListener('click'");
+  const signOutEnd = html.indexOf("stopWatchingAuth=watchAuthSession", signOutStart);
+  assert.ok(signOutStart >= 0 && signOutEnd > signOutStart);
+  const signOutHandler = html.slice(signOutStart, signOutEnd);
+  assert.doesNotMatch(signOutHandler, /console\.(?:error|warn|log)/);
+  assert.match(signOutHandler, /خروج انجام نشد؛ دوباره تلاش کن/);
+});
+
