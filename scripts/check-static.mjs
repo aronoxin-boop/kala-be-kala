@@ -50,6 +50,9 @@ assert.match(html, /await localDraftStore\.clear\(\)/, 'The form must provide a 
 assert.match(html, /createLocalDraftStore/, 'The listing form must use the IndexedDB local draft store');
 assert.match(html, /autoSaveLocalDraft\.checked/, 'Local draft autosave must require explicit opt-in');
 assert.match(html, /restoreLocalDraftBtn/, 'The listing form must expose an explicit draft recovery action');
+assert.match(html, /restoreLocalDraftMediaQueue\(draft\.media\)/, 'Draft recovery must normalize interrupted media processing before rendering');
+assert.match(localDraftStore, /ids\.has\(item\.id\)/, 'Draft media recovery must reject duplicate item identifiers');
+assert.match(localDraftStore, /\["processing", "ready", "converted", "video_ready"\]\.includes\(status\)/, 'Unprepared media must never be restored as ready');
 assert.match(html, /deleteLocalDraftBtn/, 'The listing form must expose local draft deletion');
 assert.match(html, /پیش‌نویس و فایل‌های انتخابی روی همین دستگاه ذخیره شد/, 'The UI must explain local-only draft storage');
 assert.match(html, /پس از ۷ روز منقضی می‌شوند/, 'The UI must disclose local draft expiry');
