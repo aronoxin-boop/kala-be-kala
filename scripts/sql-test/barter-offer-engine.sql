@@ -314,7 +314,7 @@ begin
  where version_id=(select id from public.swap_offer_versions
    where offer_id=current_setting('test.cancel_offer_id')::uuid and version_no=1);
  if n<>0 then raise exception 'Unrelated user can read cancellation confirmations'; end if;
-end $;
+end $$;
 
 reset session authorization;
 select 'Barter offer engine SQL integration tests passed.' as result;
