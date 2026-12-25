@@ -167,29 +167,37 @@ begin
   end;
 
   -- Force a child-row failure and verify the parent row rolls back.
-  create or replace function public.test_fail_listing_want_insert()
-  returns trigger language plpgsql as $trigger$
+  execute $ddl$
+    create or replace function public.test_fail_listing_want_insert()
+    returns trigger language plpgsql as $trigger$
+    begin
+      if new.description = 'FORCE_FAIL' then
+        raise exception using errcode='75001', message='forced child insert failure';
+      end if;
+      return new;
+    end;
+    $trigger$
+  $ddl$;
+  execute 'create trigger test_fail_listing_want_insert before insert on public.listing_wants for each row execute function public.test_fail_listing_want_insert()';
+
+  declare
+    v_trigger_failed boolean := false;
   begin
-    if new.description = 'FORCE_FAIL' then
-      raise exception using errcode='P0001', message='forced child insert failure';
+    begin
+      perform public.create_listing_draft(
+        'عنوان معتبر آگهی','real-estate','خوزستان','مسجدسلیمان',
+        'دارایی معتبر','',array['FORCE_FAIL'],'none',null
+      );
+    exception when sqlstate '75001' then
+      v_trigger_failed := true;
+    end;
+    if not v_trigger_failed then
+      raise exception 'Forced child insert failure did not occur';
     end if;
-    return new;
-  end;
-  $trigger$;
-  create trigger test_fail_listing_want_insert
-    before insert on public.listing_wants
-    for each row execute function public.test_fail_listing_want_insert();
-
-  begin
-    perform public.create_listing_draft(
-      'عنوان معتبر آگهی','real-estate','خوزستان','مسجدسلیمان',
-      'دارایی معتبر','',array['FORCE_FAIL'],'none',null
-    );
-  exception when raise_exception then null;
   end;
 
-  drop trigger test_fail_listing_want_insert on public.listing_wants;
-  drop function public.test_fail_listing_want_insert();
+  execute 'drop trigger test_fail_listing_want_insert on public.listing_wants';
+  execute 'drop function public.test_fail_listing_want_insert()';
 
   select count(*) into v_after from public.listings;
   if v_after <> v_before then
