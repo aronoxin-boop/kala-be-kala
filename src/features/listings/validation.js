@@ -84,7 +84,7 @@ export function validateListingDraft(input = {}) {
         ? raw.trim().replace(/[۰-۹٠-٩]/g, digit => String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10))
         : raw;
       const validNumber = (typeof normalizedRaw === "number" && Number.isSafeInteger(normalizedRaw))
-        || (typeof normalizedRaw === "string" && /^\\d+$/.test(normalizedRaw));
+        || (typeof normalizedRaw === "string" && /^\d+$/.test(normalizedRaw));
       const value = validNumber ? Number(normalizedRaw) : Number.NaN;
       if (!Number.isSafeInteger(value) || value < definition.min || value > definition.max) {
         attributeErrors[definition.id] = `مقدار «${definition.label}» باید بین ${definition.min} و ${definition.max} باشد.`;
