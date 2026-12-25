@@ -15,7 +15,7 @@
 
 ## مدل داده پیشنهادی (هنوز ایجاد نشده)
 
-### `private.ad_reviewers`
+### `kala_private.ad_reviewers`
 - `user_id uuid primary key references auth.users(id) on delete cascade`
 - `role text not null check (role in ('reviewer','admin'))`
 - `is_enabled boolean not null default true`
@@ -24,7 +24,7 @@
 
 دسترسی مستقیم از Data API برای `anon` و `authenticated` بسته باشد. ایجاد اولین مدیر از طریق bootstrap کنترل‌شده توسط مالک پروژه انجام شود؛ ثبت‌نام عمومی یا user metadata نباید بتواند مدیر بسازد.
 
-### `private.ad_moderation_events`
+### `kala_private.ad_moderation_events`
 - `id uuid primary key default gen_random_uuid()`
 - `ad_id bigint not null references public.ads(id)`
 - `actor_user_id uuid not null references auth.users(id)`
@@ -35,6 +35,10 @@
 - `created_at timestamptz not null default now()`
 
 جدول audit برای کلاینت قابل نوشتن/ویرایش/حذف نباشد؛ فقط مسیر مدیریتی سمت سرور اجازه ثبت داشته باشد.
+
+## گزارش تخلف و ایمنی چت
+
+مدل گزارش محتوای آگهی و پیام‌های چت، نقش بازبین و اقدامات محدودسازی در `docs/content-reporting-and-user-safety-v1.md` و migration draft `supabase/drafts/20261225000400_content-reporting-and-safety.sql` تعریف شده است. گزارش‌ها و شواهد در `kala_private` نگهداری می‌شوند و دسترسی مستقیم کلاینت ندارند.
 
 ## گردش وضعیت پیشنهادی
 - `draft`: مالک در حال تکمیل آگهی است.
@@ -49,7 +53,7 @@
 
 ## کنترل‌های لازم در Edge Function
 - JWT معتبر و کاربر فعال.
-- عضویت فعال در `private.ad_reviewers` و نقش مجاز.
+- عضویت فعال در `kala_private.ad_reviewers` و نقش مجاز.
 - بررسی وضعیت فعلی و transition مجاز در دیتابیس.
 - قفل/به‌روزرسانی شرطی برای جلوگیری از race condition.
 - بررسی metadata رسانه و تطابق مسیر Storage با مالک/آگهی.
