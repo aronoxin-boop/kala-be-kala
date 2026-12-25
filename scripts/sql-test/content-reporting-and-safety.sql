@@ -50,7 +50,7 @@ insert into public.listings(
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='vehicles'),
   'آگهی آزمایشی گزارش و','خودرو','توضیح آزمایشی و',
-  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days')
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
 
  ('b2000000-0000-4000-8000-000000000007',
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
