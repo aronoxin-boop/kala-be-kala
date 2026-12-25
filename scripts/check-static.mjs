@@ -37,7 +37,11 @@ for (const [index, match] of inlineScripts.entries()) {
 
 assert.match(html, /wantedList\.children\.length\s*>=\s*5/, 'The form must cap swap wants at five');
 assert.match(html, /import \{ validateMediaFiles, getMediaKind, MEDIA_ACCEPT \} from '\.\/src\/features\/media\/validation\.js'/, 'The listing form must use the tested media validator and mobile format allowlist');
-assert.match(html, /validateMediaFiles\(field\.files\)/, 'The form must validate selected media before preview');
+assert.match(html, /validateMediaFiles\(\[file\]\)/, 'The media queue must validate each selected file independently before preparation');
+assert.match(html, /mediaQueue\.length\+accepted\.length>=MEDIA_QUEUE_LIMIT/, 'The media queue must enforce the eight-file cap across repeated selections');
+assert.match(html, /function removeMediaItem/, 'The media queue must support removing an individual file');
+assert.match(html, /function moveMediaItem/, 'The media queue must preserve user-controlled media ordering');
+assert.match(html, /function prepareQueueItem/, 'The media queue must support per-file preparation retries');
 assert.match(mediaValidation, /MAX_MEDIA_FILES\s*=\s*8/, 'The media validator must cap selection at eight files');
 assert.match(mediaValidation, /MAX_MEDIA_FILE_BYTES\s*=\s*50 \* 1024 \* 1024/, 'The media validator must cap each file at 50 MiB');
 assert.match(mediaValidation, /file\.size\s*<=\s*0/, 'The media validator must reject empty files');
@@ -61,7 +65,7 @@ assert.match(html, /بررسی و پیش‌نمایش آگهی/, 'The current su
 assert.match(html, /پیش‌نمایش آماده شد؛ اطلاعات هنوز ذخیره یا منتشر نشده‌اند/, 'The submit result must not imply persistence or publication');
 assert.match(html, /import \{ serializeListingForm \} from '\.\/src\/app\/listing-form-adapter\.js'/, 'The form must use the tested DOM adapter');
 assert.match(html, /import \{ validateListingDraft \} from '\.\/src\/features\/listings\/validation\.js'/, 'The form must use the shared listing validator');
-assert.match(html, /serializeListingForm\(form\)/, 'The submit handler must serialize the live form through the adapter');
+assert.match(html, /serializeListingForm\(form,\s*\{files:/, 'The submit handler must serialize prepared media queue files through the adapter');
 assert.match(html, /validateListingDraft\(input\)/, 'The submit handler must validate normalized listing data');
 assert.match(formAdapter, /export function serializeListingForm/, 'The form adapter must expose its tested serializer');
 assert.match(listingValidation, /export function validateListingDraft/, 'The listing validator must expose its tested validation contract');
