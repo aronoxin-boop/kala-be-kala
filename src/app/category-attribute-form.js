@@ -141,7 +141,8 @@ export function mountCategoryAttributeFields({ container, categorySelect }) {
     },
     reset() {
       drafts.clear();
-      for (const control of container.querySelectorAll("[data-category-attribute]")) control.value = "";
+      currentSlug = "";
+      render();
     },
     destroy() {
       saveCurrent();
