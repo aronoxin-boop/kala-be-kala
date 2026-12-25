@@ -129,6 +129,8 @@ grant select (version_id, user_id, accepted_at)
   on public.swap_offer_acceptances to authenticated;
 grant select (id, offer_id, version_id, actor_id, event_type, details, created_at)
   on public.swap_offer_events to authenticated;
+grant select (version_id, user_id, confirmed_at)
+  on public.swap_offer_completions to authenticated;
 
 create or replace function kala_private.is_swap_offer_member(p_offer_id uuid)
 returns boolean
