@@ -259,9 +259,10 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select public.accept_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
+select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 reset session authorization;
-do $$
-declare s text; n integer;
+do $
+declare s text; n integer; e integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.cancel_offer_id')::uuid;
  select count(*) into n from kala_private.swap_offer_listing_locks
@@ -269,7 +270,11 @@ begin
  if s<>'accepted' or n<>2 then
    raise exception 'One-sided cancellation must preserve accepted state and listing locks';
  end if;
-end $$;
+ select count(*) into e from public.swap_offer_events
+ where offer_id=current_setting('test.cancel_offer_id')::uuid
+   and details->>'cancellation_state'='awaiting_other_party';
+ if e<>1 then raise exception 'Repeated cancellation clicks must not duplicate audit events'; end if;
+end $;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
