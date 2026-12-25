@@ -100,7 +100,7 @@ export function renderCategoryAttributeFields(container, categorySlug, documentR
   return definitions.length;
 }
 
-export function mountCategoryAttributeFields({ container, categorySelect }) {
+export function mountCategoryAttributeFields({ container, categorySelect, documentRef = globalThis.document }) {
   if (!container || !categorySelect) {
     throw new TypeError("A category attribute container and category selector are required.");
   }
@@ -121,7 +121,7 @@ export function mountCategoryAttributeFields({ container, categorySelect }) {
   const render = () => {
     saveCurrent();
     currentSlug = getCategorySlug(categorySelect.value);
-    renderCategoryAttributeFields(container, currentSlug);
+    renderCategoryAttributeFields(container, currentSlug, documentRef);
     const saved = drafts.get(currentSlug);
     if (saved) {
       for (const control of container.querySelectorAll("[data-category-attribute]")) {
