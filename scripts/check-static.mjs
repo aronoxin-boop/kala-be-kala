@@ -31,7 +31,8 @@ for (const [index, match] of inlineScripts.entries()) {
   const source = isModule
     ? match[1].replace(/^\s*import\s+\{[^}]+\}\s+from\s+['"][^'"]+['"];\s*$/gm, '')
     : match[1];
-  const syntaxInput = isModule ? `(async () => {\n${source}\n})()` : source;\n  new vm.Script(syntaxInput, { filename: `index.html:inline-script-${index + 1}` });
+  const syntaxInput = isModule ? `(async () => {\n${source}\n})()` : source;
+  new vm.Script(syntaxInput, { filename: `index.html:inline-script-${index + 1}` });
 }
 
 assert.match(html, /wantedList\.children\.length\s*>=\s*5/, 'The form must cap swap wants at five');
