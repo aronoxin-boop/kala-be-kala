@@ -1,6 +1,8 @@
 import { createAdsService } from "../services/ads.js";
 import { normalizeSearchText } from "../features/search/normalize-search-text.js";
 
+const PAGE_SIZE = 60;
+
 function appendText(parent, tag, className, value) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -75,6 +77,8 @@ export function mountMarketplace({ client, elements }) {
   let ads = [];
   let selectedCategory = "";
   let disposed = false;
+  let hasMore = true;
+  let loadingMore = false;
 
   const render = () => renderCards(
     elements.list,
@@ -83,8 +87,16 @@ export function mountMarketplace({ client, elements }) {
     selectedCategory,
   );
 
+  const updateLoadMore = () => {
+    if (!elements.loadMore) return;
+    elements.loadMore.hidden = !hasMore;
+    elements.loadMore.disabled = loadingMore;
+    elements.loadMore.textContent = loadingMore ? "در حال دریافت…" : "نمایش آگهی‌های بیشتر";
+  };
+
   const onSearch = () => render();
   const onSearchButton = () => render();
+  const onLoadMore = () => { void loadMore(); };
   const onCategory = (event) => {
     const button = event.target.closest?.("[data-category]");
     if (!button || !elements.categories.contains(button)) return;
@@ -95,29 +107,50 @@ export function mountMarketplace({ client, elements }) {
     render();
   };
 
+  async function loadMore() {
+    if (disposed || loadingMore || !hasMore) return 0;
+    loadingMore = true;
+    updateLoadMore();
+    try {
+      const page = await adsService.listActive({ limit: PAGE_SIZE, offset: ads.length });
+      if (disposed) return 0;
+      ads = ads.concat(page);
+      hasMore = page.length === PAGE_SIZE;
+      render();
+      return page.length;
+    } catch {
+      if (!disposed) {
+        appendText(elements.list, "p", "state", "دریافت آگهی‌های بیشتر ممکن نشد؛ دوباره تلاش کن.");
+      }
+      return 0;
+    } finally {
+      loadingMore = false;
+      updateLoadMore();
+    }
+  }
+
   elements.search.addEventListener("input", onSearch);
   elements.searchButton?.addEventListener("click", onSearchButton);
   elements.categories.addEventListener("click", onCategory);
+  elements.loadMore?.addEventListener("click", onLoadMore);
 
   return Object.freeze({
     async load() {
-      try {
-        ads = await adsService.listActive();
-        if (!disposed) render();
-        return ads.length;
-      } catch (error) {
-        if (!disposed) {
-          elements.list.replaceChildren();
-          appendText(elements.list, "p", "state", "دریافت آگهی‌ها موقتاً ممکن نیست.");
-        }
-        throw error;
+      ads = [];
+      hasMore = true;
+      const count = await loadMore();
+      if (!disposed && count === 0 && ads.length === 0) {
+        elements.list.replaceChildren();
+        appendText(elements.list, "p", "state", "فعلاً آگهی فعالی برای نمایش وجود ندارد.");
       }
+      return ads.length;
     },
     destroy() {
       disposed = true;
       elements.search.removeEventListener("input", onSearch);
       elements.searchButton?.removeEventListener("click", onSearchButton);
       elements.categories.removeEventListener("click", onCategory);
+      elements.loadMore?.removeEventListener("click", onLoadMore);
       elements.list.replaceChildren();
     },
   });
