@@ -198,6 +198,22 @@ assert.match(listingContactsTest, /Third party unexpectedly changed the listing 
 assert.match(listingContactsTest, /Contact reveal hourly quota was not enforced/i, 'SQL test must enforce contact reveal quota');
 assert.match(sqlFixture, /CREATE FUNCTION auth[.]jwt\(\)/i, 'Disposable fixture must model verified JWT claims');
 
+const offerConversations = readFileSync(new URL('supabase/drafts/20261225000300_offer_conversations.sql', root), 'utf8');
+const offerConversationTest = readFileSync(new URL('scripts/sql-test/offer-conversations-access.sql', root), 'utf8');
+assert.match(offerConversations, /create table if not exists public[.]conversations/i, 'Chat must be represented by an offer-scoped conversation');
+assert.match(offerConversations, /offer_id uuid not null unique references public[.]swap_offers/i, 'Each offer must have at most one conversation');
+assert.match(offerConversations, /create policy messages_member_read/i, 'Message reads must be restricted by conversation membership');
+assert.match(offerConversations, /kala_private[.]is_conversation_member/i, 'RLS must verify membership through the private helper');
+assert.match(offerConversations, /create or replace function kala_private[.]open_offer_conversation/i, 'Conversation creation must be server controlled');
+assert.match(offerConversations, /create or replace function kala_private[.]send_conversation_message/i, 'Message sending must be server controlled');
+assert.match(offerConversations, /v_user_id not in \(v_proposer_id,v_recipient_id\)/i, 'Only the offer parties may open a conversation');
+assert.match(offerConversations, /v_recent_count>=20/i, 'Message sending must be rate limited server-side');
+assert.match(offerConversations, /revoke all on table public[.]conversations,public[.]conversation_members,public[.]messages/i, 'Clients must not receive direct conversation table write grants');
+assert.match(offerConversationTest, /Third party can read messages/i, 'SQL test must verify third-party message privacy');
+assert.match(offerConversationTest, /Anonymous Auth unexpectedly opened a conversation/i, 'SQL test must reject anonymous Auth for chat');
+assert.match(offerConversationTest, /Message send rate limit was not enforced/i, 'SQL test must verify message rate limiting');
+
+
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
 
