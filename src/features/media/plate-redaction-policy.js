@@ -10,7 +10,7 @@ export const REDACTED_MEDIA_STATUS = "ready_redacted";
 export function canDeliverPublicListingMedia(
   categorySlug,
   redactionStatus = null,
-): boolean {
+) {
   if (typeof categorySlug !== "string" || categorySlug.length === 0) return false;
   if (categorySlug !== VEHICLE_CATEGORY_SLUG) return true;
   return redactionStatus === REDACTED_MEDIA_STATUS;
