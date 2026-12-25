@@ -24,7 +24,11 @@ insert into public.listings (
  ('55555555-5555-4555-8555-555555555555','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='real-estate'),'زمین ب','زمین','شرح کافی برای تست','خوزستان','مسجدسلیمان','active',pg_catalog.now()),
  ('66666666-6666-4666-8666-666666666666','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-  (select id from public.categories where slug='agriculture-industry'),'تجهیزات ب','تجهیزات','شرح کافی برای تست','خوزستان','لالی','active',pg_catalog.now())
+  (select id from public.categories where slug='agriculture-industry'),'تجهیزات ب','تجهیزات','شرح کافی برای تست','خوزستان','لالی','active',pg_catalog.now()),
+ ('77777777-7777-4777-8777-777777777777','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  (select id from public.categories where slug='digital'),'موبایل الف','موبایل','شرح کافی برای تست','خوزستان','اهواز','active',pg_catalog.now()),
+ ('88888888-8888-4888-8888-888888888888','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='home-appliances'),'یخچال ب','یخچال','شرح کافی برای تست','خوزستان','لالی','active',pg_catalog.now())
 on conflict (id) do nothing;
 
 do $$
@@ -167,6 +171,70 @@ begin
    and status='completed';
  if n<>3 then raise exception 'All involved listings must become completed'; end if;
 end $$;
+
+-- Offer creator may withdraw their own open proposal; the recipient may not.
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select public.submit_swap_offer(
+ '88888888-8888-4888-8888-888888888888',null,
+ '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
+   {"listing_id":"88888888-8888-4888-8888-888888888888","giver":"recipient"}]'::jsonb,
+ null,pg_catalog.now()+interval '2 days'
+) as offer_id \\gset
+select set_config('test.withdraw_offer_id', :'offer_id', false);
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+do $
+begin
+  begin
+    perform public.withdraw_swap_offer(current_setting('test.withdraw_offer_id')::uuid);
+    raise exception 'Recipient unexpectedly withdrew the proposer-owned offer';
+  exception when sqlstate '22023' then null;
+  end;
+end $;
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select public.withdraw_swap_offer(current_setting('test.withdraw_offer_id')::uuid);
+reset session authorization;
+do $
+declare s text; v text; n integer;
+begin
+ select status into s from public.swap_offers where id=current_setting('test.withdraw_offer_id')::uuid;
+ select status into v from public.swap_offer_versions where offer_id=current_setting('test.withdraw_offer_id')::uuid;
+ select count(*) into n from kala_private.swap_offer_listing_locks where offer_id=current_setting('test.withdraw_offer_id')::uuid;
+ if s<>'withdrawn' or v<>'withdrawn' or n<>0 then
+   raise exception 'Withdrawal did not close the open proposal cleanly';
+ end if;
+end $;
+
+-- Only the non-creator party may reject the current open version.
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select public.submit_swap_offer(
+ '88888888-8888-4888-8888-888888888888',null,
+ '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
+   {"listing_id":"88888888-8888-4888-8888-888888888888","giver":"recipient"}]'::jsonb,
+ null,pg_catalog.now()+interval '2 days'
+) as offer_id \\gset
+select set_config('test.reject_offer_id', :'offer_id', false);
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select public.reject_swap_offer(current_setting('test.reject_offer_id')::uuid);
+reset session authorization;
+do $
+declare s text; v text; n integer;
+begin
+ select status into s from public.swap_offers where id=current_setting('test.reject_offer_id')::uuid;
+ select status into v from public.swap_offer_versions where offer_id=current_setting('test.reject_offer_id')::uuid;
+ select count(*) into n from kala_private.swap_offer_listing_locks where offer_id=current_setting('test.reject_offer_id')::uuid;
+ if s<>'rejected' or v<>'rejected' or n<>0 then
+   raise exception 'Rejection did not close the open proposal cleanly';
+ end if;
+end $;
 
 -- User C, who is not a party, cannot read the offer or its children.
 reset session authorization;
