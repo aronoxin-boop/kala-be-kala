@@ -83,6 +83,7 @@ select set_config('test.listing_report_duplicate',
   'کلیک تکراری'
  )::text,false);
 
+reset session authorization;
 do $$
 declare n integer; s text; p text;
 begin
@@ -133,6 +134,7 @@ select set_config('test.message_report_id',
   'fetish_or_sexualized_exchange','پیام دارای قرائن جنسی است؛ لطفاً زمینه بررسی شود.'
  )::text,false);
 
+reset session authorization;
 do $$
 declare n integer; body text; priority text;
 begin
@@ -193,6 +195,7 @@ select public.resolve_content_report(
  current_setting('test.message_report_id')::uuid,'hide_message','پیام برای بررسی پنهان شد.',24
 );
 
+reset session authorization;
 do $$
 declare v_body text; v_snapshot text; v_hidden timestamptz;
 begin
