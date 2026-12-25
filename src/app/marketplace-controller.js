@@ -29,7 +29,7 @@ function categoryMatches(adCategory, selectedCategory) {
   return adValue === selectedCategory || adValue === selectedSlug;
 }
 
-function renderCards(container, ads, query, category, province, city, hasMore, savedStore) {
+function renderCards(container, ads, query, category, province, city, hasMore, savedStore, savedOnly) {
   const normalizedQuery = normalizeSearchText(query);
   const normalizedProvince = normalizeSearchText(province).replace(/\s/g, "");
   const normalizedCity = normalizeSearchText(city).replace(/\s/g, "");
@@ -46,7 +46,7 @@ function renderCards(container, ads, query, category, province, city, hasMore, s
 
   container.replaceChildren();
   if (!visible.length) {
-    appendText(container, "p", "state", ads.length === 0 && savedStore
+    appendText(container, "p", "state", savedOnly && ads.length === 0
       ? "هنوز آگهی‌ای ذخیره نکرده‌ای؛ با زدن دکمه «ذخیره آگهی» آن را اینجا نگه دار."
       : hasMore
         ? "در آگهی‌های بارگذاری‌شده موردی پیدا نشد؛ برای بررسی آگهی‌های بیشتر، دکمه نمایش آگهی‌های بیشتر را بزن."
