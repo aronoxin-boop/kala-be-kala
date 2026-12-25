@@ -81,11 +81,11 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select set_config('request.jwt.claims',
  '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
-select public.get_listing_contact('a1000000-0000-4000-8000-000000000001') as owner_phone \gset
+select set_config('test.owner_phone',coalesce(public.get_listing_contact('a1000000-0000-4000-8000-000000000001'),'__NULL__'),false);
 reset session authorization;
-do $$
+do $
 begin
-  if :'owner_phone' is not null then
+  if current_setting('test.owner_phone') <> '__NULL__' then
     raise exception 'Listing owner unexpectedly used the public reveal endpoint';
   end if;
 end $$;
@@ -137,12 +137,12 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims',
  '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
-select public.get_listing_contact('a1000000-0000-4000-8000-000000000002') as paused_phone \gset
-select public.get_listing_contact('a1000000-0000-4000-8000-000000000003') as expired_phone \gset
+select set_config('test.paused_phone',coalesce(public.get_listing_contact('a1000000-0000-4000-8000-000000000002'),'__NULL__'),false);
+select set_config('test.expired_phone',coalesce(public.get_listing_contact('a1000000-0000-4000-8000-000000000003'),'__NULL__'),false);
 reset session authorization;
-do $$
+do $
 begin
-  if :'paused_phone' is not null or :'expired_phone' is not null then
+  if current_setting('test.paused_phone') <> '__NULL__' or current_setting('test.expired_phone') <> '__NULL__' then
     raise exception 'Paused or expired listing contact was revealed';
   end if;
 end $$;
