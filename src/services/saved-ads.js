@@ -17,7 +17,7 @@ function normalizeIds(value) {
 }
 
 /** Stores only listing identifiers; no phone, profile, or listing content is copied. */
-export function createSavedAdsStore(storage = globalThis.localStorage) {
+function getDefaultStorage() {\n  try { return globalThis.localStorage; } catch { return null; }\n}\n\nexport function createSavedAdsStore(storage = getDefaultStorage()) {
   let memoryIds = [];
   const read = () => {
     if (!storage) return memoryIds.slice();
