@@ -278,3 +278,29 @@ assert.match(barterOfferTest, /Repeated cancellation clicks must not duplicate a
 assert.match(barterOfferTest, /Unrelated user can read cancellation confirmations/i, 'SQL test must verify cancellation privacy');
 assert.match(barterOfferTest, /Expired offer must close exactly once/i, 'SQL test must verify lazy expiry and idempotency');
 
+
+
+const contentReports = readFileSync(new URL('supabase/drafts/20261225000400_content-reporting-and-safety.sql', root), 'utf8');
+const contentReportTest = readFileSync(new URL('scripts/sql-test/content-reporting-and-safety.sql', root), 'utf8');
+const reportClient = readFileSync(new URL('src/services/content-reports.js', root), 'utf8');
+const reportClientTest = readFileSync(new URL('tests/content-reports-service.test.mjs', root), 'utf8');
+assert.match(contentReports, /create table if not exists kala_private[.]content_reports/i, 'Abuse reports must remain in a private schema');
+assert.match(contentReports, /create table if not exists kala_private[.]ad_reviewers/i, 'Moderator identities must be bootstrapped privately');
+assert.match(contentReports, /fetish_or_sexualized_exchange/i, 'Report reasons must include fetish-coded sexualized exchanges');
+assert.match(contentReports, /unwanted_sexual_message/i, 'Report reasons must include unwanted sexual messages');
+assert.match(contentReports, /minor_safety/i, 'Report reasons must include urgent minor-safety escalation');
+assert.match(contentReports, /message_body.*m[.]body/i, 'Reported message context must be preserved for authorized review');
+assert.match(contentReports, /pg_advisory_xact_lock/i, 'Report rate limits must be serialized per reporter');
+assert.match(contentReports, /v_hour_count>=5 or v_day_count>=15/i, 'Report submission must have hourly and daily limits');
+assert.match(contentReports, /create or replace function kala_private[.]get_moderation_report_queue/i, 'Moderators need a controlled report queue');
+assert.match(contentReports, /create or replace function kala_private[.]resolve_content_report/i, 'Moderator actions must be server controlled');
+assert.match(contentReports, /'hide_listing','hide_message','restrict_chat'/i, 'Moderation must support hiding listings/messages and restricting chat');
+assert.match(contentReports, /create trigger enforce_chat_restriction_before_message/i, 'Chat restrictions must be enforced at the database insert boundary');
+assert.match(contentReports, /A report alone must not automatically hide a listing/i, 'SQL test must prevent automatic punishment on a single report');
+assert.match(contentReportTest, /Non-member unexpectedly reported a private chat message/i, 'SQL test must enforce conversation membership for message reports');
+assert.match(contentReportTest, /Hiding the message destroyed its private evidence snapshot/i, 'SQL test must preserve original message evidence after hiding');
+assert.match(contentReportTest, /Restricted user unexpectedly sent a message/i, 'SQL test must enforce moderator chat restrictions');
+assert.match(reportClient, /is_anonymous !== false/i, 'Client reporting must require a permanent Auth account');
+assert.match(reportClient, /submit_content_report/i, 'Client must submit reports through the controlled RPC');
+assert.match(reportClientTest, /requires a permanent account/i, 'Client tests must reject anonymous Auth users');
+assert.match(reportClientTest, /fetish_or_sexualized_exchange/i, 'Client tests must cover sexualized-exchange reporting');
