@@ -56,9 +56,11 @@ export function createSavedAdsStore(
   };
 
   const write = (ids) => {
-    memoryIds = normalizeIds(ids);
+    const nextIds = normalizeIds(ids);
+    const changed = nextIds.length !== memoryIds.length || nextIds.some((id, index) => id !== memoryIds[index]);
+    memoryIds = nextIds;
     try { storage?.setItem(STORAGE_KEY, JSON.stringify(memoryIds)); } catch { /* private browsing/quota: keep session copy */ }
-    notify();
+    if (changed) notify();
     return memoryIds.slice();
   };
 
