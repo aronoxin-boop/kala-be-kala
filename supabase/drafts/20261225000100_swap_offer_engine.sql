@@ -182,6 +182,9 @@ create policy swap_acceptances_party_read on public.swap_offer_acceptances
 create policy swap_events_party_read on public.swap_offer_events
   for select to authenticated
   using (kala_private.is_swap_offer_member(offer_id));
+create policy swap_completions_party_read on public.swap_offer_completions
+  for select to authenticated
+  using (kala_private.is_swap_version_member(version_id));
 
 -- All writes are routed through the private transactional function.
 create or replace function kala_private.submit_swap_offer(
