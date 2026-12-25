@@ -57,3 +57,29 @@ test("returns an unsubscribe function for auth state changes", () => {
 test("rejects an invalid Auth client", () => {
   assert.throws(() => createAuthService({}), /Supabase Auth client/);
 });
+
+test("forwards the exact Supabase Auth event and session to the watcher", () => {
+  let supabaseListener;
+  const { client } = fakeClient({
+    onAuthStateChange(callback) {
+      supabaseListener = callback;
+      return { data: { subscription: { unsubscribe() {} } } };
+    },
+  });
+  const received = [];
+  const stop = createAuthService(client).onAuthStateChange((event, session) => {
+    received.push({ event, session });
+  });
+  const session = { user: { id: "verified-user" }, access_token: "test-token" };
+  supabaseListener("SIGNED_IN", session);
+  assert.deepEqual(received, [{ event: "SIGNED_IN", session }]);
+  stop();
+});
+
+test("unsubscribe remains safe when the SDK response has no subscription object", () => {
+  const { client } = fakeClient({
+    onAuthStateChange() { return { data: {} }; },
+  });
+  const stop = createAuthService(client).onAuthStateChange(() => {});
+  assert.doesNotThrow(stop);
+});
