@@ -103,6 +103,12 @@ test("real listing and media services orchestrate draft -> reserve -> private up
     "finalize-listing-media",
   ]);
   assert.equal(states.at(-1).status, "saved");
+  const progressStates = states.filter(state => state.status === "uploading-media");
+  assert.ok(progressStates.length >= 2);
+  assert.deepEqual(
+    progressStates.map(state => [state.uploadedCount, state.remainingCount]),
+    [[0, 1], [1, 0]],
+  );
 });
 
 test("if private upload fails, the draft remains unpublished and media can be retried", async () => {
