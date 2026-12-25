@@ -71,7 +71,7 @@ test("rejects a missing form or required field instead of silently creating part
 });
 
 test("serializes only active category-specific attribute controls", () => {
-  const form = makeForm();
+  const form = makeForm({ "#adCategory": "خودرو" });
   const original = form.querySelector;
   form.querySelector = selector => {
     if (selector === '[data-category-attribute="make"]') return { value: " پژو " };
