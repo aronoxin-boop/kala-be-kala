@@ -597,6 +597,7 @@ declare
   v_count integer;
   v_listing_id uuid;
   v_lock_count integer;
+  v_inserted integer;
 begin
   if v_user is null then
     raise exception using errcode='28000',message='Authentication required';
@@ -614,12 +615,15 @@ begin
 
   insert into public.swap_offer_cancellations(version_id,user_id)
   values(v_version_id,v_user) on conflict(version_id,user_id) do nothing;
+  get diagnostics v_inserted = row_count;
   select count(*) into v_count from public.swap_offer_cancellations c
   where c.version_id=v_version_id and c.user_id in (v_proposer,v_recipient);
   if v_count<2 then
-    insert into public.swap_offer_events(offer_id,version_id,actor_id,event_type,details)
-    values(p_offer_id,v_version_id,v_user,'cancelled',
-      pg_catalog.jsonb_build_object('cancellation_state','awaiting_other_party'));
+    if v_inserted=1 then
+      insert into public.swap_offer_events(offer_id,version_id,actor_id,event_type,details)
+      values(p_offer_id,v_version_id,v_user,'cancelled',
+        pg_catalog.jsonb_build_object('cancellation_state','awaiting_other_party'));
+    end if;
     return 'awaiting_other_party';
   end if;
 
