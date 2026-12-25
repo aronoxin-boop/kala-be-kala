@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { isCanonicalListingMediaPath, isJsonContentType, isListingPubliclyVisible, parseAllowedOrigins, SIGNED_MEDIA_URL_TTL_SECONDS } from "../_shared/media-delivery.ts";
+import { canDeliverPublicListingMedia } from "../../../src/features/media/plate-redaction-policy.js";
 
 const BUCKET = "listing-media";
 const MAX_BODY_BYTES = 4096;
@@ -111,11 +112,12 @@ Deno.serve(async (req: Request) => {
 
     const { data: listing, error: listingError } = await admin
       .from("listings")
-      .select("id, owner_id, status, deleted_at, expires_at")
+      .select("id, owner_id, status, deleted_at, expires_at, category:categories!inner(slug)")
       .eq("id", input.listingId)
       .maybeSingle();
     if (listingError || !listing ||
-        !isListingPubliclyVisible(listing.status, listing.deleted_at, listing.expires_at)) {
+        !isListingPubliclyVisible(listing.status, listing.deleted_at, listing.expires_at) ||
+        !canDeliverPublicListingMedia((listing.category as { slug?: unknown } | null)?.slug)) {
       return json(404, { error: "media_unavailable" }, origin, allowed);
     }
 
@@ -150,11 +152,12 @@ Deno.serve(async (req: Request) => {
     // URLs remain short-lived, and the next request will fail closed once hidden.
     const { data: currentListing, error: currentListingError } = await admin
       .from("listings")
-      .select("id, status, deleted_at, expires_at")
+      .select("id, status, deleted_at, expires_at, category:categories!inner(slug)")
       .eq("id", input.listingId)
       .maybeSingle();
     if (currentListingError || !currentListing ||
-        !isListingPubliclyVisible(currentListing.status, currentListing.deleted_at, currentListing.expires_at)) {
+        !isListingPubliclyVisible(currentListing.status, currentListing.deleted_at, currentListing.expires_at) ||
+        !canDeliverPublicListingMedia((currentListing.category as { slug?: unknown } | null)?.slug)) {
       return json(404, { error: "media_unavailable" }, origin, allowed);
     }
 
