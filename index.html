@@ -728,6 +728,10 @@ textarea {
       msg.style.cssText='color:#087f78;margin-top:15px;font-weight:bold';
       preview.scrollIntoView({behavior:'smooth',block:'nearest'});
     });
+    // Release preview-only object URLs when the document is hidden or enters
+    // the back-forward cache; rebuild previews if the page is restored.
+    window.addEventListener('pagehide',()=>{revokeMediaUrls();});
+    window.addEventListener('pageshow',event=>{if(event.persisted)renderMediaQueue();});
     window.addEventListener('beforeunload',()=>{revokeMediaUrls();stopWatchingAuth();marketplace?.destroy();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
   </script>
 </body>
