@@ -82,3 +82,10 @@ test("serializes only active category-specific attribute controls", () => {
   const input = serializeListingForm(form);
   assert.deepEqual(input.categoryAttributes, { make: "پژو", year: "۱۳۹۸" });
 });
+
+
+test("serializes the prepared media queue when provided by the form controller", () => {
+  const prepared = [{ name: "normalized.webp" }, { name: "clip.mp4" }];
+  const input = serializeListingForm(makeForm(), { files: prepared });
+  assert.deepEqual(input.files, prepared);
+});
