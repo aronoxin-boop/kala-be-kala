@@ -182,6 +182,23 @@ assert.match(databaseSchema, /فقط شماره یک آگهی فعال از RPC 
 assert.match(rlsPlan, /anonymous Auth/i, 'RLS test plan must test anonymous Auth separately from anon role');
 assert.match(rlsPlan, /subscribe به Realtime بدون عضویت/i, 'RLS test plan must test unauthorized Realtime access');
 
+const listingContacts = readFileSync(new URL('supabase/drafts/20261225000200_listing_contact_access.sql', root), 'utf8');
+const listingContactsTest = readFileSync(new URL('scripts/sql-test/listing-contacts-access.sql', root), 'utf8');
+const sqlFixture = readFileSync(new URL('scripts/sql-test/fixture.sql', root), 'utf8');
+assert.match(listingContacts, /create table if not exists kala_private[.]listing_contacts/i, 'Contact numbers must be stored in a private schema');
+assert.match(listingContacts, /create table if not exists kala_private[.]contact_reveal_events/i, 'Contact reveals must have a private audit trail');
+assert.match(listingContacts, /security definer[\\s\\S]*?set search_path = ''/i, 'Privileged contact functions must use an empty search_path');
+assert.match(listingContacts, /auth[.]jwt\(\) ->> 'is_anonymous'[\\s\\S]*?is distinct from 'false'/i, 'Contact RPCs must reject anonymous Auth users');
+assert.match(listingContacts, /grant execute on function public[.]get_listing_contact\(uuid\) to authenticated/i, 'Only authenticated users may call the contact reveal RPC');
+assert.match(listingContacts, /revoke all on function public[.]get_listing_contact\(uuid\) from public,anon,authenticated/i, 'Contact reveal RPC must revoke default PUBLIC and anon execution');
+assert.match(listingContacts, /v_recent_count>=30/i, 'Contact reveal must enforce a server-side hourly rate limit');
+assert.match(listingContacts, /pg_advisory_xact_lock/i, 'Contact reveal rate limit must be concurrency-safe');
+assert.match(listingContactsTest, /Anonymous Auth user unexpectedly viewed a contact/i, 'SQL test must reject anonymous Auth users');
+assert.match(listingContactsTest, /Third party unexpectedly changed the listing contact/i, 'SQL test must reject cross-owner contact mutation');
+assert.match(listingContactsTest, /Contact reveal hourly quota was not enforced/i, 'SQL test must enforce contact reveal quota');
+assert.match(sqlFixture, /CREATE FUNCTION auth[.]jwt\(\)/i, 'Disposable fixture must model verified JWT claims');
+
+
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
 
 const barterOffers = readFileSync(new URL('supabase/drafts/20261225000100_swap_offer_engine.sql', root), 'utf8');
