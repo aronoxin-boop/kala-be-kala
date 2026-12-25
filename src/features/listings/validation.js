@@ -133,6 +133,7 @@ export function validateListingDraft(input = {}) {
       offeredItem,
       wants,
       description,
+      categoryAttributes,
       cashDirection,
       cashAmount,
       files: media.files,
