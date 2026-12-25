@@ -105,7 +105,7 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select public.accept_swap_offer(current_setting('test.offer_id')::uuid) as first_accept;
 reset session authorization;
-do $
+do $$
 declare s text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
@@ -120,7 +120,7 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select public.accept_swap_offer(current_setting('test.offer_id')::uuid) as second_accept;
 reset session authorization;
-do $
+do $$
 declare s text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
@@ -141,7 +141,7 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select public.complete_swap_offer(current_setting('test.offer_id')::uuid);
 reset session authorization;
-do $
+do $$
 declare s text;
 begin
  select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
@@ -152,7 +152,7 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select public.complete_swap_offer(current_setting('test.offer_id')::uuid);
 reset session authorization;
-do $
+do $$
 declare s text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
