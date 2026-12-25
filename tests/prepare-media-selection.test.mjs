@@ -71,3 +71,33 @@ test("prepares independent files and reports a partial failure explicitly", asyn
   assert.deepEqual(result.files, []);
   assert.deepEqual(result.statuses.map((item) => item.status), ["unsupported", "conversion_required"]);
 });
+
+test("rejects a browser File whose bytes do not match its filename before image decoding", async () => {
+  const blob = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])]);
+  const disguised = {
+    name: "disguised.jpg",
+    type: "image/jpeg",
+    size: blob.size,
+    slice: blob.slice.bind(blob),
+  };
+  let decoderCalled = false;
+  const result = await prepareMediaSelection([disguised], {
+    normalizeImage: async () => { decoderCalled = true; throw new Error("should_not_run"); },
+  });
+  assert.equal(result.ready, false);
+  assert.equal(result.statuses[0].status, "unsupported");
+  assert.equal(result.statuses[0].reason, "media_signature_mismatch");
+  assert.equal(decoderCalled, false);
+});
+
+test("accepts an MP4 browser File after its ISO-BMFF signature is checked", async () => {
+  const bytes = new Uint8Array([
+    0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+    0, 0, 0, 0, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0,
+  ]);
+  const blob = new Blob([bytes]);
+  const mp4 = { name: "camera.mp4", type: "video/mp4", size: blob.size, slice: blob.slice.bind(blob) };
+  const result = await prepareMediaSelection([mp4]);
+  assert.equal(result.ready, true);
+  assert.equal(result.statuses[0].status, "video_ready");
+});
