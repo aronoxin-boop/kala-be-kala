@@ -377,3 +377,23 @@ test("does not expose raw backend errors through user-facing workflow states", a
   assert.doesNotMatch(JSON.stringify(states), /database unavailable|secret detail/);
   assert.match(states.at(-1).message, /ذخیره پیش‌نویس انجام نشد/);
 });
+
+
+test("does not reset while the server may still be creating a draft", async () => {
+  let releaseDraft;
+  const draftGate = new Promise(resolve => { releaseDraft = resolve; });
+  const states = [];
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { await draftGate; return draftId; } },
+    mediaService: { async getDraftMediaProgress() { return null; }, async uploadForDraft() { return []; } },
+    onState: state => states.push(state),
+  });
+  const submission = controller.submit({ ...input, files: [] });
+  assert.equal(controller.reset(), false);
+  assert.equal(controller.getState().pending, true);
+  releaseDraft();
+  const result = await submission;
+  assert.equal(result.submitted, true);
+  assert.equal(controller.getState().savedDraftId, draftId);
+  assert.equal(states.at(-1).status, "saved");
+});
