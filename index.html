@@ -391,7 +391,13 @@ textarea {
     const mediaField=document.getElementById('mediaFiles');
     const mediaPreview=document.getElementById('mediaPreview');
     const MEDIA_QUEUE_LIMIT=8;
-    function revokeMediaUrls(){mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];}
+    function revokeMediaUrls(){
+      mediaPreview.querySelectorAll('video').forEach(video=>{
+        try{video.pause();video.removeAttribute('src');video.load();}catch{}
+      });
+      mediaPreview.querySelectorAll('img').forEach(image=>image.removeAttribute('src'));
+      mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];
+    }
     function setMediaValidity(){
       const pending=mediaQueue.some(item=>!item.preparedFile);
       const message=pending?'برخی فایل‌ها هنوز آماده نیستند؛ فایل ناموفق را حذف یا دوباره تلاش کن و ویدئوهای ناسازگار را به MP4 یا WebM تبدیل کن.':'';
