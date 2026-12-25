@@ -70,3 +70,17 @@ export const CATEGORY_ATTRIBUTES = Object.freeze({
 export function getCategoryAttributes(categorySlug) {
   return CATEGORY_ATTRIBUTES[categorySlug] ?? Object.freeze([]);
 }
+
+export const CATEGORY_SLUG_BY_LABEL = Object.freeze({
+  "ملک و زمین": "real-estate",
+  "خودرو": "vehicles",
+  "موبایل و دیجیتال": "digital",
+  "لوازم منزل": "home-appliances",
+  "کشاورزی و صنعتی": "agriculture-industry",
+  "مغازه و کسب‌وکار": "business",
+  "سایر کالاها": "other",
+});
+
+export function getCategorySlug(categoryLabel) {
+  return CATEGORY_SLUG_BY_LABEL[categoryLabel] ?? "";
+}
