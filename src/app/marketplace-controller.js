@@ -117,6 +117,7 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
     elements.city?.value ?? "",
     savedOnly ? false : hasMore,
     savedStore,
+    savedOnly,
   );
 
   const updateLoadMore = () => {
