@@ -1,5 +1,6 @@
 import { getMediaKind } from "./validation.js";
 import { normalizeImageForUpload } from "./image-normalization.js";
+import { inspectMediaSignature } from "./inspect-media-signature.js";
 
 /**
  * Prepare selected media for a future upload. Videos remain unchanged; still
@@ -12,6 +13,20 @@ export async function prepareMediaSelection(files, options = {}) {
   const statuses = [];
 
   for (const sourceFile of Array.from(files ?? [])) {
+    // Real browser File/Blob objects expose slice(); tiny plain-object test
+    // doubles intentionally bypass byte inspection.
+    if (typeof sourceFile?.slice === "function") {
+      const signature = await inspectMediaSignature(sourceFile);
+      if (!signature.valid) {
+        statuses.push(Object.freeze({
+          sourceName: sourceFile.name ?? "",
+          status: "unsupported",
+          file: null,
+          reason: signature.reason,
+        }));
+        continue;
+      }
+    }
     const kind = getMediaKind(sourceFile);
     if (kind === "video") {
       const extension = String(sourceFile?.name ?? "").split(".").pop()?.toLowerCase();
