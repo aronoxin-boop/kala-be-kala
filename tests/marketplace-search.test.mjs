@@ -25,7 +25,7 @@ class FakeElement {
   get innerHTML() { return undefined; }
 }
 
-function setupMarketplace(rows) {
+function setupMarketplace(rows, failure = null) {
   globalThis.document = { createElement: (tag) => new FakeElement(tag) };
   const list = new FakeElement("main");
   const search = new FakeElement("input");
@@ -39,7 +39,7 @@ function setupMarketplace(rows) {
         select() { return this; },
         eq() { return this; },
         order() { return this; },
-        range(from, to) { return Promise.resolve({ data: rows.slice(from, to + 1), error: null }); },
+        range(from, to) { return Promise.resolve({ data: failure ? null : rows.slice(from, to + 1), error: failure }); },
       };
       return query;
     },
@@ -107,5 +107,14 @@ test("marketplace loads subsequent pages without losing earlier ads", async () =
   assert.equal(list.children.length, 62);
   assert.equal(list.children[61].children[1].textContent, "آگهی 62");
   assert.equal(loadMore.hidden, true);
+  controller.destroy();
+});
+
+
+test("initial marketplace fetch failure is not mislabeled as an empty marketplace", async () => {
+  const { list, controller } = setupMarketplace([], new Error("offline"));
+  await controller.load();
+  assert.match(list.children[0].textContent, /دریافت آگهی‌های بیشتر ممکن نشد/);
+  assert.doesNotMatch(list.children[0].textContent, /آگهی فعالی برای نمایش وجود ندارد/);
   controller.destroy();
 });
