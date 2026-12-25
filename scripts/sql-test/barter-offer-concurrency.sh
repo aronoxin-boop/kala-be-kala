@@ -77,10 +77,18 @@ reset session authorization;
 SQL
 
 # The first transaction pauses while holding the shared target listing row lock.
-"${DB[@]}" -c "set session authorization authenticated; select set_config('request.jwt.claim.sub','$B_USER',false); select public.accept_swap_offer('$OFFER_ONE'::uuid);" >/tmp/barter-race-one.log 2>&1 &
+"${DB[@]}" >/tmp/barter-race-one.log 2>&1 <<SQL &
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','$B_USER',false);
+select public.accept_swap_offer('$OFFER_ONE'::uuid);
+SQL
 PID_ONE=$!
 sleep 0.15
-"${DB[@]}" -c "set session authorization authenticated; select set_config('request.jwt.claim.sub','$B_USER',false); select public.accept_swap_offer('$OFFER_TWO'::uuid);" >/tmp/barter-race-two.log 2>&1 &
+"${DB[@]}" >/tmp/barter-race-two.log 2>&1 <<SQL &
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','$B_USER',false);
+select public.accept_swap_offer('$OFFER_TWO'::uuid);
+SQL
 PID_TWO=$!
 
 set +e
