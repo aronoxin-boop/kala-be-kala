@@ -16,6 +16,6 @@ test("configures Supabase Auth for the application's explicit PKCE callback", ()
 
 test("keeps callback exchange under the application's single verified handler", () => {
   assert.match(html, /await handleAuthReturn\(/);
-  assert.match(html, /exchangeCodeForSession/);
+  assert.match(html, /from '\.\/src\/app\/auth-return-handler\.js'/);
   assert.match(html, /auth:client\.auth/);
 });
