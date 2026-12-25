@@ -102,6 +102,31 @@ function restoreDraftFields(fields) {
   });
 }
 
+export function restoreLocalDraftMediaQueue(media) {
+  if (!Array.isArray(media) || media.length > 8) {
+    throw new TypeError("Invalid local draft media queue.");
+  }
+  return Object.freeze(media.map((item, index) => {
+    if (!item || !ALLOWED_STATUSES.has(item.status) || !Number.isSafeInteger(item.id)
+      || !item.source || typeof item.source.size !== "number") {
+      throw new TypeError("Invalid local draft media queue item.");
+    }
+    const preparedFile = item.preparedFile ?? null;
+    let status = item.status;
+    if (!preparedFile && ["processing", "ready", "converted", "video_ready"].includes(status)) {
+      status = "failed";
+    }
+    return Object.freeze({
+      id: item.id,
+      source: item.source,
+      status,
+      preparedFile,
+      cancelled: false,
+      order: index,
+    });
+  }));
+}
+
 export function restoreLocalDraftRecord(record, options = {}) {
   const now = options.now ?? Date.now();
   const FileConstructor = options.FileConstructor ?? globalThis.File;
