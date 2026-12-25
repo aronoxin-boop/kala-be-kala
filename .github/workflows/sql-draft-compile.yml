@@ -138,6 +138,16 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/barter-offer-engine.sql
+      - name: Compile offer-scoped conversations and secure message RPCs
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261225000300_offer_conversations.sql
+      - name: Test offer-scoped chat access and message privacy
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/offer-conversations-access.sql
       - name: Verify competing barter offers cannot reserve the same listing
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
