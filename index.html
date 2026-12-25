@@ -176,7 +176,14 @@ textarea {
     function addText(parent,tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value||'';parent.appendChild(el);return el;}
     try {
       if (!window.supabase) throw new Error('Supabase browser library unavailable');
-      const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+      const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+        auth:{
+          flowType:'pkce',
+          autoRefreshToken:true,
+          persistSession:true,
+          detectSessionInUrl:false
+        }
+      });
       const authReturn=await handleAuthReturn({
         url:window.location.href,
         auth:client.auth,
