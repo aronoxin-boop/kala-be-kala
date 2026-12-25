@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Disposable PostgreSQL integration test only.
 -- Run after phase1_core_schema.sql, 20261222001000_atomic_listing_draft.sql,
@@ -52,7 +52,7 @@ select public.submit_swap_offer(
    {"listing_id":"22222222-2222-4222-8222-222222222222","giver":"recipient"}]'::jsonb,
  '{"payer_side":"proposer","amount_minor":250000000}'::jsonb,
  pg_catalog.now()+interval '2 days'
-) as offer_id \\gset
+) as offer_id \gset
 select set_config('test.offer_id', :'offer_id', false);
 
 do $$
@@ -104,7 +104,8 @@ reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select public.accept_swap_offer(current_setting('test.offer_id')::uuid) as first_accept;
-do $$
+reset session authorization;
+do $
 declare s text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
@@ -115,11 +116,11 @@ begin
 end $$;
 
 -- B's acceptance completes the agreement and atomically reserves all three assets.
-reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select public.accept_swap_offer(current_setting('test.offer_id')::uuid) as second_accept;
-do $$
+reset session authorization;
+do $
 declare s text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
@@ -136,22 +137,22 @@ begin
 end $$;
 
 -- Completion requires both independent confirmations; only the second closes it.
-reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select public.complete_swap_offer(current_setting('test.offer_id')::uuid);
-do $$
+reset session authorization;
+do $
 declare s text;
 begin
  select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
  if s<>'accepted' then raise exception 'One completion confirmation must not close the trade'; end if;
 end $$;
 
-reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select public.complete_swap_offer(current_setting('test.offer_id')::uuid);
-do $$
+reset session authorization;
+do $
 declare s text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
