@@ -1,0 +1,186 @@
+\\set ON_ERROR_STOP on
+
+-- Disposable PostgreSQL integration test only.
+-- Run after phase1_core_schema.sql, 20261222001000_atomic_listing_draft.sql,
+-- and 20261225000100_swap_offer_engine.sql in a clean local/test database.
+
+insert into auth.users (id) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+on conflict (id) do nothing;
+
+insert into public.profiles (id,display_name) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','کاربر الف'),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','کاربر ب'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','کاربر ج')
+on conflict (id) do nothing;
+
+insert into public.listings (
+ id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at
+) values
+ ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  (select id from public.categories where slug='vehicles'),'خودرو الف','خودرو','شرح کافی برای تست','خوزستان','اهواز','active',pg_catalog.now()),
+ ('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='real-estate'),'زمین ب','زمین','شرح کافی برای تست','خوزستان','مسجدسلیمان','active',pg_catalog.now()),
+ ('33333333-3333-4333-8333-333333333333','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='agriculture-industry'),'تجهیزات ب','تجهیزات','شرح کافی برای تست','خوزستان','لالی','active',pg_catalog.now())
+on conflict (id) do nothing;
+
+do $$
+begin
+ if has_function_privilege('anon','public.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz)','EXECUTE')
+    or has_function_privilege('anon','public.accept_swap_offer(uuid)','EXECUTE')
+    or has_function_privilege('anon','public.complete_swap_offer(uuid)','EXECUTE') then
+   raise exception 'anon unexpectedly has offer RPC execution';
+ end if;
+ if has_table_privilege('authenticated','public.swap_offers','INSERT')
+    or has_table_privilege('authenticated','public.swap_offer_versions','INSERT')
+    or has_table_privilege('authenticated','public.swap_offer_items','INSERT')
+    or has_table_privilege('authenticated','public.swap_offer_acceptances','INSERT') then
+   raise exception 'authenticated unexpectedly has direct offer table INSERT';
+ end if;
+end $$;
+
+-- A creates a two-sided offer with explicit cash direction.
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select public.submit_swap_offer(
+ '22222222-2222-4222-8222-222222222222',
+ null,
+ '[{"listing_id":"11111111-1111-4111-8111-111111111111","giver":"proposer"},
+   {"listing_id":"22222222-2222-4222-8222-222222222222","giver":"recipient"}]'::jsonb,
+ '{"payer_side":"proposer","amount_minor":250000000}'::jsonb,
+ pg_catalog.now()+interval '2 days'
+) as offer_id \\gset
+select set_config('test.offer_id', :'offer_id', false);
+
+do $$
+declare n integer;
+begin
+ select count(*) into n from public.swap_offer_versions
+ where offer_id=current_setting('test.offer_id')::uuid;
+ if n<>1 then raise exception 'Initial offer must create version 1'; end if;
+ select count(*) into n from public.swap_offer_items i
+ join public.swap_offer_versions v on v.id=i.version_id
+ where v.offer_id=current_setting('test.offer_id')::uuid;
+ if n<>2 then raise exception 'Expected two offer items'; end if;
+ select count(*) into n from public.swap_offer_cash_terms c
+ join public.swap_offer_versions v on v.id=c.version_id
+ where v.offer_id=current_setting('test.offer_id')::uuid
+   and c.payer_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+   and c.payee_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+   and c.amount_minor=250000000;
+ if n<>1 then raise exception 'Cash direction or amount is incorrect'; end if;
+end $$;
+
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+
+-- B counteroffers with an additional asset; version 1 remains immutable.
+select public.submit_swap_offer(
+ null,
+ current_setting('test.offer_id')::uuid,
+ '[{"listing_id":"11111111-1111-4111-8111-111111111111","giver":"proposer"},
+   {"listing_id":"22222222-2222-4222-8222-222222222222","giver":"recipient"},
+   {"listing_id":"33333333-3333-4333-8333-333333333333","giver":"recipient"}]'::jsonb,
+ null,
+ pg_catalog.now()+interval '1 day'
+);
+do $$
+declare n integer; s text;
+begin
+ select count(*) into n from public.swap_offer_versions
+ where offer_id=current_setting('test.offer_id')::uuid;
+ if n<>2 then raise exception 'Counteroffer must append version 2'; end if;
+ select status into s from public.swap_offer_versions
+ where offer_id=current_setting('test.offer_id')::uuid and version_no=1;
+ if s<>'superseded' then raise exception 'Previous version must be superseded, not overwritten'; end if;
+end $$;
+
+-- A's first acceptance is not final and does not reserve anything.
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select public.accept_swap_offer(current_setting('test.offer_id')::uuid) as first_accept;
+do $$
+declare s text; n integer;
+begin
+ select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
+ if s<>'countered' then raise exception 'One-sided acceptance must not finalize offer'; end if;
+ select count(*) into n from kala_private.swap_offer_listing_locks
+ where offer_id=current_setting('test.offer_id')::uuid;
+ if n<>0 then raise exception 'Listings must not lock after one-sided acceptance'; end if;
+end $$;
+
+-- B's acceptance completes the agreement and atomically reserves all three assets.
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select public.accept_swap_offer(current_setting('test.offer_id')::uuid) as second_accept;
+do $$
+declare s text; n integer;
+begin
+ select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
+ if s<>'accepted' then raise exception 'Two-sided acceptance must set accepted'; end if;
+ select count(*) into n from kala_private.swap_offer_listing_locks
+ where offer_id=current_setting('test.offer_id')::uuid;
+ if n<>3 then raise exception 'All three listings must be locked'; end if;
+ select count(*) into n from public.listings
+ where id in ('11111111-1111-4111-8111-111111111111',
+              '22222222-2222-4222-8222-222222222222',
+              '33333333-3333-4333-8333-333333333333')
+   and status='reserved';
+ if n<>3 then raise exception 'All three listings must become reserved'; end if;
+end $$;
+
+-- Completion requires both independent confirmations; only the second closes it.
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select public.complete_swap_offer(current_setting('test.offer_id')::uuid);
+do $$
+declare s text;
+begin
+ select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
+ if s<>'accepted' then raise exception 'One completion confirmation must not close the trade'; end if;
+end $$;
+
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select public.complete_swap_offer(current_setting('test.offer_id')::uuid);
+do $$
+declare s text; n integer;
+begin
+ select status into s from public.swap_offers where id=current_setting('test.offer_id')::uuid;
+ if s<>'completed' then raise exception 'Two confirmations must complete the trade'; end if;
+ select count(*) into n from kala_private.swap_offer_listing_locks
+ where offer_id=current_setting('test.offer_id')::uuid;
+ if n<>0 then raise exception 'Completion must release all listing locks'; end if;
+ select count(*) into n from public.listings
+ where id in ('11111111-1111-4111-8111-111111111111',
+              '22222222-2222-4222-8222-222222222222',
+              '33333333-3333-4333-8333-333333333333')
+   and status='completed';
+ if n<>3 then raise exception 'All involved listings must become completed'; end if;
+end $$;
+
+-- User C, who is not a party, cannot read the offer or its children.
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+do $$
+declare n integer;
+begin
+ select count(*) into n from public.swap_offers
+ where id=current_setting('test.offer_id')::uuid;
+ if n<>0 then raise exception 'Unrelated user can read an offer'; end if;
+ select count(*) into n from public.swap_offer_versions v
+ where v.offer_id=current_setting('test.offer_id')::uuid;
+ if n<>0 then raise exception 'Unrelated user can read offer versions'; end if;
+end $$;
+
+reset session authorization;
+select 'Barter offer engine SQL integration tests passed.' as result;
