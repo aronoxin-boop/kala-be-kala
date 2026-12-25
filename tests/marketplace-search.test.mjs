@@ -195,6 +195,9 @@ test("saves an ad from its card and shows it in the saved list", async () => {
   const card = list.children[0];
   const saveButton = card.children[card.children.length - 1];
   assert.equal(saveButton.textContent, "♡ ذخیره آگهی");
+  assert.equal(saveButton.dataset.saveAd, "17");
+  assert.equal(saveButton.closest("[data-save-ad]"), saveButton);
+  assert.equal(list.contains(saveButton), true);
   list.emit("click", { target: saveButton });
   assert.equal(card.children[card.children.length - 1].textContent, "♥ ذخیره‌شده");
   assert.match(savedButton.textContent, /1/);
