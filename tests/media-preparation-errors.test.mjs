@@ -5,6 +5,7 @@ import { getMediaPreparationErrorMessage } from "../src/features/media/preparati
 test("maps browser storage quota errors to actionable Persian guidance", () => {
   const error = new DOMException("quota exceeded", "QuotaExceededError");
   assert.match(getMediaPreparationErrorMessage(error), /فضای ذخیره‌سازی/);
+  assert.match(getMediaPreparationErrorMessage("The quota has been exceeded."), /فضای ذخیره‌سازی/);
 });
 
 test("maps memory allocation failures without exposing runtime details", () => {
