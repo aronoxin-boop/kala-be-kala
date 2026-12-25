@@ -3,7 +3,8 @@
  * listing validation/controller. This is a pure DOM adapter: it does not save,
  * upload, publish, or read identity from the browser.
  */
-import { getCategorySlug, readCategoryAttributeValues } from "./category-attribute-form.js";
+import { readCategoryAttributeValues } from "./category-attribute-form.js";
+import { getCategorySlug } from "../features/listings/category-attributes.js";
 
 export function serializeListingForm(form) {
   if (!form || typeof form.querySelector !== "function"
