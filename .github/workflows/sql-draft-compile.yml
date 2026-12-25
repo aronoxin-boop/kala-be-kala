@@ -128,6 +128,11 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/barter-offer-engine.sql
+      - name: Verify competing barter offers cannot reserve the same listing
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          bash scripts/sql-test/barter-offer-concurrency.sh
       - name: Compile database draft
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
