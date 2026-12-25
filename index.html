@@ -412,11 +412,17 @@ textarea {
           fallback.textContent='پیش‌نمایش این فایل در مرورگر پشتیبانی نمی‌شود؛ فایل اصلی برای پردازش نهایی نگه داشته نشده است.';
           item.replaceChildren(fallback,document.createTextNode(status.sourceName));
         },{once:true});
-        const label=status.status==='converted'?'تصویر تبدیل و آماده شد':status.status==='video_ready'?'ویدئو انتخاب شد':'تصویر آماده است';
-        item.append(media,document.createTextNode(status.sourceName+' — '+label));preview.appendChild(item);
+        const label=status.status==='converted'?'تصویر تبدیل و آماده شد':status.status==='video_ready'?'ویدئو آماده است':status.status==='conversion_required'?'ویدئو نیازمند تبدیل به MP4 است':'تصویر آماده است';
+        item.append(media,document.createTextNode(status.sourceName+' — '+label));
+        if(status.status==='conversion_required'){
+          const note=document.createElement('p');note.className='media-preview-fallback';
+          note.textContent='برای بارگذاری در نسخه فعلی، این ویدئو را با حفظ کیفیت به MP4 (کدک H.264) تبدیل کن.';
+          item.append(note);
+        }
+        preview.appendChild(item);
       }
       if(!preparation.ready){
-        const message='حداقل یک تصویر در این مرورگر قابل تبدیل نیست؛ برای ادامه آن را به JPG یا PNG تبدیل و دوباره انتخاب کن.';
+        const message='برخی فایل‌ها هنوز برای بارگذاری آماده نیستند؛ تصاویر را به JPG/PNG و ویدئوها را به MP4 با کدک H.264 تبدیل و دوباره انتخاب کن.';
         field.setCustomValidity(message);
         field.setAttribute('aria-invalid','true');
         addText(preview,'p','media-preview-fallback',message);
