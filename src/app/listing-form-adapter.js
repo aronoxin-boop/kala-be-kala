@@ -6,7 +6,7 @@
 import { readCategoryAttributeValues } from "./category-attribute-form.js";
 import { getCategorySlug } from "../features/listings/category-attributes.js";
 
-export function serializeListingForm(form) {
+export function serializeListingForm(form, options = {}) {
   if (!form || typeof form.querySelector !== "function"
     || typeof form.querySelectorAll !== "function") {
     throw new TypeError("A listing form element is required.");
@@ -39,6 +39,6 @@ export function serializeListingForm(form) {
     description: read("#adDescription"),
     cashDirection: direction,
     cashAmount: direction === "none" ? null : amount,
-    files: Object.freeze(Array.from(mediaField.files ?? [])),
+    files: Object.freeze(Array.from(options.files ?? mediaField.files ?? [])),
   });
 }
