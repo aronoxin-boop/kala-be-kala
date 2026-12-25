@@ -27,12 +27,12 @@ insert into public.listings(
  ('b2000000-0000-4000-8000-000000000002',
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='vehicles'),
-  'آگهی آزمایشی گزارش ب','خودرو','توضیح آزمایشی ب',
+  'کفش زنانه در برابر کفش مردانه','کفش زنانه','کفش سالم همراه جعبه/کارتن؛ معاوضه با کفش مردانه.',
   'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
  ('b2000000-0000-4000-8000-000000000003',
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='vehicles'),
-  'آگهی آزمایشی گزارش ج','خودرو','توضیح آزمایشی ج',
+  'آگهی نیازمند بررسی انسانی','کالای متفرقه','شرح آزمایشی آگهی برای بررسی انسانی.',
   'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
  ('b2000000-0000-4000-8000-000000000004',
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
@@ -74,7 +74,7 @@ select set_config('request.jwt.claims',
  '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select set_config('test.listing_report_id',
  public.submit_content_report(
-  'listing','b2000000-0000-4000-8000-000000000002','sexualized_listing',
+  'listing','b2000000-0000-4000-8000-000000000003','sexualized_listing',
   'گزارش آزمایشی؛ نیازمند بررسی زمینه و متن'
  )::text,false);
 select set_config('test.listing_report_duplicate',
@@ -96,8 +96,12 @@ begin
   if n<>1 or s<>'pending' or p<>'high' then
     raise exception 'Sexualized listing report did not enter the high-priority review queue';
   end if;
-  if (select status from public.listings where id='b2000000-0000-4000-8000-000000000002')<>'active' then
+  if (select status from public.listings where id='b2000000-0000-4000-8000-000000000003')<>'active' then
     raise exception 'A report alone must not automatically hide a listing';
+  end if;
+  if (select status from public.listings where id='b2000000-0000-4000-8000-000000000002')<>'active'
+     or (select title from public.listings where id='b2000000-0000-4000-8000-000000000002')<>'کفش زنانه در برابر کفش مردانه' then
+    raise exception 'A normal shoe-for-shoe exchange with a box must not be automatically flagged';
   end if;
 end $$;
 
@@ -243,8 +247,8 @@ select public.resolve_content_report(
 );
 do $$
 begin
-  if (select status from public.listings where id='b2000000-0000-4000-8000-000000000002')<>'paused' then
-    raise exception 'Moderator hide_listing action did not pause the listing';
+  if (select status from public.listings where id='b2000000-0000-4000-8000-000000000003')<>'paused' then
+    raise exception 'Moderator hide_listing action did not pause the reported listing';
   end if;
 end $$;
 
