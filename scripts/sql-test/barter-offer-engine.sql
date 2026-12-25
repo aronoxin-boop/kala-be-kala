@@ -19,11 +19,11 @@ on conflict (id) do nothing;
 insert into public.listings (
  id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at
 ) values
- ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+ ('44444444-4444-4444-8444-444444444444','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   (select id from public.categories where slug='vehicles'),'خودرو الف','خودرو','شرح کافی برای تست','خوزستان','اهواز','active',pg_catalog.now()),
- ('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+ ('55555555-5555-4555-8555-555555555555','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='real-estate'),'زمین ب','زمین','شرح کافی برای تست','خوزستان','مسجدسلیمان','active',pg_catalog.now()),
- ('33333333-3333-4333-8333-333333333333','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+ ('66666666-6666-4666-8666-666666666666','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='agriculture-industry'),'تجهیزات ب','تجهیزات','شرح کافی برای تست','خوزستان','لالی','active',pg_catalog.now())
 on conflict (id) do nothing;
 
@@ -45,13 +45,11 @@ end $$;
 -- A creates a two-sided offer with explicit cash direction.
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
-select auth.uid() as test_auth_uid;
-select id,owner_id,status,published_at,expires_at,deleted_at from public.listings where id='22222222-2222-4222-8222-222222222222';
 select public.submit_swap_offer(
- '22222222-2222-4222-8222-222222222222',
+ '55555555-5555-4555-8555-555555555555',
  null,
- '[{"listing_id":"11111111-1111-4111-8111-111111111111","giver":"proposer"},
-   {"listing_id":"22222222-2222-4222-8222-222222222222","giver":"recipient"}]'::jsonb,
+ '[{"listing_id":"44444444-4444-4444-8444-444444444444","giver":"proposer"},
+   {"listing_id":"55555555-5555-4555-8555-555555555555","giver":"recipient"}]'::jsonb,
  '{"payer_side":"proposer","amount_minor":250000000}'::jsonb,
  pg_catalog.now()+interval '2 days'
 ) as offer_id \gset
@@ -84,9 +82,9 @@ select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 select public.submit_swap_offer(
  null,
  current_setting('test.offer_id')::uuid,
- '[{"listing_id":"11111111-1111-4111-8111-111111111111","giver":"proposer"},
-   {"listing_id":"22222222-2222-4222-8222-222222222222","giver":"recipient"},
-   {"listing_id":"33333333-3333-4333-8333-333333333333","giver":"recipient"}]'::jsonb,
+ '[{"listing_id":"44444444-4444-4444-8444-444444444444","giver":"proposer"},
+   {"listing_id":"55555555-5555-4555-8555-555555555555","giver":"recipient"},
+   {"listing_id":"66666666-6666-4666-8666-666666666666","giver":"recipient"}]'::jsonb,
  null,
  pg_catalog.now()+interval '1 day'
 );
@@ -131,9 +129,9 @@ begin
  where offer_id=current_setting('test.offer_id')::uuid;
  if n<>3 then raise exception 'All three listings must be locked'; end if;
  select count(*) into n from public.listings
- where id in ('11111111-1111-4111-8111-111111111111',
-              '22222222-2222-4222-8222-222222222222',
-              '33333333-3333-4333-8333-333333333333')
+ where id in ('44444444-4444-4444-8444-444444444444',
+              '55555555-5555-4555-8555-555555555555',
+              '66666666-6666-4666-8666-666666666666')
    and status='reserved';
  if n<>3 then raise exception 'All three listings must become reserved'; end if;
 end $$;
@@ -163,9 +161,9 @@ begin
  where offer_id=current_setting('test.offer_id')::uuid;
  if n<>0 then raise exception 'Completion must release all listing locks'; end if;
  select count(*) into n from public.listings
- where id in ('11111111-1111-4111-8111-111111111111',
-              '22222222-2222-4222-8222-222222222222',
-              '33333333-3333-4333-8333-333333333333')
+ where id in ('44444444-4444-4444-8444-444444444444',
+              '55555555-5555-4555-8555-555555555555',
+              '66666666-6666-4666-8666-666666666666')
    and status='completed';
  if n<>3 then raise exception 'All involved listings must become completed'; end if;
 end $$;
