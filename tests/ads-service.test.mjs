@@ -20,6 +20,10 @@ test("lists only active ads with a bounded page size and offset", async () => {
   assert.deepEqual(result, rows);
   assert.deepEqual(calls.find(([name]) => name === "from"), ["from", "ads"]);
   assert.deepEqual(calls.find(([name]) => name === "eq"), ["eq", "status", "active"]);
+  assert.deepEqual(calls.filter(([name]) => name === "order"), [
+    ["order", "created_at", { ascending: false }],
+    ["order", "id", { ascending: false }],
+  ]);
   assert.deepEqual(calls.find(([name]) => name === "range"), ["range", 120, 219]);
 });
 
