@@ -23,7 +23,7 @@ export function createAdsService(client) {
   return Object.freeze({
     async listByIds(ids = []) {
       const safeIds = Array.isArray(ids)
-        ? [...new Set(ids.map((id) => String(id).trim()).filter((id) => id.length > 0 && id.length <= 80))].slice(0, 200)
+        ? [...new Set(ids.filter((id) => id !== null && id !== undefined).map((id) => String(id).trim()).filter((id) => id.length > 0 && id.length <= 80))].slice(0, 200)
         : [];
       if (safeIds.length === 0) return [];
       const { data, error } = await client
