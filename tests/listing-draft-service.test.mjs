@@ -122,3 +122,17 @@ test("fails closed when media files are supplied outside the coordinated upload 
   assert.equal(calls.auth, 0);
   assert.equal(calls.rpc.length, 0);
 });
+
+test("fails closed instead of silently dropping category-specific attributes", async () => {
+  const { client, calls } = makeClient();
+  await assert.rejects(
+    createListingDraftService(client).createDraft({
+      ...draft,
+      category: "خودرو",
+      categoryAttributes: { make: "پژو", year: 1398 },
+    }),
+    /ذخیره مشخصات اختصاصی دسته‌بندی هنوز فعال نشده است/,
+  );
+  assert.equal(calls.auth, 0);
+  assert.equal(calls.rpc.length, 0);
+});
