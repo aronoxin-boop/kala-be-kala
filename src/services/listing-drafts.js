@@ -6,16 +6,7 @@
  * separately and never accepts owner_id or a publication status from callers.
  */
 import { validateListingDraft } from "../features/listings/validation.js";
-
-const CATEGORY_SLUGS = Object.freeze({
-  "ملک و زمین": "real-estate",
-  "خودرو": "vehicles",
-  "موبایل و دیجیتال": "digital",
-  "لوازم منزل": "home-appliances",
-  "کشاورزی و صنعتی": "agriculture-industry",
-  "مغازه و کسب‌وکار": "business",
-  "سایر کالاها": "other",
-});
+import { getCategorySlug } from "../features/listings/category-attributes.js";
 
 export function createListingDraftService(client) {
   if (!client || typeof client.rpc !== "function" || typeof client.auth?.getUser !== "function") {
@@ -33,6 +24,10 @@ export function createListingDraftService(client) {
 
       // Never silently discard selected media: uploads are not yet wired to this
       // draft transaction, so fail closed until the reservation/finalization flow exists.
+      if (Object.keys(validation.value.categoryAttributes ?? {}).length > 0) {
+        throw new Error("ذخیره مشخصات اختصاصی دسته‌بندی هنوز در مسیر امن پایگاه داده فعال نشده است؛ فعلاً این فیلدها را خالی بگذار.");
+      }
+
       if (validation.value.files.length > 0) {
         throw new Error("آپلود عکس و ویدئو هنوز فعال نشده است؛ فایل‌ها را حذف کن و بعداً دوباره تلاش کن.");
       }
@@ -48,7 +43,7 @@ export function createListingDraftService(client) {
 
       const { data, error } = await client.rpc("create_listing_draft", {
         p_title: value.title,
-        p_category_slug: CATEGORY_SLUGS[value.category],
+        p_category_slug: getCategorySlug(value.category),
         p_province: value.province,
         p_city: value.city,
         p_offered_item: value.offeredItem,
