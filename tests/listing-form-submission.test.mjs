@@ -89,3 +89,20 @@ test("does not convert submission controller failures into successful results", 
   });
   await assert.rejects(bridge.submit(makeForm()), error => error === failure);
 });
+
+test("does not expose raw form serialization errors through user-facing state", async () => {
+  const states = [];
+  const failure = new Error("sensitive parser detail");
+  const bridge = createListingFormSubmission({
+    controller: { async submit() { throw new Error("must not submit"); } },
+    onState: state => states.push(state),
+  });
+  const result = await bridge.submit({
+    querySelector() { throw failure; },
+    querySelectorAll() { return []; },
+  });
+  assert.equal(result.error, failure);
+  assert.equal(states[0].status, "invalid");
+  assert.doesNotMatch(JSON.stringify(states), /sensitive parser detail/);
+  assert.equal(Object.hasOwn(states[0], "error"), false);
+});
