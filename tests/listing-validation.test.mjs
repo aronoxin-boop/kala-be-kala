@@ -35,6 +35,9 @@ test("requires a positive safe integer for cash difference", () => {
   assert.equal(validateListingDraft({ ...validDraft, cashDirection: "pay", cashAmount: 0 }).valid, false);
   assert.equal(validateListingDraft({ ...validDraft, cashDirection: "receive", cashAmount: 125000 }).valid, true);
   assert.equal(validateListingDraft({ ...validDraft, cashDirection: "pay", cashAmount: 1.5 }).valid, false);
+  assert.equal(validateListingDraft({ ...validDraft, cashDirection: "pay", cashAmount: "0x10" }).valid, false);
+  assert.equal(validateListingDraft({ ...validDraft, cashDirection: "pay", cashAmount: "1e3" }).valid, false);
+  assert.equal(validateListingDraft({ ...validDraft, cashDirection: "pay", cashAmount: "125000" }).valid, true);
 });
 
 test("enforces file count, MIME type and per-file size", () => {
