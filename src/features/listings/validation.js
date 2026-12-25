@@ -8,9 +8,15 @@ export const LISTING_CATEGORIES = Object.freeze([
   "سایر کالاها",
 ]);
 
+import {
+  MAX_MEDIA_FILE_BYTES,
+  MAX_MEDIA_FILES,
+  validateMediaFiles as preflightMediaFiles,
+} from "../media/validation.js";
+
 export const MEDIA_LIMITS = Object.freeze({
-  maxFiles: 8,
-  maxBytesPerFile: 50 * 1024 * 1024,
+  maxFiles: MAX_MEDIA_FILES,
+  maxBytesPerFile: MAX_MEDIA_FILE_BYTES,
   acceptedTypes: Object.freeze([
     "image/jpeg",
     "image/png",
@@ -23,23 +29,18 @@ export const MEDIA_LIMITS = Object.freeze({
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
 
 export function validateMediaFiles(files = []) {
-  const list = Array.from(files ?? []);
+  const result = preflightMediaFiles(files);
   const errors = [];
 
-  if (list.length > MEDIA_LIMITS.maxFiles) {
+  if (result.code === "too_many_files") {
     errors.push("حداکثر ۸ فایل برای هر آگهی مجاز است.");
+  } else if (result.code === "unsupported_file") {
+    errors.push("فرمت یا حجم یکی از فایل‌ها پشتیبانی نمی‌شود؛ فرمت‌های مجاز JPG، PNG، WebP، MP4 و WebM و حداکثر حجم هر فایل ۵۰ مگابایت است.");
+  } else if (result.code === "invalid_input") {
+    errors.push("فهرست فایل‌های انتخاب‌شده معتبر نیست.");
   }
 
-  list.forEach((file, index) => {
-    if (!MEDIA_LIMITS.acceptedTypes.includes(file?.type)) {
-      errors.push(`فرمت فایل شماره ${index + 1} پشتیبانی نمی‌شود.`);
-    }
-    if (!Number.isFinite(file?.size) || file.size <= 0 || file.size > MEDIA_LIMITS.maxBytesPerFile) {
-      errors.push(`حجم فایل شماره ${index + 1} باید بیشتر از صفر و حداکثر ۵۰ مگابایت باشد.`);
-    }
-  });
-
-  return { valid: errors.length === 0, errors, files: list };
+  return { valid: result.valid, errors, files: result.files };
 }
 
 export function validateListingDraft(input = {}) {
