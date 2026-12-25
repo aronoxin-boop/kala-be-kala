@@ -186,20 +186,20 @@ select set_config('test.withdraw_offer_id', :'offer_id', false);
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
-do $
+do $$
 begin
   begin
     perform public.withdraw_swap_offer(current_setting('test.withdraw_offer_id')::uuid);
     raise exception 'Recipient unexpectedly withdrew the proposer-owned offer';
   exception when sqlstate '22023' then null;
   end;
-end $;
+end $$;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select public.withdraw_swap_offer(current_setting('test.withdraw_offer_id')::uuid);
 reset session authorization;
-do $
+do $$
 declare s text; v text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.withdraw_offer_id')::uuid;
@@ -208,7 +208,7 @@ begin
  if s<>'withdrawn' or v<>'withdrawn' or n<>0 then
    raise exception 'Withdrawal did not close the open proposal cleanly';
  end if;
-end $;
+end $$;
 
 -- Only the non-creator party may reject the current open version.
 set session authorization authenticated;
@@ -225,7 +225,7 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select public.reject_swap_offer(current_setting('test.reject_offer_id')::uuid);
 reset session authorization;
-do $
+do $$
 declare s text; v text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.reject_offer_id')::uuid;
@@ -234,7 +234,7 @@ begin
  if s<>'rejected' or v<>'rejected' or n<>0 then
    raise exception 'Rejection did not close the open proposal cleanly';
  end if;
-end $;
+end $$;
 
 -- User C, who is not a party, cannot read the offer or its children.
 reset session authorization;
