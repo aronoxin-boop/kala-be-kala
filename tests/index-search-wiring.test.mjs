@@ -26,3 +26,12 @@ test("city search UI explicitly supports smaller cities", async () => {
   assert.match(html, /id="cityFilter" type="search"/);
   assert.match(html, /شهرهای کوچک/);
 });
+
+test("listing form mounts dynamic category-specific fields and retains drafts per category", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="categoryAttributesFields"/);
+  assert.match(html, /mountCategoryAttributeFields\(\{container:document\.getElementById\('categoryAttributesFields'\),categorySelect:document\.getElementById\('adCategory'\)\}\)/);
+  assert.match(html, /categoryAttributeForm\.reset\(\)/);
+  assert.match(html, /data-category-attribute/);
+  assert.match(html, /getCategoryAttributes\(categorySlug\)/);
+});
