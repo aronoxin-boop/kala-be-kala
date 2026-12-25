@@ -9,10 +9,27 @@ function appendText(parent, tag, className, value) {
   return node;
 }
 
+const CATEGORY_SLUGS = Object.freeze({
+  "ملک و زمین": "real-estate",
+  "خودرو": "vehicles",
+  "موبایل و دیجیتال": "digital",
+  "لوازم منزل": "home-appliances",
+  "کشاورزی و صنعتی": "agriculture-industry",
+  "مغازه و کسب‌وکار": "business",
+  "سایر کالاها": "other",
+});
+
+function categoryMatches(adCategory, selectedCategory) {
+  if (!selectedCategory) return true;
+  const selectedSlug = CATEGORY_SLUGS[selectedCategory] ?? selectedCategory;
+  const adValue = String(adCategory ?? "");
+  return adValue === selectedCategory || adValue === selectedSlug;
+}
+
 function renderCards(container, ads, query, category) {
   const normalizedQuery = normalizeSearchText(query);
   const visible = ads.filter((ad) => {
-    if (category && ad.category !== category) return false;
+    if (!categoryMatches(ad.category, category)) return false;
     const searchable = [
       ad.title, ad.description, ad.category, ad.city,
       ad.province, ad.offered_item, ad.wanted_items,
