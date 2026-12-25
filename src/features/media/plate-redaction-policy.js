@@ -8,8 +8,8 @@ export const REDACTED_MEDIA_STATUS = "ready_redacted";
  * Non-vehicle categories retain the existing media-delivery behavior.
  */
 export function canDeliverPublicListingMedia(
-  categorySlug: unknown,
-  redactionStatus: unknown = null,
+  categorySlug,
+  redactionStatus = null,
 ): boolean {
   if (typeof categorySlug !== "string" || categorySlug.length === 0) return false;
   if (categorySlug !== VEHICLE_CATEGORY_SLUG) return true;
