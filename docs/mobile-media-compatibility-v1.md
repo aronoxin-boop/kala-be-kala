@@ -28,11 +28,11 @@ The source-format list is intentionally broader than the currently uploadable se
 ## Implemented groundwork
 
 - The browser preflight allowlist recognizes the source formats above.
-- `normalizeImageForUpload` provides a dependency-free browser-native conversion path for still images when the browser can decode the source.
-- Non-canonical still images are converted to WebP where supported, with JPEG fallback; the derivative is dimension-capped at 3000 px on its longest side.
-- Canvas re-encoding drops source metadata such as EXIF GPS fields from the derivative. The original source is not uploaded by this helper.
+- `normalizeImageForUpload` provides a dependency-free browser-native re-encoding path for all still images when the browser can decode the source; even canonical JPEG/PNG/WebP are re-encoded to strip source metadata.
+- All still images are converted to WebP where supported, with JPEG fallback; the derivative is dimension-capped at 3000 px on its longest side. Transparent pixels are flattened onto white only when JPEG fallback is required.
+- Canvas re-encoding drops source metadata such as EXIF GPS fields from every derivative. The original source is not uploaded by this helper.
 - The decoder is closed after use, and unsupported browser decoders fail closed with a specific error.
-- Unit tests cover canonical pass-through, HEIC/AVIF conversion, WebP-to-JPEG fallback, unsupported decoder, oversized decoded dimensions, and video rejection by the still-image converter.
+- Unit tests cover metadata-stripping re-encoding for canonical formats, HEIC/AVIF conversion, WebP-to-JPEG fallback, unsupported decoder, oversized decoded dimensions, and video rejection by the still-image converter.
 
 ## Explicit limitations
 
