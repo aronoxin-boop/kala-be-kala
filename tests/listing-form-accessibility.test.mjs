@@ -31,3 +31,14 @@ test("each submit clears stale field errors and announces serialization failures
   assert.match(html, /form\.querySelectorAll\('input,select,textarea'\)\.forEach\(field=>\{field\.setCustomValidity\(''\);field\.removeAttribute\('aria-invalid'\);\}\);\s*let input;/);
   assert.match(html, /catch\(error\)\s*\{[\s\S]*?message\.setAttribute\('role','alert'\);message\.setAttribute\('aria-live','assertive'\);message\.textContent='فرم کامل بارگذاری نشده/);
 });
+
+test("invalid media selection is announced and clears its field error after a valid selection", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /field\.setCustomValidity\(result\.errors\.join\(' '\)\)/);
+  assert.match(html, /field\.setAttribute\('aria-invalid','true'\)/);
+  assert.match(html, /preview\.setAttribute\('role','alert'\)/);
+  assert.match(html, /preview\.setAttribute\('aria-live','assertive'\)/);
+  assert.match(html, /field\.removeAttribute\('aria-invalid'\)/);
+  assert.match(html, /preview\.setAttribute\('role','status'\)/);
+  assert.match(html, /preview\.setAttribute\('aria-live','polite'\)/);
+});
