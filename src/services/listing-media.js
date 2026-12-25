@@ -48,7 +48,7 @@ function validListingId(value) {
 export function createListingMediaService(client) {
   requireClient(client);
   return Object.freeze({
-    async uploadForDraft({ listingId, files, startOrder = 0 }) {
+    async uploadForDraft({ listingId, files, startOrder = 0, onProgress }) {
       if (!validListingId(listingId)) throw new TypeError("شناسه پیش‌نویس معتبر نیست.");
       if (!Number.isInteger(startOrder) || startOrder < 0 || startOrder > 7) {
         throw new TypeError("ترتیب رسانه معتبر نیست.");
@@ -96,6 +96,18 @@ export function createListingMediaService(client) {
           throw new Error("پاسخ تأیید نهایی رسانه معتبر نیست.");
         }
         completed.push(finalized.mediaId);
+        if (typeof onProgress === "function") {
+          try {
+            onProgress(Object.freeze({
+              completedCount: completed.length,
+              totalCount: validation.files.length,
+              sortOrder: startOrder + index,
+              mediaId: finalized.mediaId,
+            }));
+          } catch {
+            // A presentation callback must never interrupt a successful upload.
+          }
+        }
         } catch (cause) {
           const error = new Error(cause?.message || "بارگذاری یکی از رسانه‌ها کامل نشد.");
           error.cause = cause;
