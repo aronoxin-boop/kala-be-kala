@@ -261,7 +261,7 @@ select public.accept_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 reset session authorization;
-do $
+do $$
 declare s text; n integer; e integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.cancel_offer_id')::uuid;
@@ -274,7 +274,7 @@ begin
  where offer_id=current_setting('test.cancel_offer_id')::uuid
    and details->>'cancellation_state'='awaiting_other_party';
  if e<>1 then raise exception 'Repeated cancellation clicks must not duplicate audit events'; end if;
-end $;
+end $$;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
