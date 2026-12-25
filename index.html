@@ -79,6 +79,9 @@ textarea {
     .media-item{border:1px solid #e5eeeb;border-radius:12px;padding:7px;overflow:hidden;font-size:11px;color:#526b68}
     .media-item img,.media-item video{width:100%;height:90px;object-fit:cover;border-radius:8px;background:#edf3f1}
     .draft-preview{margin-top:18px;padding:16px;border:1px dashed #79bda4;border-radius:12px;background:#f5fbf7}
+    .category-attributes{border:1px solid #e5eeeb;border-radius:14px;padding:14px;margin:18px 0 8px;min-width:0}
+    .category-attributes legend{font-weight:bold;color:#176b65;padding:0 6px}
+    .category-attributes .hint{margin:4px 0 10px}
     [hidden]{display:none!important}
     @media(max-width:560px){.form-grid{grid-template-columns:1fr}.panel{padding:17px;margin:22px 10px}}
   </style>
@@ -148,6 +151,7 @@ textarea {
       <div><label for="adCity">شهر یا شهر کوچک</label><input id="adCity" required maxlength="60" placeholder="مثلاً مسجدسلیمان، لالی، هفتکل یا شهر محل سکونت"></div>
     </div>
     <p class="hint">نام شهر را آزادانه وارد کن؛ لازم نیست حتماً مرکز استان یا شهر بزرگ باشد. فهرست محدود و اجباری نداریم.</p>
+    <div id="categoryAttributesFields" aria-live="polite" aria-relevant="additions text"></div>
     <label for="adOffered">چه دارایی‌ای برای معاوضه داری؟</label><input id="adOffered" required maxlength="160">
     <label>در عوض چه چیزهایی را می‌پذیری؟</label>
     <div id="wantedList" class="wanted-list"><div class="wanted-row"><input class="wanted-input" maxlength="160" required aria-label="خواسته اول معاوضه" placeholder="خواسته اول"><button type="button" class="remove-want" disabled aria-label="حذف خواسته">×</button></div></div>
@@ -179,6 +183,8 @@ textarea {
     import { createProfileBootstrapController } from './src/app/profile-bootstrap-controller.js';
     import { validateMediaFiles } from './src/features/media/validation.js';
     import { serializeListingForm } from './src/app/listing-form-adapter.js';
+    import { mountCategoryAttributeFields } from './src/app/category-attribute-form.js';
+    import { getCategoryAttributes } from './src/features/listings/category-attributes.js';
     import { validateListingDraft } from './src/features/listings/validation.js';
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
@@ -312,6 +318,7 @@ textarea {
       showState('فعلاً دریافت آگهی‌ها ممکن نیست؛ کمی بعد دوباره تلاش کن.');
     }
     document.getElementById('registerBtn').addEventListener('click',()=>{const section=document.getElementById('adFormSection');section.hidden=false;section.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('adTitle').focus({preventScroll:true});});
+    const categoryAttributeForm=mountCategoryAttributeFields({container:document.getElementById('categoryAttributesFields'),categorySelect:document.getElementById('adCategory')});
     const wantedList=document.getElementById('wantedList');
     function refreshRemove(){const rows=[...wantedList.querySelectorAll('.wanted-row')];rows.forEach(row=>row.querySelector('.remove-want').disabled=rows.length===1);const addButton=document.getElementById('addWantBtn');addButton.disabled=rows.length>=5;addButton.setAttribute('aria-disabled',String(rows.length>=5));addButton.title=rows.length>=5?'حداکثر ۵ خواسته مجاز است':'';}
     document.getElementById('addWantBtn').addEventListener('click',()=>{if(wantedList.children.length>=5)return;const row=document.createElement('div');row.className='wanted-row';const input=document.createElement('input');input.className='wanted-input';input.maxLength=160;input.required=true;input.setAttribute('aria-label','خواسته دیگر معاوضه');input.placeholder='خواسته دیگر';const remove=document.createElement('button');remove.type='button';remove.className='remove-want';remove.textContent='×';remove.setAttribute('aria-label','حذف خواسته');remove.addEventListener('click',()=>{row.remove();refreshRemove();clearStaleFormFeedback();});row.append(input,remove);wantedList.appendChild(row);refreshRemove();clearStaleFormFeedback();input.focus();});
@@ -344,7 +351,7 @@ textarea {
         item.append(media,document.createTextNode(file.name));preview.appendChild(item);
       }
     });
-    document.getElementById('clearDraftBtn').addEventListener('click',()=>{const form=document.getElementById('adForm');form.reset();form.querySelectorAll('input,select,textarea').forEach(field=>{field.setCustomValidity('');field.removeAttribute('aria-invalid');});[...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());document.getElementById('cashAmountWrap').hidden=true;document.getElementById('cashAmount').required=false;document.getElementById('mediaFiles').value='';mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];const mediaPreview=document.getElementById('mediaPreview');mediaPreview.replaceChildren();mediaPreview.setAttribute('role','status');mediaPreview.setAttribute('aria-live','polite');const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=true;const msg=document.getElementById('formMessage');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');msg.textContent='فرم پاک شد؛ می‌توانی آگهی تازه‌ای وارد کنی.';msg.style.cssText='color:#087f78;margin-top:15px';refreshRemove();});
+    document.getElementById('clearDraftBtn').addEventListener('click',()=>{const form=document.getElementById('adForm');form.reset();categoryAttributeForm.reset();form.querySelectorAll('input,select,textarea').forEach(field=>{field.setCustomValidity('');field.removeAttribute('aria-invalid');});[...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());document.getElementById('cashAmountWrap').hidden=true;document.getElementById('cashAmount').required=false;document.getElementById('mediaFiles').value='';mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];const mediaPreview=document.getElementById('mediaPreview');mediaPreview.replaceChildren();mediaPreview.setAttribute('role','status');mediaPreview.setAttribute('aria-live','polite');const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=true;const msg=document.getElementById('formMessage');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');msg.textContent='فرم پاک شد؛ می‌توانی آگهی تازه‌ای وارد کنی.';msg.style.cssText='color:#087f78;margin-top:15px';refreshRemove();});
     // Search filtering is already handled by the marketplace controller's input listener.
     const adForm=document.getElementById('adForm');
     function clearStaleFormFeedback(event){
@@ -389,7 +396,12 @@ textarea {
             field.setAttribute('aria-invalid','true');
           }
         }
-        const mediaErrors=validation.errors.media || [];
+        const attributeErrors=validation.errors.categoryAttributes || {};
+      for(const [attributeId,message] of Object.entries(attributeErrors)){
+        const field=form.querySelector(`[data-category-attribute="${attributeId}"]`);
+        if(field && typeof message==='string'){field.setCustomValidity(message);field.setAttribute('aria-invalid','true');}
+      }
+      const mediaErrors=validation.errors.media || [];
         if(mediaErrors.length) {
           const mediaField=document.getElementById('mediaFiles');
           mediaField.setCustomValidity(mediaErrors.join(' '));
@@ -398,7 +410,7 @@ textarea {
         const msg=document.getElementById('formMessage');
         msg.setAttribute('role','alert');
         msg.setAttribute('aria-live','assertive');
-        msg.textContent=[...Object.values(validation.errors).filter(x=>typeof x==='string'),...mediaErrors].join(' ');
+        msg.textContent=[...Object.values(validation.errors).filter(x=>typeof x==='string'),...Object.values(attributeErrors),...mediaErrors].join(' ');
         msg.style.cssText='color:#9a4545;margin-top:15px;font-weight:bold';
         form.reportValidity();
         return;
@@ -415,6 +427,14 @@ textarea {
       addText(preview,'p','','دارایی: '+data.offeredItem);
       addText(preview,'p','','خواسته‌ها: '+data.wants.join('، '));
       if(data.description)addText(preview,'p','',data.description);
+      const categorySlug=({ 'ملک و زمین':'real-estate','خودرو':'vehicles','موبایل و دیجیتال':'digital','لوازم منزل':'home-appliances','کشاورزی و صنعتی':'agriculture-industry','مغازه و کسب‌وکار':'business','سایر کالاها':'other' })[data.category] || '';
+      for(const definition of getCategoryAttributes(categorySlug)){
+        const value=data.categoryAttributes?.[definition.id];
+        if(value!==undefined){
+          const displayValue=definition.options?.find(option=>option.value===value)?.label ?? value;
+          addText(preview,'p','',`${definition.label}: ${displayValue}${definition.unit && definition.type==='number' ? ' '+definition.unit : ''}`);
+        }
+      }
       addText(preview,'p','','موقعیت: '+data.city+'، '+data.province);
       addText(preview,'p','','مابه‌التفاوت: '+cash);
       if(data.files.length)addText(preview,'p','','فایل‌های انتخاب‌شده: '+data.files.length+' مورد ('+data.files.map(file=>file.name).join('، ')+')');
@@ -423,7 +443,7 @@ textarea {
       msg.style.cssText='color:#087f78;margin-top:15px;font-weight:bold';
       preview.scrollIntoView({behavior:'smooth',block:'nearest'});
     });
-    window.addEventListener('beforeunload',()=>{mediaUrls.forEach(URL.revokeObjectURL);stopWatchingAuth();marketplace?.destroy();authEntryView?.destroy();authEntryController?.dispose();});
+    window.addEventListener('beforeunload',()=>{mediaUrls.forEach(URL.revokeObjectURL);stopWatchingAuth();marketplace?.destroy();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
   </script>
 </body>
 </html>
