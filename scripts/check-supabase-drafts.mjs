@@ -169,7 +169,7 @@ console.log('Supabase draft static checks passed. These checks are textual guard
 const barterOffers = readFileSync(new URL('supabase/drafts/20261225000100_swap_offer_engine.sql', root), 'utf8');
 
 assert.match(barterOffers, /DRAFT ONLY/i, 'Barter offer SQL must remain draft-only');
-for (const table of ['swap_offers','swap_offer_versions','swap_offer_items','swap_offer_cash_terms','swap_offer_acceptances','swap_offer_events','swap_offer_completions']) {
+for (const table of ['swap_offers','swap_offer_versions','swap_offer_items','swap_offer_cash_terms','swap_offer_acceptances','swap_offer_events','swap_offer_completions','swap_offer_cancellations']) {
   assert.match(barterOffers, new RegExp('create table if not exists public\\.' + table + '\\b','i'), `Missing barter table: ${table}`);
 }
 assert.match(barterOffers, /create table if not exists kala_private[.]swap_offer_listing_locks/i, 'Active listing locks must remain in the private schema');
@@ -209,8 +209,16 @@ assert.match(barterOfferTest, /Unrelated user can read an offer/i, 'SQL test mus
 
 assert.match(barterOffers, /create or replace function kala_private[.]reject_swap_offer/i, 'Recipient-side rejection must be implemented');
 assert.match(barterOffers, /create or replace function kala_private[.]withdraw_swap_offer/i, 'Current-version creator withdrawal must be implemented');
+assert.match(barterOffers, /create or replace function kala_private[.]cancel_swap_offer/i, 'Accepted trade cancellation must require bilateral confirmation');
+assert.match(barterOffers, /swap_cancellations_party_read/i, 'Cancellation confirmations must be party-readable only');
+assert.match(barterOffers, /update public[.]listings[\\s\\S]*then 'archived'[\\s\\S]*else 'active'/i, 'Cancellation must restore eligible listings and archive expired/deleted ones');
+
 assert.match(barterOffers, /grant execute on function public[.]reject_swap_offer[\s\S]*to authenticated/i, 'Rejection RPC must be granted only to authenticated users');
 assert.match(barterOffers, /grant execute on function public[.]withdraw_swap_offer[\s\S]*to authenticated/i, 'Withdrawal RPC must be granted only to authenticated users');
 assert.match(barterOfferTest, /Withdrawal did not close the open proposal cleanly/i, 'SQL test must verify creator withdrawal');
 assert.match(barterOfferTest, /Rejection did not close the open proposal cleanly/i, 'SQL test must verify recipient rejection');
 assert.match(barterOfferTest, /Recipient unexpectedly withdrew the proposer-owned offer/i, 'SQL test must verify withdrawal authorization');
+assert.match(barterOfferTest, /One-sided cancellation must preserve accepted state and listing locks/i, 'SQL test must verify one-sided cancellation does not release assets');
+assert.match(barterOfferTest, /Bilateral cancellation must close the offer and release locks/i, 'SQL test must verify mutual cancellation');
+assert.match(barterOfferTest, /Bilateral cancellation must restore eligible listings/i, 'SQL test must verify listing restoration after mutual cancellation');
+
