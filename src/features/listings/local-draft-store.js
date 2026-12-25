@@ -75,6 +75,33 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
   });
 }
 
+function restoreDraftFields(fields) {
+  const text = value => typeof value === "string" ? value : "";
+  const wants = Array.isArray(fields.wants)
+    ? fields.wants.slice(0, 5).filter(value => typeof value === "string")
+    : [];
+  const rawAttributes = fields.categoryAttributes && typeof fields.categoryAttributes === "object"
+    && !Array.isArray(fields.categoryAttributes) ? fields.categoryAttributes : {};
+  const categoryAttributes = {};
+  for (const [key, value] of Object.entries(rawAttributes).slice(0, 40)) {
+    if (key.length <= 100 && ["string", "number", "boolean"].includes(typeof value)) {
+      categoryAttributes[key] = String(value);
+    }
+  }
+  return Object.freeze({
+    title: text(fields.title),
+    category: text(fields.category),
+    province: text(fields.province),
+    city: text(fields.city),
+    offeredItem: text(fields.offeredItem),
+    wants: Object.freeze(wants),
+    description: text(fields.description),
+    categoryAttributes: Object.freeze(categoryAttributes),
+    cashDirection: ["none", "pay", "receive"].includes(fields.cashDirection) ? fields.cashDirection : "none",
+    cashAmount: fields.cashAmount == null ? null : text(fields.cashAmount),
+  });
+}
+
 export function restoreLocalDraftRecord(record, options = {}) {
   const now = options.now ?? Date.now();
   const FileConstructor = options.FileConstructor ?? globalThis.File;
@@ -97,7 +124,7 @@ export function restoreLocalDraftRecord(record, options = {}) {
     });
     return Object.freeze({
       savedAt: record.savedAt,
-      fields: record.fields,
+      fields: restoreDraftFields(record.fields),
       media: Object.freeze(media),
     });
   } catch {
