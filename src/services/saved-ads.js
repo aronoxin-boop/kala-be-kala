@@ -21,8 +21,17 @@ function getDefaultStorage() {
   try { return globalThis.localStorage; } catch { return null; }
 }
 
-export function createSavedAdsStore(storage = getDefaultStorage()) {
+function getDefaultEventTarget() {
+  try { return globalThis.window; } catch { return null; }
+}
+
+export function createSavedAdsStore(
+  storage = getDefaultStorage(),
+  eventTarget = getDefaultEventTarget(),
+) {
   let memoryIds = [];
+  const listeners = new Set();
+
   const read = () => {
     if (!storage) return memoryIds.slice();
     try {
@@ -33,11 +42,26 @@ export function createSavedAdsStore(storage = getDefaultStorage()) {
       return memoryIds.slice();
     }
   };
+
+  const notify = () => {
+    const ids = read();
+    for (const listener of listeners) {
+      try { listener(ids.slice()); } catch { /* one subscriber must not break others */ }
+    }
+  };
+
+  const onStorage = (event) => {
+    if (event?.key !== STORAGE_KEY && event?.key !== null) return;
+    notify();
+  };
+
   const write = (ids) => {
     memoryIds = normalizeIds(ids);
     try { storage?.setItem(STORAGE_KEY, JSON.stringify(memoryIds)); } catch { /* private browsing/quota: keep session copy */ }
+    notify();
     return memoryIds.slice();
   };
+
   return Object.freeze({
     list: read,
     has(id) { return read().includes(String(id)); },
@@ -49,6 +73,15 @@ export function createSavedAdsStore(storage = getDefaultStorage()) {
     },
     retain(ids) { return write(ids); },
     clear() { return write([]); },
+    subscribe(listener) {
+      if (typeof listener !== "function") throw new TypeError("A saved ads listener is required.");
+      listeners.add(listener);
+      if (listeners.size === 1) eventTarget?.addEventListener?.("storage", onStorage);
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) eventTarget?.removeEventListener?.("storage", onStorage);
+      };
+    },
   });
 }
 
