@@ -481,6 +481,84 @@ begin
 end;
 $function$;
 
+create or replace function kala_private.reject_swap_offer(p_offer_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user uuid := auth.uid();
+  v_proposer uuid;
+  v_recipient uuid;
+  v_status text;
+  v_version_no integer;
+  v_expires timestamptz;
+  v_version_id uuid;
+  v_creator uuid;
+  v_version_expiry timestamptz;
+begin
+  if v_user is null then
+    raise exception using errcode='28000',message='Authentication required';
+  end if;
+  select o.proposer_id,o.recipient_id,o.status,o.current_version_no,o.expires_at,
+         v.id,v.created_by,v.response_expires_at
+    into v_proposer,v_recipient,v_status,v_version_no,v_expires,v_version_id,v_creator,v_version_expiry
+  from public.swap_offers o
+  join public.swap_offer_versions v
+    on v.offer_id=o.id and v.version_no=o.current_version_no and v.status='pending'
+  where o.id=p_offer_id
+  for update of o;
+  if not found or v_user not in (v_proposer,v_recipient)
+     or v_user=v_creator or v_status not in ('pending','countered')
+     or v_expires<=pg_catalog.now() or v_version_expiry<=pg_catalog.now() then
+    raise exception using errcode='22023',message='Offer cannot be rejected by this user';
+  end if;
+  update public.swap_offer_versions set status='rejected' where id=v_version_id;
+  update public.swap_offers set status='rejected',closed_at=pg_catalog.now(),updated_at=pg_catalog.now()
+    where id=p_offer_id;
+  insert into public.swap_offer_events(offer_id,version_id,actor_id,event_type)
+  values(p_offer_id,v_version_id,v_user,'rejected');
+end;
+$function$;
+
+create or replace function kala_private.withdraw_swap_offer(p_offer_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user uuid := auth.uid();
+  v_status text;
+  v_expires timestamptz;
+  v_version_id uuid;
+  v_creator uuid;
+  v_version_expiry timestamptz;
+begin
+  if v_user is null then
+    raise exception using errcode='28000',message='Authentication required';
+  end if;
+  select o.status,o.expires_at,v.id,v.created_by,v.response_expires_at
+    into v_status,v_expires,v_version_id,v_creator,v_version_expiry
+  from public.swap_offers o
+  join public.swap_offer_versions v
+    on v.offer_id=o.id and v.version_no=o.current_version_no and v.status='pending'
+  where o.id=p_offer_id
+    and (o.proposer_id=v_user or o.recipient_id=v_user)
+  for update of o;
+  if not found or v_creator<>v_user or v_status not in ('pending','countered')
+     or v_expires<=pg_catalog.now() or v_version_expiry<=pg_catalog.now() then
+    raise exception using errcode='22023',message='Offer cannot be withdrawn by this user';
+  end if;
+  update public.swap_offer_versions set status='withdrawn' where id=v_version_id;
+  update public.swap_offers set status='withdrawn',closed_at=pg_catalog.now(),updated_at=pg_catalog.now()
+    where id=p_offer_id;
+  insert into public.swap_offer_events(offer_id,version_id,actor_id,event_type)
+  values(p_offer_id,v_version_id,v_user,'withdrawn');
+end;
+$function$;
+
 create or replace function kala_private.complete_swap_offer(p_offer_id uuid)
 returns text
 language plpgsql
@@ -574,15 +652,15 @@ $function$;
 
 alter function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) owner to postgres;
 alter function kala_private.accept_swap_offer(uuid) owner to postgres;
-alter function kala_private.complete_swap_offer(uuid) owner to postgres;
+alter function kala_private.reject_swap_offer(uuid) owner to postgres;\nalter function kala_private.withdraw_swap_offer(uuid) owner to postgres;\nalter function kala_private.complete_swap_offer(uuid) owner to postgres;
 alter function kala_private.dispute_swap_offer(uuid) owner to postgres;
 revoke all on function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) from public,anon,authenticated;
 revoke all on function kala_private.accept_swap_offer(uuid) from public,anon,authenticated;
-revoke all on function kala_private.complete_swap_offer(uuid) from public,anon,authenticated;
+revoke all on function kala_private.reject_swap_offer(uuid) from public,anon,authenticated;\nrevoke all on function kala_private.withdraw_swap_offer(uuid) from public,anon,authenticated;\nrevoke all on function kala_private.complete_swap_offer(uuid) from public,anon,authenticated;
 revoke all on function kala_private.dispute_swap_offer(uuid) from public,anon,authenticated;
 grant execute on function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) to authenticated;
 grant execute on function kala_private.accept_swap_offer(uuid) to authenticated;
-grant execute on function kala_private.complete_swap_offer(uuid) to authenticated;
+grant execute on function kala_private.reject_swap_offer(uuid) to authenticated;\ngrant execute on function kala_private.withdraw_swap_offer(uuid) to authenticated;\ngrant execute on function kala_private.complete_swap_offer(uuid) to authenticated;
 grant execute on function kala_private.dispute_swap_offer(uuid) to authenticated;
 
 create or replace function public.submit_swap_offer(
@@ -614,6 +692,16 @@ revoke all on function public.accept_swap_offer(uuid) from public,anon,authentic
 grant execute on function public.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) to authenticated;
 grant execute on function public.accept_swap_offer(uuid) to authenticated;
 
+create or replace function public.reject_swap_offer(p_offer_id uuid)
+returns void
+language sql security invoker set search_path = ''
+as $function$ select kala_private.reject_swap_offer(p_offer_id); $function$;
+
+create or replace function public.withdraw_swap_offer(p_offer_id uuid)
+returns void
+language sql security invoker set search_path = ''
+as $function$ select kala_private.withdraw_swap_offer(p_offer_id); $function$;
+
 create or replace function public.complete_swap_offer(p_offer_id uuid)
 returns text
 language sql security invoker set search_path = ''
@@ -624,9 +712,9 @@ returns void
 language sql security invoker set search_path = ''
 as $function$ select kala_private.dispute_swap_offer(p_offer_id); $function$;
 
-revoke all on function public.complete_swap_offer(uuid) from public,anon,authenticated;
+revoke all on function public.reject_swap_offer(uuid) from public,anon,authenticated;\nrevoke all on function public.withdraw_swap_offer(uuid) from public,anon,authenticated;\nrevoke all on function public.complete_swap_offer(uuid) from public,anon,authenticated;
 revoke all on function public.dispute_swap_offer(uuid) from public,anon,authenticated;
-grant execute on function public.complete_swap_offer(uuid) to authenticated;
+grant execute on function public.reject_swap_offer(uuid) to authenticated;\ngrant execute on function public.withdraw_swap_offer(uuid) to authenticated;\ngrant execute on function public.complete_swap_offer(uuid) to authenticated;
 grant execute on function public.dispute_swap_offer(uuid) to authenticated;
 
 commit;
