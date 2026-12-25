@@ -14,7 +14,8 @@ export function getMediaPreparationErrorMessage(error) {
 
   if (name === "quotaexceedederror" || code === "22"
     || combined.includes("quota_exceeded") || combined.includes("quota exceeded")
-    || combined.includes("storage quota")) {
+    || combined.includes("storage quota") || combined.includes("quota has been exceeded")
+    || combined.includes("exceeded the quota")) {
     return STORAGE_MESSAGE;
   }
 
