@@ -138,3 +138,39 @@ test("if private upload fails, the draft remains unpublished and media can be re
   assert.equal(events.filter(event => event === "create_listing_draft").length, 1);
   assert.equal(events.filter(event => event === "reserve-listing-media-upload").length, 2);
 });
+
+test("concurrent double submission is rejected while the first draft request is in flight", async () => {
+  const events = [];
+  let releaseDraft;
+  const draftGate = new Promise(resolve => { releaseDraft = resolve; });
+  const listingService = {
+    async createDraft() {
+      events.push("createDraft");
+      await draftGate;
+      return listingId;
+    },
+  };
+  const mediaService = {
+    async uploadForDraft() { return []; },
+    async getDraftMediaProgress() { return null; },
+  };
+  const states = [];
+  const controller = createListingSubmissionController({
+    listingService,
+    mediaService,
+    onState: state => states.push(state),
+  });
+
+  const first = controller.submit({ ...input, files: [] });
+  const second = await controller.submit({ ...input, files: [] });
+  assert.deepEqual(second, { submitted: false, reason: "pending" });
+  assert.deepEqual(events, ["createDraft"]);
+
+  releaseDraft();
+  const firstResult = await first;
+  assert.equal(firstResult.submitted, true);
+  assert.equal(firstResult.draftId, listingId);
+  assert.deepEqual(events, ["createDraft"]);
+  assert.equal(states.at(-1).status, "saved");
+});
+
