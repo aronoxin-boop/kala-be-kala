@@ -92,3 +92,31 @@ test("does not publish an initial lookup result after stop", async () => {
   await tick();
   assert.deepEqual(states.map(x => x.status), ["loading"]);
 });
+
+test("an Auth event emitted during subscription wins over the initial user lookup", async () => {
+  const states = [];
+  let unsubscribeCalls = 0;
+  const stop = watchAuthSession({
+    onAuthStateChange(callback) {
+      callback("SIGNED_IN", { user: { id: "event-user" } });
+      return () => { unsubscribeCalls += 1; };
+    },
+    async getCurrentUser() { return { id: "stale-lookup-user" }; },
+  }, state => states.push(state));
+
+  await tick();
+  assert.deepEqual(states.map(state => state.status), ["loading", "signed-in"]);
+  assert.equal(states.at(-1).user.id, "event-user");
+  stop();
+  stop();
+  assert.equal(unsubscribeCalls, 1);
+});
+
+test("does not start an initial user lookup when subscription setup fails", () => {
+  let lookups = 0;
+  assert.throws(() => watchAuthSession({
+    onAuthStateChange() { throw new Error("subscription unavailable"); },
+    async getCurrentUser() { lookups += 1; return null; },
+  }, () => {}), /subscription unavailable/);
+  assert.equal(lookups, 0);
+});
