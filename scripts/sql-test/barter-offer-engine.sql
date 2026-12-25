@@ -43,7 +43,9 @@ begin
  if has_table_privilege('authenticated','public.swap_offers','INSERT')
     or has_table_privilege('authenticated','public.swap_offer_versions','INSERT')
     or has_table_privilege('authenticated','public.swap_offer_items','INSERT')
-    or has_table_privilege('authenticated','public.swap_offer_acceptances','INSERT') then
+    or has_table_privilege('authenticated','public.swap_offer_acceptances','INSERT')
+    or has_table_privilege('authenticated','public.swap_offer_completions','INSERT')
+    or has_table_privilege('authenticated','public.swap_offer_cancellations','INSERT') then
    raise exception 'authenticated unexpectedly has direct offer table INSERT';
  end if;
 end $$;
@@ -308,7 +310,11 @@ begin
  select count(*) into n from public.swap_offer_versions v
  where v.offer_id=current_setting('test.offer_id')::uuid;
  if n<>0 then raise exception 'Unrelated user can read offer versions'; end if;
-end $$;
+ select count(*) into n from public.swap_offer_cancellations
+ where version_id=(select id from public.swap_offer_versions
+   where offer_id=current_setting('test.cancel_offer_id')::uuid and version_no=1);
+ if n<>0 then raise exception 'Unrelated user can read cancellation confirmations'; end if;
+end $;
 
 reset session authorization;
 select 'Barter offer engine SQL integration tests passed.' as result;
