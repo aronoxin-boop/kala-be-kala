@@ -290,9 +290,9 @@ textarea {
         }
       });
       marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories')}});
-      marketplace.load().catch(error=>console.error('Marketplace read failed:',error));
+      marketplace.load().catch(()=>{});
     } catch (error) {
-      console.error('Marketplace initialization failed:',error);
+      // Keep raw initialization errors out of the browser console; show a safe message instead.
       showState('فعلاً دریافت آگهی‌ها ممکن نیست؛ کمی بعد دوباره تلاش کن.');
     }
     document.getElementById('registerBtn').addEventListener('click',()=>{const section=document.getElementById('adFormSection');section.hidden=false;section.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('adTitle').focus({preventScroll:true});});
@@ -318,7 +318,7 @@ textarea {
       }
     });
     document.getElementById('clearDraftBtn').addEventListener('click',()=>{const form=document.getElementById('adForm');form.reset();form.querySelectorAll('input,select,textarea').forEach(field=>field.setCustomValidity(''));[...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());document.getElementById('cashAmountWrap').hidden=true;document.getElementById('cashAmount').required=false;document.getElementById('mediaFiles').value='';mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];document.getElementById('mediaPreview').replaceChildren();const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=true;const msg=document.getElementById('formMessage');msg.textContent='فرم پاک شد؛ می‌توانی آگهی تازه‌ای وارد کنی.';msg.style.cssText='color:#087f78;margin-top:15px';refreshRemove();});
-    document.getElementById('searchInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();renderAds();}});
+    // Search filtering is already handled by the marketplace controller's input listener.
     const adForm=document.getElementById('adForm');
     adForm.addEventListener('input',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
     adForm.addEventListener('change',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
@@ -330,7 +330,7 @@ textarea {
       try {
         input=serializeListingForm(form);
       } catch(error) {
-        console.error('Listing form serialization failed:',error);
+        // Serialization details may contain user-entered values; keep them out of logs.
         document.getElementById('formMessage').textContent='فرم کامل بارگذاری نشده؛ صفحه را تازه‌سازی کن و دوباره تلاش کن.';
         return;
       }
