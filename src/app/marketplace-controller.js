@@ -31,12 +31,12 @@ function categoryMatches(adCategory, selectedCategory) {
 
 function renderCards(container, ads, query, category, province, city, hasMore, savedStore) {
   const normalizedQuery = normalizeSearchText(query);
-  const normalizedProvince = normalizeSearchText(province).replace(/\\s/g, "");
-  const normalizedCity = normalizeSearchText(city).replace(/\\s/g, "");
+  const normalizedProvince = normalizeSearchText(province).replace(/\s/g, "");
+  const normalizedCity = normalizeSearchText(city).replace(/\s/g, "");
   const visible = ads.filter((ad) => {
     if (!categoryMatches(ad.category, category)) return false;
-    if (normalizedProvince && !normalizeSearchText(ad.province).replace(/\\s/g, "").includes(normalizedProvince)) return false;
-    if (normalizedCity && !normalizeSearchText(ad.city).replace(/\\s/g, "").includes(normalizedCity)) return false;
+    if (normalizedProvince && !normalizeSearchText(ad.province).replace(/\s/g, "").includes(normalizedProvince)) return false;
+    if (normalizedCity && !normalizeSearchText(ad.city).replace(/\s/g, "").includes(normalizedCity)) return false;
     const searchable = [
       ad.title, ad.description, ad.category, ad.city,
       ad.province, ad.offered_item, ad.wanted_items,
