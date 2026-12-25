@@ -80,9 +80,12 @@ export function validateListingDraft(input = {}) {
     const raw = categoryAttributesInput[definition.id];
     if (raw === undefined || raw === null || raw === "") continue;
     if (definition.type === "number") {
-      const validNumber = (typeof raw === "number" && Number.isSafeInteger(raw))
-        || (typeof raw === "string" && /^\\d+$/.test(raw.trim()));
-      const value = validNumber ? Number(raw) : Number.NaN;
+      const normalizedRaw = typeof raw === "string"
+        ? raw.trim().replace(/[۰-۹٠-٩]/g, digit => String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(digit) % 10))
+        : raw;
+      const validNumber = (typeof normalizedRaw === "number" && Number.isSafeInteger(normalizedRaw))
+        || (typeof normalizedRaw === "string" && /^\\d+$/.test(normalizedRaw));
+      const value = validNumber ? Number(normalizedRaw) : Number.NaN;
       if (!Number.isSafeInteger(value) || value < definition.min || value > definition.max) {
         attributeErrors[definition.id] = `مقدار «${definition.label}» باید بین ${definition.min} و ${definition.max} باشد.`;
       } else categoryAttributes[definition.id] = value;
