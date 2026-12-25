@@ -122,6 +122,8 @@ export function mountMarketplace({ client, elements }) {
     } catch {
       lastLoadFailed = true;
       if (!disposed) {
+        if (ads.length > 0) render();
+        else elements.list.replaceChildren();
         appendText(elements.list, "p", "state", "دریافت آگهی‌های بیشتر ممکن نشد؛ دوباره تلاش کن.");
       }
       return 0;
