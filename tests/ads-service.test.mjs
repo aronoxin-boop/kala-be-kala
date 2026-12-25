@@ -8,19 +8,19 @@ function createClient(response) {
     select(value) { calls.push(["select", value]); return this; },
     eq(...args) { calls.push(["eq", ...args]); return this; },
     order(...args) { calls.push(["order", ...args]); return this; },
-    limit(value) { calls.push(["limit", value]); return Promise.resolve(response); },
+    range(from, to) { calls.push(["range", from, to]); return Promise.resolve(response); },
   };
   return { client: { from(table) { calls.push(["from", table]); return query; } }, calls };
 }
 
-test("lists only active ads with a bounded page size", async () => {
+test("lists only active ads with a bounded page size and offset", async () => {
   const rows = [{ id: 1, title: "نمونه" }];
   const { client, calls } = createClient({ data: rows, error: null });
-  const result = await createAdsService(client).listActive({ limit: 500 });
+  const result = await createAdsService(client).listActive({ limit: 500, offset: 120 });
   assert.deepEqual(result, rows);
   assert.deepEqual(calls.find(([name]) => name === "from"), ["from", "ads"]);
   assert.deepEqual(calls.find(([name]) => name === "eq"), ["eq", "status", "active"]);
-  assert.deepEqual(calls.find(([name]) => name === "limit"), ["limit", 100]);
+  assert.deepEqual(calls.find(([name]) => name === "range"), ["range", 120, 219]);
 });
 
 test("propagates database errors", async () => {
