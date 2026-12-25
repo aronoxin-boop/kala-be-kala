@@ -1,3 +1,5 @@
+import { getCategoryAttributes, getCategorySlug } from "./category-attributes.js";
+
 export const LISTING_CATEGORIES = Object.freeze([
   "ملک و زمین",
   "خودرو",
@@ -51,6 +53,9 @@ export function validateListingDraft(input = {}) {
   const city = clean(input.city);
   const offeredItem = clean(input.offeredItem ?? input.offered_item ?? input.offered);
   const description = clean(input.description);
+  const categoryAttributesInput = input.categoryAttributes && typeof input.categoryAttributes === "object" && !Array.isArray(input.categoryAttributes)
+    ? input.categoryAttributes
+    : {};
   const wants = Array.isArray(input.wants)
     ? input.wants.map(clean).filter(Boolean)
     : [];
@@ -63,6 +68,34 @@ export function validateListingDraft(input = {}) {
   if (wants.length < 1 || wants.length > 5) errors.wants = "بین ۱ تا ۵ خواسته برای معاوضه وارد کن.";
   if (wants.some((item) => item.length > 160)) errors.wants = "هر خواسته حداکثر ۱۶۰ نویسه باشد.";
   if (description.length > 3000) errors.description = "توضیحات حداکثر ۳۰۰۰ نویسه باشد.";
+
+  const categoryAttributes = {};
+  const attributeErrors = {};
+  const definitions = getCategoryAttributes(getCategorySlug(category));
+  const allowedAttributeIds = new Set(definitions.map((definition) => definition.id));
+  for (const key of Object.keys(categoryAttributesInput)) {
+    if (!allowedAttributeIds.has(key)) attributeErrors[key] = "مشخصه برای این دسته‌بندی معتبر نیست.";
+  }
+  for (const definition of definitions) {
+    const raw = categoryAttributesInput[definition.id];
+    if (raw === undefined || raw === null || raw === "") continue;
+    if (definition.type === "number") {
+      const validNumber = (typeof raw === "number" && Number.isSafeInteger(raw))
+        || (typeof raw === "string" && /^\\d+$/.test(raw.trim()));
+      const value = validNumber ? Number(raw) : Number.NaN;
+      if (!Number.isSafeInteger(value) || value < definition.min || value > definition.max) {
+        attributeErrors[definition.id] = `مقدار «${definition.label}» باید بین ${definition.min} و ${definition.max} باشد.`;
+      } else categoryAttributes[definition.id] = value;
+    } else {
+      const value = clean(raw);
+      if (value.length > (definition.maxLength ?? 120)) {
+        attributeErrors[definition.id] = `مقدار «${definition.label}» بیش از حد طولانی است.`;
+      } else if (definition.type === "select" && !definition.options.some((option) => option.value === value)) {
+        attributeErrors[definition.id] = `گزینه «${definition.label}» معتبر نیست.`;
+      } else if (value) categoryAttributes[definition.id] = value;
+    }
+  }
+  if (Object.keys(attributeErrors).length) errors.categoryAttributes = attributeErrors;
 
   const cashDirection = input.cashDirection ?? "none";
   const rawAmount = input.cashAmount;
