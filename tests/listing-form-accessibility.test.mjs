@@ -17,3 +17,10 @@ test("editing a field clears its stale custom and accessibility error state", as
   assert.match(html, /event\.target\.removeAttribute\('aria-invalid'\)/);
   assert.match(html, /message\.setAttribute\('aria-live','polite'\)/);
 });
+
+
+test("clearing the listing form resets stale accessibility errors and announcements", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /field=>\{field\.setCustomValidity\(''\);field\.removeAttribute\('aria-invalid'\);\}/);
+  assert.match(html, /msg\.setAttribute\('role','status'\);msg\.setAttribute\('aria-live','polite'\);msg\.textContent='فرم پاک شد/);
+});
