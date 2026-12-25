@@ -75,7 +75,7 @@ export function validateListingDraft(input = {}) {
     }
   } else {
     const decimalAmount = typeof rawAmount === "string"
-      ? /^\\d+$/.test(rawAmount.trim())
+      ? /^\d+$/.test(rawAmount.trim())
       : typeof rawAmount === "number" && Number.isSafeInteger(rawAmount);
     cashAmount = decimalAmount ? Number(rawAmount) : Number.NaN;
     if (!Number.isSafeInteger(cashAmount) || cashAmount <= 0 || !Number.isSafeInteger(cashAmount * 10)) {
