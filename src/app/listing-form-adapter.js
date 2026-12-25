@@ -3,6 +3,8 @@
  * listing validation/controller. This is a pure DOM adapter: it does not save,
  * upload, publish, or read identity from the browser.
  */
+import { getCategorySlug, readCategoryAttributeValues } from "./category-attribute-form.js";
+
 export function serializeListingForm(form) {
   if (!form || typeof form.querySelector !== "function"
     || typeof form.querySelectorAll !== "function") {
@@ -28,6 +30,7 @@ export function serializeListingForm(form) {
   return Object.freeze({
     title: read("#adTitle"),
     category: read("#adCategory"),
+    categoryAttributes: readCategoryAttributeValues(form, getCategorySlug(read("#adCategory"))),
     province: read("#adProvince"),
     city: read("#adCity"),
     offeredItem: read("#adOffered"),
