@@ -16,7 +16,9 @@ Status: isolated frontend foundation; not yet wired into the live page.
 - `src/app/marketplace-controller.js`: DOM controller with dependency injection and safe text rendering.
 - `src/app/listing-form-adapter.js`: pure serialization of the existing form into validated domain input.
 - `src/app/listing-form-submission.js`: narrow bridge from the DOM form to the tested submission controller; it does not instantiate Supabase or publish ads.
-- `tests/listing-validation.test.mjs`, `tests/listing-form-adapter.test.mjs`, `tests/listing-form-submission.test.mjs`: dependency-free contract tests.
+- `src/app/listing-form-workflow.js` and `src/app/listing-submission-controller.js`: dependency-injected orchestration for verified Auth, atomic unpublished draft creation, private media reservation/upload/finalization, and retry without duplicate drafts. This composition remains gated from the live page.
+- `src/services/listing-media.js`: UUID-based private media client service; separate from the legacy numeric ad-media model.
+- `tests/listing-validation.test.mjs`, `tests/listing-form-adapter.test.mjs`, `tests/listing-form-submission.test.mjs`, `tests/listing-form-workflow.test.mjs`, `tests/listing-submission-integration.test.mjs`, `tests/listing-draft-service.test.mjs`: dependency-free contract and orchestration tests, including private media upload failure/retry.
 
 ## Not done yet
 - No Auth, listing insert/update, media upload, moderation, or offer/chat writes are enabled.
