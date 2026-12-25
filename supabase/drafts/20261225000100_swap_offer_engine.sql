@@ -191,32 +191,36 @@ as $function$
 declare
   v_user uuid := auth.uid();
   v_offer_id uuid;
+  v_target_id uuid;
+  v_proposer uuid;
+  v_recipient uuid;
+  v_current_version integer;
+  v_current_creator uuid;
+  v_offer_expiry timestamptz;
   v_target_owner uuid;
   v_target_status text;
   v_target_published timestamptz;
   v_target_expires timestamptz;
   v_target_deleted timestamptz;
-  v_current_version integer;
-  v_current_creator uuid;
   v_version_id uuid;
+  v_version_no integer;
   v_expires timestamptz;
   v_item jsonb;
   v_listing_id uuid;
   v_giver uuid;
-  v_listing_owner uuid;
+  v_actual_owner uuid;
   v_listing_status text;
   v_listing_published timestamptz;
   v_listing_expires timestamptz;
   v_listing_deleted timestamptz;
   v_snapshot text;
-  v_position integer;
+  v_position integer := 0;
   v_proposer_count integer := 0;
   v_recipient_count integer := 0;
-  v_total integer := 0;
+  v_amount bigint;
+  v_payer_side text;
   v_payer uuid;
   v_payee uuid;
-  v_amount bigint;
-  v_side text;
 begin
   if v_user is null then
     raise exception using errcode = '28000', message = 'Authentication required';
@@ -225,40 +229,57 @@ begin
      or pg_catalog.jsonb_array_length(p_items) not between 2 and 10 then
     raise exception using errcode = '22023', message = 'Offer requires 2 to 10 listing items';
   end if;
+  if exists (
+    select 1 from pg_catalog.jsonb_array_elements(p_items) x(value)
+    where pg_catalog.jsonb_typeof(x.value) <> 'object'
+       or not (x.value ? 'listing_id') or not (x.value ? 'giver')
+  ) then
+    raise exception using errcode = '22023', message = 'Malformed offer item';
+  end if;
+  -- Validate UUID syntax before using the IDs in ordered row locks.
+  begin
+    perform (x.value->>'listing_id')::uuid
+    from pg_catalog.jsonb_array_elements(p_items) x(value);
+  exception when invalid_text_representation then
+    raise exception using errcode = '22023', message = 'Invalid listing identifier';
+  end;
+  if (select count(distinct (x.value->>'listing_id')::uuid)
+      from pg_catalog.jsonb_array_elements(p_items) x(value))
+      <> pg_catalog.jsonb_array_length(p_items) then
+    raise exception using errcode = '22023', message = 'Duplicate listing in offer';
+  end if;
 
   if p_offer_id is null then
     if p_target_listing_id is null then
       raise exception using errcode = '22023', message = 'Target listing is required';
     end if;
-    select l.owner_id, l.status, l.published_at, l.expires_at, l.deleted_at
-      into v_target_owner, v_target_status, v_target_published, v_target_expires, v_target_deleted
-    from public.listings l
-    where l.id = p_target_listing_id
-    for update;
-    if not found or v_target_owner = v_user then
+    select l.owner_id,l.status,l.published_at,l.expires_at,l.deleted_at
+      into v_target_owner,v_target_status,v_target_published,v_target_expires,v_target_deleted
+    from public.listings l where l.id=p_target_listing_id for update;
+    if not found or v_target_owner=v_user or v_target_status<>'active'
+       or v_target_published is null or v_target_deleted is not null
+       or (v_target_expires is not null and v_target_expires<=pg_catalog.now()) then
       raise exception using errcode = '22023', message = 'Target listing is unavailable';
     end if;
-    if v_target_status <> 'active' or v_target_published is null
-       or v_target_deleted is not null
-       or (v_target_expires is not null and v_target_expires <= pg_catalog.now()) then
-      raise exception using errcode = '22023', message = 'Target listing is not active';
-    end if;
-    v_offer_id := gen_random_uuid();
+    v_offer_id := pg_catalog.gen_random_uuid();
+    v_target_id := p_target_listing_id;
+    v_proposer := v_user;
+    v_recipient := v_target_owner;
     v_expires := pg_catalog.least(
-      pg_catalog.coalesce(p_expires_at, pg_catalog.now() + interval '7 days'),
-      pg_catalog.coalesce(v_target_expires, pg_catalog.now() + interval '7 days'),
-      pg_catalog.now() + interval '7 days'
+      pg_catalog.coalesce(p_expires_at,pg_catalog.now()+interval '7 days'),
+      pg_catalog.coalesce(v_target_expires,pg_catalog.now()+interval '7 days'),
+      pg_catalog.now()+interval '7 days'
     );
-    if v_expires <= pg_catalog.now() then
+    if v_expires<=pg_catalog.now() then
       raise exception using errcode = '22023', message = 'Invalid offer expiry';
     end if;
+    v_version_no := 1;
     insert into public.swap_offers(id,target_listing_id,proposer_id,recipient_id,status,current_version_no,expires_at)
-    values (v_offer_id,p_target_listing_id,v_user,v_target_owner,'pending',1,v_expires);
+    values (v_offer_id,v_target_id,v_proposer,v_recipient,'pending',v_version_no,v_expires);
   else
-    select o.target_listing_id, o.proposer_id, o.recipient_id, o.current_version_no,
-           v.created_by, o.expires_at
-      into p_target_listing_id, v_listing_owner, v_target_owner, v_current_version,
-           v_current_creator, v_expires
+    select o.target_listing_id,o.proposer_id,o.recipient_id,o.current_version_no,o.expires_at,
+           v.created_by
+      into v_target_id,v_proposer,v_recipient,v_current_version,v_offer_expiry,v_current_creator
     from public.swap_offers o
     join public.swap_offer_versions v
       on v.offer_id=o.id and v.version_no=o.current_version_no
@@ -266,17 +287,30 @@ begin
       and (o.proposer_id=v_user or o.recipient_id=v_user)
       and o.status in ('pending','countered')
     for update of o;
-    if not found or v_current_creator = v_user or v_expires <= pg_catalog.now() then
+    if not found or v_current_creator=v_user or v_offer_expiry<=pg_catalog.now() then
       raise exception using errcode = '22023', message = 'Offer cannot be countered';
     end if;
     v_offer_id := p_offer_id;
-    v_proposer_count := 0;
-    v_recipient_count := 0;
+    v_version_no := v_current_version+1;
+    v_expires := pg_catalog.least(
+      pg_catalog.coalesce(p_expires_at,v_offer_expiry),
+      v_offer_expiry,
+      pg_catalog.now()+interval '7 days'
+    );
+    if v_expires<=pg_catalog.now() then
+      raise exception using errcode = '22023', message = 'Invalid counteroffer expiry';
+    end if;
+    update public.swap_offer_versions
+      set status='superseded'
+      where offer_id=v_offer_id and version_no=v_current_version and status='pending';
+    update public.swap_offers
+      set current_version_no=v_version_no,status='countered',expires_at=v_expires,updated_at=pg_catalog.now()
+      where id=v_offer_id;
   end if;
 
-  -- Lock every referenced listing in stable UUID order before validating ownership.
+  -- Serialize all involved listings in a stable order to reduce deadlocks.
   for v_listing_id in
-    select distinct (x.value->>'listing_id')::uuid
+    select (x.value->>'listing_id')::uuid
     from pg_catalog.jsonb_array_elements(p_items) x(value)
     order by 1
   loop
@@ -286,61 +320,190 @@ begin
     end if;
   end loop;
 
-  select o.proposer_id, o.recipient_id into v_listing_owner, v_target_owner
-  from public.swap_offers o where o.id=v_offer_id;
-
-  v_position := 0;
-  for v_item in select value from pg_catalog.jsonb_array_elements(p_items)
-  loop
-    v_position := v_position + 1;
-    if pg_catalog.jsonb_typeof(v_item) <> 'object'
-       or not (v_item ? 'listing_id') or not (v_item ? 'giver') then
-      raise exception using errcode = '22023', message = 'Malformed offer item';
-    end if;
-    v_listing_id := (v_item->>'listing_id')::uuid;
-    v_side := v_item->>'giver';
-    if v_side = 'proposer' then v_giver := v_listing_owner;
-    elsif v_side = 'recipient' then v_giver := v_target_owner;
-    else raise exception using errcode = '22023', message = 'Invalid giver side';
-    end if;
-
-    select l.owner_id,l.status,l.published_at,l.expires_at,l.deleted_at,l.title
-      into v_listing_owner,v_listing_status,v_listing_published,v_listing_expires,v_listing_deleted,v_snapshot
-    from public.listings l where l.id=v_listing_id;
-    if not found or v_listing_owner <> v_giver
-       or v_listing_status <> 'active' or v_listing_published is null
-       or v_listing_deleted is not null
-       or (v_listing_expires is not null and v_listing_expires <= pg_catalog.now())
-       or exists (select 1 from kala_private.swap_offer_listing_locks k where k.listing_id=v_listing_id) then
-      raise exception using errcode = '22023', message = 'An offered listing is not available to its giver';
-    end if;
-
-    if v_giver = (select o.proposer_id from public.swap_offers o where o.id=v_offer_id)
-      then v_proposer_count := v_proposer_count + 1;
-    else v_recipient_count := v_recipient_count + 1;
-    end if;
-    insert into public.swap_offer_items(version_id,listing_id,giver_id,snapshot_title,position)
-    values (null,v_listing_id,v_giver,v_snapshot,v_position);
-  end loop;
-
-  if v_proposer_count < 1 or v_recipient_count < 1 then
-    raise exception using errcode = '22023', message = 'Both sides must contribute at least one listing';
-  end if;
   if not exists (
     select 1 from pg_catalog.jsonb_array_elements(p_items) x(value)
-    where (x.value->>'listing_id')::uuid = (select o.target_listing_id from public.swap_offers o where o.id=v_offer_id)
-      and x.value->>'giver'='recipient'
+    where (x.value->>'listing_id')::uuid=v_target_id and x.value->>'giver'='recipient'
   ) then
     raise exception using errcode = '22023', message = 'The target listing must remain on recipient side';
   end if;
 
-  -- Replace temporary null version references in the rows inserted above by
-  -- creating the version first in the corrected implementation below.
-  raise exception using errcode = 'XX000', message = 'Internal migration draft guard: version insert ordering not finalized';
+  insert into public.swap_offer_versions(id,offer_id,version_no,created_by,status,response_expires_at)
+  values (pg_catalog.gen_random_uuid(),v_offer_id,v_version_no,v_user,'pending',v_expires)
+  returning id into v_version_id;
+
+  for v_item in select value from pg_catalog.jsonb_array_elements(p_items)
+  loop
+    v_position := v_position+1;
+    if v_item->>'giver'='proposer' then v_giver:=v_proposer;
+    elsif v_item->>'giver'='recipient' then v_giver:=v_recipient;
+    else raise exception using errcode = '22023', message = 'Invalid giver side';
+    end if;
+
+    v_listing_id := (v_item->>'listing_id')::uuid;
+    select l.owner_id,l.status,l.published_at,l.expires_at,l.deleted_at,l.title
+      into v_actual_owner,v_listing_status,v_listing_published,v_listing_expires,v_listing_deleted,v_snapshot
+    from public.listings l where l.id=v_listing_id;
+    if not found or v_actual_owner<>v_giver or v_listing_status<>'active'
+       or v_listing_published is null or v_listing_deleted is not null
+       or (v_listing_expires is not null and v_listing_expires<=pg_catalog.now())
+       or exists(select 1 from kala_private.swap_offer_listing_locks k where k.listing_id=v_listing_id) then
+      raise exception using errcode = '22023', message = 'An offered listing is not available to its giver';
+    end if;
+    if v_giver=v_proposer then v_proposer_count:=v_proposer_count+1;
+    else v_recipient_count:=v_recipient_count+1;
+    end if;
+    insert into public.swap_offer_items(version_id,listing_id,giver_id,snapshot_title,position)
+    values(v_version_id,v_listing_id,v_giver,v_snapshot,v_position);
+  end loop;
+
+  if v_proposer_count<1 or v_recipient_count<1 then
+    raise exception using errcode = '22023', message = 'Both sides must contribute at least one listing';
+  end if;
+
+  if p_cash is not null and p_cash <> 'null'::jsonb then
+    if pg_catalog.jsonb_typeof(p_cash)<>'object'
+       or p_cash->>'payer_side' not in ('proposer','recipient')
+       or coalesce(p_cash->>'amount_minor','') !~ '^[1-9][0-9]{0,17}$' then
+      raise exception using errcode = '22023', message = 'Invalid cash terms';
+    end if;
+    v_amount := (p_cash->>'amount_minor')::bigint;
+    if p_cash->>'payer_side'='proposer' then v_payer:=v_proposer; v_payee:=v_recipient;
+    else v_payer:=v_recipient; v_payee:=v_proposer;
+    end if;
+    insert into public.swap_offer_cash_terms(version_id,payer_id,payee_id,amount_minor,currency_code)
+    values(v_version_id,v_payer,v_payee,v_amount,'IRR');
+  end if;
+
+  insert into public.swap_offer_events(offer_id,version_id,actor_id,event_type,details)
+  values(v_offer_id,v_version_id,v_user,case when v_version_no=1 then 'created' else 'countered' end,
+    pg_catalog.jsonb_build_object('version_no',v_version_no,'item_count',v_position));
+  return v_offer_id;
 end;
 $function$;
 
--- The RPC implementation is completed in the next migration revision before
--- any environment can apply this draft. No public wrapper is granted yet.
+create or replace function kala_private.accept_swap_offer(p_offer_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user uuid := auth.uid();
+  v_proposer uuid;
+  v_recipient uuid;
+  v_status text;
+  v_version_no integer;
+  v_expires timestamptz;
+  v_version_id uuid;
+  v_listing_id uuid;
+  v_giver uuid;
+  v_owner uuid;
+  v_listing_status text;
+  v_published timestamptz;
+  v_listing_expires timestamptz;
+  v_deleted timestamptz;
+  v_accept_count integer;
+begin
+  if v_user is null then
+    raise exception using errcode='28000',message='Authentication required';
+  end if;
+  select o.proposer_id,o.recipient_id,o.status,o.current_version_no,o.expires_at
+    into v_proposer,v_recipient,v_status,v_version_no,v_expires
+  from public.swap_offers o where o.id=p_offer_id for update;
+  if not found or v_user not in (v_proposer,v_recipient)
+     or v_status not in ('pending','countered') or v_expires<=pg_catalog.now() then
+    raise exception using errcode='22023',message='Offer is not available for acceptance';
+  end if;
+  select v.id into v_version_id from public.swap_offer_versions v
+  where v.offer_id=p_offer_id and v.version_no=v_version_no and v.status='pending'
+    and v.response_expires_at>pg_catalog.now();
+  if v_version_id is null then
+    raise exception using errcode='22023',message='Current offer version is not available';
+  end if;
+
+  insert into public.swap_offer_acceptances(version_id,user_id)
+  values(v_version_id,v_user) on conflict(version_id,user_id) do nothing;
+
+  select count(*) into v_accept_count
+  from public.swap_offer_acceptances a
+  where a.version_id=v_version_id and a.user_id in (v_proposer,v_recipient);
+  if v_accept_count<2 then
+    insert into public.swap_offer_events(offer_id,version_id,actor_id,event_type)
+    values(p_offer_id,v_version_id,v_user,'accepted_by_party');
+    return 'awaiting_other_party';
+  end if;
+
+  -- Lock every listing in deterministic order, then revalidate ownership and status.
+  for v_listing_id in
+    select i.listing_id from public.swap_offer_items i
+    where i.version_id=v_version_id order by i.listing_id
+  loop
+    perform 1 from public.listings l where l.id=v_listing_id for update;
+    if not found then
+      raise exception using errcode='23503',message='An offer listing no longer exists';
+    end if;
+  end loop;
+
+  for v_listing_id,v_giver in
+    select i.listing_id,i.giver_id from public.swap_offer_items i
+    where i.version_id=v_version_id order by i.listing_id
+  loop
+    select l.owner_id,l.status,l.published_at,l.expires_at,l.deleted_at
+      into v_owner,v_listing_status,v_published,v_listing_expires,v_deleted
+    from public.listings l where l.id=v_listing_id;
+    if v_owner<>v_giver or v_listing_status<>'active' or v_published is null
+       or v_deleted is not null
+       or (v_listing_expires is not null and v_listing_expires<=pg_catalog.now()) then
+      raise exception using errcode='23514',message='An offer listing is no longer eligible';
+    end if;
+    insert into kala_private.swap_offer_listing_locks(listing_id,offer_id,version_id)
+    values(v_listing_id,p_offer_id,v_version_id);
+    update public.listings set status='reserved',updated_at=pg_catalog.now()
+      where id=v_listing_id;
+  end loop;
+
+  update public.swap_offer_versions set status='accepted' where id=v_version_id;
+  update public.swap_offers set status='accepted',updated_at=pg_catalog.now() where id=p_offer_id;
+  insert into public.swap_offer_events(offer_id,version_id,actor_id,event_type)
+  values(p_offer_id,v_version_id,v_user,'accepted');
+  return 'accepted';
+end;
+$function$;
+
+alter function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) owner to postgres;
+alter function kala_private.accept_swap_offer(uuid) owner to postgres;
+revoke all on function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) from public,anon,authenticated;
+revoke all on function kala_private.accept_swap_offer(uuid) from public,anon,authenticated;
+grant execute on function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) to authenticated;
+grant execute on function kala_private.accept_swap_offer(uuid) to authenticated;
+
+create or replace function public.submit_swap_offer(
+  p_target_listing_id uuid,
+  p_offer_id uuid,
+  p_items jsonb,
+  p_cash jsonb default null,
+  p_expires_at timestamptz default null
+)
+returns uuid
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select kala_private.submit_swap_offer(p_target_listing_id,p_offer_id,p_items,p_cash,p_expires_at);
+$function$;
+
+create or replace function public.accept_swap_offer(p_offer_id uuid)
+returns text
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select kala_private.accept_swap_offer(p_offer_id);
+$function$;
+
+revoke all on function public.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) from public,anon,authenticated;
+revoke all on function public.accept_swap_offer(uuid) from public,anon,authenticated;
+grant execute on function public.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) to authenticated;
+grant execute on function public.accept_swap_offer(uuid) to authenticated;
 
 commit;
