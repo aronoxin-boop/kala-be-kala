@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Disposable PostgreSQL fixture only; run after phase1_core_schema.sql and
 -- 20261225000200_listing_contact_access.sql.
@@ -19,17 +19,17 @@ insert into public.listings(
  province_name,city_name,status,published_at,expires_at
 ) values
  ('a1000000-0000-4000-8000-000000000001',
-  'bbbbbbbb-bbbb-4bbb-8bbb-8bbb-8bbb-8bbb-8bbb',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='digital'),
   'گوشی برای معاوضه','گوشی هوشمند','آگهی فعال آزمایشی برای تست شماره تماس',
   'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
  ('a1000000-0000-4000-8000-000000000002',
-  'bbbbbbbb-bbbb-4bbb-8bbb-8bbb-8bbb-8bbb-8bbb',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='vehicles'),
   'خودرو متوقف','خودرو','آگهی متوقف آزمایشی برای تست شماره تماس',
   'خوزستان','اهواز','paused',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
  ('a1000000-0000-4000-8000-000000000003',
-  'bbbbbbbb-bbbb-4bbb-8bbb-8bbb-8bbb-8bbb-8bbb',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='real-estate'),
   'زمین منقضی','زمین','آگهی منقضی آزمایشی برای تست شماره تماس',
   'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()-interval '1 minute')
@@ -67,10 +67,10 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims',
  '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
-select public.get_listing_contact('a1000000-0000-4000-8000-000000000001') as revealed_phone \\gset
-do $$
+select set_config('test.revealed_phone',coalesce(public.get_listing_contact('a1000000-0000-4000-8000-000000000001'),'__NULL__'),false);
+do $
 begin
-  if :'revealed_phone' <> '+989121234567' then
+  if current_setting('test.revealed_phone') <> '+989121234567' then
     raise exception 'Permanent signed-in user did not receive the expected phone';
   end if;
 end $$;
@@ -81,7 +81,7 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select set_config('request.jwt.claims',
  '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
-select public.get_listing_contact('a1000000-0000-4000-8000-000000000001') as owner_phone \\gset
+select public.get_listing_contact('a1000000-0000-4000-8000-000000000001') as owner_phone \gset
 reset session authorization;
 do $$
 begin
@@ -137,8 +137,8 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims',
  '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
-select public.get_listing_contact('a1000000-0000-4000-8000-000000000002') as paused_phone \\gset
-select public.get_listing_contact('a1000000-0000-4000-8000-000000000003') as expired_phone \\gset
+select public.get_listing_contact('a1000000-0000-4000-8000-000000000002') as paused_phone \gset
+select public.get_listing_contact('a1000000-0000-4000-8000-000000000003') as expired_phone \gset
 reset session authorization;
 do $$
 begin
