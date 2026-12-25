@@ -307,7 +307,7 @@ select public.submit_swap_offer(
  '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
    {"listing_id":"88888888-8888-4888-8888-888888888888","giver":"recipient"}]'::jsonb,
  null,pg_catalog.now()+interval '2 days'
-) as offer_id \\gset
+) as offer_id \gset
 select set_config('test.expire_offer_id', :'offer_id', false);
 reset session authorization;
 update public.swap_offers set expires_at=pg_catalog.now()-interval '1 minute'
@@ -319,7 +319,7 @@ select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 select public.expire_swap_offer(current_setting('test.expire_offer_id')::uuid);
 select public.expire_swap_offer(current_setting('test.expire_offer_id')::uuid);
 reset session authorization;
-do $
+do $$
 declare s text; v text; n integer;
 begin
  select status into s from public.swap_offers where id=current_setting('test.expire_offer_id')::uuid;
@@ -329,7 +329,7 @@ begin
  if s<>'expired' or v<>'expired' or n<>1 then
    raise exception 'Expired offer must close exactly once';
  end if;
-end $;
+end $$;
 
 -- User C, who is not a party, cannot read the offer or its children.
 reset session authorization;
