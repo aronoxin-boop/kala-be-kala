@@ -192,3 +192,16 @@ assert.match(barterOffers, /grant execute on function public[.]submit_swap_offer
 assert.match(barterOffers, /grant execute on function public[.]accept_swap_offer[\\s\\S]*to authenticated/i, 'Offer acceptance RPC must be granted only to authenticated users');
 assert.doesNotMatch(barterOffers, /grant (insert|update|delete|all) on table public[.]swap_offer/i, 'Clients must not directly mutate offer tables');
 assert.equal((barterOffers.match(/^commit;$/gim) ?? []).length, 1, 'Barter offer draft must contain one transaction commit');
+
+const barterOfferTest = readFileSync(new URL('scripts/sql-test/barter-offer-engine.sql', root), 'utf8');
+assert.match(barterOffers, /swap_offer_completions/i, 'Bilateral completion confirmations must be persisted');
+assert.match(barterOffers, /create policy swap_completions_party_read/i, 'Completion confirmations must be party-readable only');
+assert.match(barterOffers, /create or replace function kala_private[.]complete_swap_offer/i, 'A transactional bilateral completion routine is required');
+assert.match(barterOffers, /create or replace function kala_private[.]dispute_swap_offer/i, 'Dispute reporting must be available for accepted offers');
+assert.match(barterOffers, /delete from kala_private[.]swap_offer_listing_locks/i, 'Successful bilateral completion must release listing locks');
+assert.match(barterOffers, /Locks deliberately remain until an audited administrative resolution/i, 'Disputed trades must retain locks pending controlled resolution');
+assert.match(barterOfferTest, /Counteroffer must append version 2/i, 'SQL test must verify immutable counteroffer versioning');
+assert.match(barterOfferTest, /One-sided acceptance must not finalize offer/i, 'SQL test must verify one-sided acceptance does not finalize');
+assert.match(barterOfferTest, /All three listings must be locked/i, 'SQL test must verify atomic reservation of all trade assets');
+assert.match(barterOfferTest, /Two confirmations must complete the trade/i, 'SQL test must verify bilateral completion');
+assert.match(barterOfferTest, /Unrelated user can read an offer/i, 'SQL test must verify third-party offer privacy');
