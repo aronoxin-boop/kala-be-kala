@@ -198,8 +198,8 @@ test("saves an ad from its card and shows it in the saved list", async () => {
   assert.equal(saveButton.dataset.saveAd, "17");
   assert.equal(saveButton.closest("[data-save-ad]"), saveButton);
   assert.equal(list.contains(saveButton), true);
-  list.emit("click", { target: saveButton });
-  assert.equal(card.children[card.children.length - 1].textContent, "♥ ذخیره‌شده");
+  saveButton.emit("click");
+  assert.equal(list.children[0].children[list.children[0].children.length - 1].textContent, "♥ ذخیره‌شده");
   assert.match(savedButton.textContent, /1/);
   savedButton.emit("click");
   await new Promise((resolve) => setImmediate(resolve));
