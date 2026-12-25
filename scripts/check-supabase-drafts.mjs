@@ -169,7 +169,7 @@ console.log('Supabase draft static checks passed. These checks are textual guard
 const barterOffers = readFileSync(new URL('supabase/drafts/20261225000100_swap_offer_engine.sql', root), 'utf8');
 
 assert.match(barterOffers, /DRAFT ONLY/i, 'Barter offer SQL must remain draft-only');
-for (const table of ['swap_offers','swap_offer_versions','swap_offer_items','swap_offer_cash_terms','swap_offer_acceptances','swap_offer_events']) {
+for (const table of ['swap_offers','swap_offer_versions','swap_offer_items','swap_offer_cash_terms','swap_offer_acceptances','swap_offer_events','swap_offer_completions']) {
   assert.match(barterOffers, new RegExp('create table if not exists public\\.' + table + '\\b','i'), `Missing barter table: ${table}`);
 }
 assert.match(barterOffers, /create table if not exists kala_private[.]swap_offer_listing_locks/i, 'Active listing locks must remain in the private schema');
@@ -205,3 +205,11 @@ assert.match(barterOfferTest, /One-sided acceptance must not finalize offer/i, '
 assert.match(barterOfferTest, /All three listings must be locked/i, 'SQL test must verify atomic reservation of all trade assets');
 assert.match(barterOfferTest, /Two confirmations must complete the trade/i, 'SQL test must verify bilateral completion');
 assert.match(barterOfferTest, /Unrelated user can read an offer/i, 'SQL test must verify third-party offer privacy');
+
+assert.match(barterOffers, /create or replace function kala_private[.]reject_swap_offer/i, 'Recipient-side rejection must be implemented');
+assert.match(barterOffers, /create or replace function kala_private[.]withdraw_swap_offer/i, 'Current-version creator withdrawal must be implemented');
+assert.match(barterOffers, /grant execute on function public[.]reject_swap_offer[\\s\\S]*to authenticated/i, 'Rejection RPC must be granted only to authenticated users');
+assert.match(barterOffers, /grant execute on function public[.]withdraw_swap_offer[\\s\\S]*to authenticated/i, 'Withdrawal RPC must be granted only to authenticated users');
+assert.match(barterOfferTest, /Withdrawal did not close the open proposal cleanly/i, 'SQL test must verify creator withdrawal');
+assert.match(barterOfferTest, /Rejection did not close the open proposal cleanly/i, 'SQL test must verify recipient rejection');
+assert.match(barterOfferTest, /Recipient unexpectedly withdrew the proposer-owned offer/i, 'SQL test must verify withdrawal authorization');
