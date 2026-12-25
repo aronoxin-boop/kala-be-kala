@@ -36,6 +36,7 @@
     .tag{display:inline-block;background:#e9f5ef;color:#28765f;border-radius:20px;padding:3px 10px;font-size:12px;margin-bottom:8px}
     .state{background:#fff;border:1px solid #e5eeeb;border-radius:14px;padding:22px;text-align:center;color:#60716e}
     .notice{background:#fff8e8;border:1px solid #f1dfb5;color:#795b20;padding:15px;border-radius:13px;margin:25px 0}
+    .safety-guide{margin:30px auto;padding:22px;background:#fff;border:1px solid #e5eeeb;border-radius:18px;box-shadow:0 4px 14px #183d3510}.safety-intro{background:#fff8e8;border:1px solid #f1dfb5;color:#795b20;border-radius:12px;padding:13px 15px;margin:0 0 15px}.safety-guide details{border-top:1px solid #e5eeeb;padding:12px 0}.safety-guide summary{cursor:pointer;font-weight:bold;color:#176b65}.safety-guide ul{margin:8px 0 0;padding-right:22px;color:#526b68}.safety-guide li{margin:5px 0}.safety-footnote{font-size:12px;color:#71817d;margin:12px 0 0}
     footer{text-align:center
            ;background:#eaf2ef;color:#71817d;padding:25px;margin-top:55px;font-size:13px}
     @media(max-width:520px){.search{flex-direction:column}.search button{width:100%}.hero{padding:40px 16px}}
@@ -169,6 +170,43 @@ textarea {
 </section>
   </main>
 
+  <section class="safety-guide" aria-labelledby="safetyGuideTitle">
+    <h2 id="safetyGuideTitle">راهنمای معامله امن</h2>
+    <p class="safety-intro"><strong>قبل از هر معاوضه مکث کن:</strong> هیچ رسید، پیامک یا تصویر واریزی را به‌تنهایی دلیل پرداخت قطعی ندان؛ وضعیت را فقط از مسیر رسمی بانک خودت بررسی کن.</p>
+    <details>
+      <summary>مراقب پرداخت، بیعانه و رسید جعلی باش</summary>
+      <ul>
+        <li>برای دریافت پول، نیازی به اعلام رمز، رمز یک‌بارمصرف یا کد تأیید نیست.</li>
+        <li>به تصویر رسید، پیامک ارسالی طرف مقابل یا صفحه‌ای که خودش معرفی می‌کند اعتماد نکن؛ گردش حساب را در برنامه یا درگاه رسمی بانک خودت بررسی کن.</li>
+        <li>برای بیعانه یا هزینه‌ای که دلیل و توافق روشن ندارد عجله نکن؛ پرداخت خارج از بستر، حمایت یا تضمین کالا به کالا محسوب نمی‌شود.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>لینک، هویت و مدارک را بررسی کن</summary>
+      <ul>
+        <li>روی لینک‌های ناشناس برای دریافت وجه، تأیید آگهی یا ارسال کد کلیک نکن و اطلاعات ورودت را وارد نکن.</li>
+        <li>کد ورود و تأیید حساب را حتی به فردی که خود را پشتیبان معرفی می‌کند نده.</li>
+        <li>برای دارایی‌های مهم، مشخصات، اصالت و مدارک مالکیت را از مراجع و مسیرهای معتبر بررسی کن؛ نشان تأیید حساب به‌تنهایی مالکیت کالا را ثابت نمی‌کند.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>تحویل کالا و ملاقات حضوری</summary>
+      <ul>
+        <li>پیش از تحویل، کالا را حضوری و با دقت بررسی و تمام شرایط معاوضه را روشن کنید.</li>
+        <li>برای ملاقات، مکان عمومی و امن را انتخاب کن؛ تنها به محل خلوت یا نشانی منزل فرد ناشناس نرو.</li>
+        <li>نشانی دقیق منزل، مدارک هویتی و اطلاعات حساس را در آگهی عمومی یا گفت‌وگوی غیرضروری منتشر نکن.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>نشانه‌های هشدار و گزارش تخلف</summary>
+      <ul>
+        <li>اصرار برای تصمیم فوری، تغییر مکرر توافق، پیشنهاد غیرعادی، درخواست اطلاعات حساس یا انتقال گفتگو به لینک ناشناس را جدی بگیر.</li>
+        <li>اگر احساس خطر کردی، معامله را متوقف کن و پیام‌ها و مشخصات آگهی را برای پیگیری نگه دار.</li>
+        <li>در نسخه نهایی، گزارش آگهی و پیام مشکوک و مسدودکردن کاربر از داخل سامانه در دسترس خواهد بود؛ گزارش‌ها برای بررسی انسانی ارسال می‌شوند.</li>
+      </ul>
+    </details>
+    <p class="safety-footnote">این توصیه‌ها احتمال خطر را کاهش می‌دهند اما تضمین قطعی امنیت یا صحت معامله نیستند. کالا به کالا در نسخه آزمایشی فعلی پرداخت یا امانت‌داری وجه انجام نمی‌دهد.</p>
+  </section>
   <footer>© کالا به کالا — بستری برای معاوضه آسان‌تر</footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
