@@ -36,7 +36,7 @@ for (const [index, match] of inlineScripts.entries()) {
 }
 
 assert.match(html, /wantedList\.children\.length\s*>=\s*5/, 'The form must cap swap wants at five');
-assert.match(html, /import \{ validateMediaFiles \} from '\.\/src\/features\/media\/validation\.js'/, 'The listing form must use the tested media validator');
+assert.match(html, /import \{ validateMediaFiles, getMediaKind, MEDIA_ACCEPT \} from '\.\/src\/features\/media\/validation\.js'/, 'The listing form must use the tested media validator and mobile format allowlist');
 assert.match(html, /validateMediaFiles\(field\.files\)/, 'The form must validate selected media before preview');
 assert.match(mediaValidation, /MAX_MEDIA_FILES\s*=\s*8/, 'The media validator must cap selection at eight files');
 assert.match(mediaValidation, /MAX_MEDIA_FILE_BYTES\s*=\s*50 \* 1024 \* 1024/, 'The media validator must cap each file at 50 MiB');
