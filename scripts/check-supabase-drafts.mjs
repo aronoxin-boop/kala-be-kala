@@ -211,7 +211,7 @@ assert.match(barterOffers, /create or replace function kala_private[.]reject_swa
 assert.match(barterOffers, /create or replace function kala_private[.]withdraw_swap_offer/i, 'Current-version creator withdrawal must be implemented');
 assert.match(barterOffers, /create or replace function kala_private[.]cancel_swap_offer/i, 'Accepted trade cancellation must require bilateral confirmation');
 assert.match(barterOffers, /swap_cancellations_party_read/i, 'Cancellation confirmations must be party-readable only');
-assert.match(barterOffers, /update public[.]listings[\\s\\S]*then 'archived'[\\s\\S]*else 'active'/i, 'Cancellation must restore eligible listings and archive expired/deleted ones');
+assert.match(barterOffers, /update public[.]listings[\s\S]*then 'archived'[\s\S]*else 'active'/i, 'Cancellation must restore eligible listings and archive expired/deleted ones');
 
 assert.match(barterOffers, /grant execute on function public[.]reject_swap_offer[\s\S]*to authenticated/i, 'Rejection RPC must be granted only to authenticated users');
 assert.match(barterOffers, /grant execute on function public[.]withdraw_swap_offer[\s\S]*to authenticated/i, 'Withdrawal RPC must be granted only to authenticated users');
