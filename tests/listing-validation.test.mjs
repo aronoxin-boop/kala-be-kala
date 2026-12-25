@@ -65,3 +65,42 @@ test("uses the shared media preflight contract and fails closed on malformed inp
   assert.ok(validateMediaFiles(Array(9).fill(validFile)).errors.length > 0);
   assert.equal(validateMediaFiles({ [Symbol.iterator]: 1 }).valid, false);
 });
+
+test("validates optional category attributes against the selected category schema", () => {
+  const valid = validateListingDraft({
+    ...validDraft,
+    category: "خودرو",
+    categoryAttributes: { make: "پژو", model: "۲۰۶", year: "۱۳۹۸", gearbox: "manual" },
+  });
+  assert.equal(valid.valid, true);
+  assert.deepEqual(valid.value.categoryAttributes, {
+    make: "پژو",
+    model: "۲۰۶",
+    year: 1398,
+    gearbox: "manual",
+  });
+});
+
+test("rejects out-of-range numbers, unknown fields and invalid select options", () => {
+  const invalid = validateListingDraft({
+    ...validDraft,
+    category: "خودرو",
+    categoryAttributes: { year: "1200", gearbox: "spaceship", private_note: "not allowed" },
+  });
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.errors.categoryAttributes.year);
+  assert.ok(invalid.errors.categoryAttributes.gearbox);
+  assert.ok(invalid.errors.categoryAttributes.private_note);
+});
+
+test("category-specific attributes remain optional and do not leak across categories", () => {
+  const empty = validateListingDraft({ ...validDraft, category: "خودرو" });
+  assert.equal(empty.valid, true);
+  assert.deepEqual(empty.value.categoryAttributes, {});
+  const mismatch = validateListingDraft({
+    ...validDraft,
+    category: "خودرو",
+    categoryAttributes: { property_type: "land" },
+  });
+  assert.equal(mismatch.valid, false);
+});
