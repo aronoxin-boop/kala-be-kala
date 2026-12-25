@@ -57,3 +57,13 @@ Do not widen the server allowlist or send unnormalized source files merely becau
 ## Explicit non-claims
 
 This review did not upload a file to Supabase, verify a live Storage bucket, verify deployed Edge Function code, publish a listing, test real account isolation against a live project, or run browser/device end-to-end tests. No production integration is claimed.
+
+
+## UI state adapter added after this review
+
+The branch now also contains:
+
+- `src/app/listing-workflow-view.js`: a DOM-injected presenter that maps internal workflow states to fixed Persian messages, marks active operations with `aria-busy`, exposes retry only for partial media failure, prevents duplicate submission while a saved/partial draft is active, and uses `textContent` rather than HTML insertion.
+- `tests/listing-workflow-view.test.mjs`: focused tests for safe messages, busy states, retry visibility, bounded counters, accessible attributes, reset behavior, and omission of raw backend errors.
+
+This adapter is intentionally **not imported by the currently served `index.html`**. It is a tested building block, not a live form integration. The live form remains preview-only until staging deployment checks pass. The current workflow controller does not yet emit per-file progress, so the view does not pretend to show progress percentages or individual file completion.
