@@ -21,6 +21,7 @@ export function createListingSubmissionController({ listingService, mediaService
 
   let pending = false;
   let draftCreationInFlight = false;
+  let mediaUploadInFlight = false;
   let generation = 0;
   let savedDraftId = null;
   let pendingFiles = [];
@@ -46,11 +47,17 @@ export function createListingSubmissionController({ listingService, mediaService
 
     try {
       const remaining = pendingFiles.slice(nextFileIndex);
-      const ids = await mediaService.uploadForDraft({
-        listingId: savedDraftId,
-        files: remaining,
-        startOrder: baseFileOrder + nextFileIndex,
-      });
+      let ids;
+      mediaUploadInFlight = true;
+      try {
+        ids = await mediaService.uploadForDraft({
+          listingId: savedDraftId,
+          files: remaining,
+          startOrder: baseFileOrder + nextFileIndex,
+        });
+      } finally {
+        mediaUploadInFlight = false;
+      }
       if (requestGeneration !== generation) {
         return Object.freeze({ submitted: false, reason: "superseded" });
       }
@@ -277,7 +284,7 @@ export function createListingSubmissionController({ listingService, mediaService
     reset() {
       // Do not discard the only local handle while the server may still be
       // creating a draft; doing so could permit a duplicate draft on retry.
-      if (draftCreationInFlight) return false;
+      if (draftCreationInFlight || mediaUploadInFlight) return false;
       generation += 1;
       pending = false;
       savedDraftId = null;
