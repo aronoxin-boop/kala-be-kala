@@ -42,3 +42,17 @@ test("fails closed when bytes cannot be inspected", async () => {
     reason: "media_signature_unavailable",
   });
 });
+
+test("recognizes HEIC and AVIF brands in ISO-BMFF headers", async () => {
+  const heicBytes = new Uint8Array(32);
+  heicBytes.set([0, 0, 0, 32, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x69, 0x66, 0x31]);
+  heicBytes.set([0, 0, 0, 0], 12);
+  heicBytes.set([0x68, 0x65, 0x69, 0x63], 16);
+  const avifBytes = new Uint8Array(32);
+  avifBytes.set([0, 0, 0, 32, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x69, 0x66, 0x31]);
+  avifBytes.set([0, 0, 0, 0], 12);
+  avifBytes.set([0x61, 0x76, 0x69, 0x66], 16);
+
+  assert.equal((await inspectMediaSignature(media("phone.heic", [...heicBytes]))).valid, true);
+  assert.equal((await inspectMediaSignature(media("phone.avif", [...avifBytes]))).valid, true);
+});
