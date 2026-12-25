@@ -81,7 +81,6 @@ export function createListingSubmissionController({ listingService, mediaService
         uploadedCount: uploadedMediaIds.length,
         remainingCount: Math.max(0, pendingFiles.length - nextFileIndex),
         recoveredDraft,
-        error: error?.message || "بارگذاری رسانه کامل نشد.",
       });
       return Object.freeze({ submitted: false, reason: "media-pending",
         draftId: savedDraftId, uploadedMediaIds: Object.freeze([...uploadedMediaIds]), error });
@@ -162,7 +161,7 @@ export function createListingSubmissionController({ listingService, mediaService
         }
         pending = false;
         publish("error", {
-          message: error?.message || "ذخیره پیش‌نویس انجام نشد؛ دوباره تلاش کن.",
+          message: "ذخیره پیش‌نویس انجام نشد؛ وضعیت اتصال و اطلاعات را بررسی کن و دوباره تلاش کن.",
         });
         return Object.freeze({ submitted: false, reason: "error", error });
       }
@@ -224,7 +223,7 @@ export function createListingSubmissionController({ listingService, mediaService
       } catch (error) {
         if (requestGeneration !== generation) return Object.freeze({ submitted: false, reason: "superseded" });
         pending = false;
-        publish("recovery-error", { message: error?.message || "بازیابی پیش‌نویس انجام نشد." });
+        publish("recovery-error", { message: "بازیابی پیش‌نویس انجام نشد؛ وضعیت اتصال و دسترسی را بررسی کن." });
         return Object.freeze({ submitted: false, reason: "recovery-error", error });
       }
     },
