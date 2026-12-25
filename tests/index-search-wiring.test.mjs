@@ -12,3 +12,17 @@ test("index page does not log raw caught errors to the browser console", async (
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /console\.(?:error|warn|log)\([^\n]*\berror\b/);
 });
+
+test("listing locations accept small cities as unrestricted text", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="adCity" required maxlength="60"/);
+  assert.match(html, /شهر یا شهر کوچک/);
+  assert.match(html, /فهرست محدود و اجباری نداریم/);
+  assert.doesNotMatch(html, /<select[^>]*id="adCity"/);
+});
+
+test("city search UI explicitly supports smaller cities", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="cityFilter" type="search"/);
+  assert.match(html, /شهرهای کوچک/);
+});
