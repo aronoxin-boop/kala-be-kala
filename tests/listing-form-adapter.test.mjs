@@ -69,3 +69,16 @@ test("rejects a missing form or required field instead of silently creating part
   };
   assert.throws(() => serializeListingForm(broken), /#adCity/);
 });
+
+test("serializes only active category-specific attribute controls", () => {
+  const form = makeForm();
+  const original = form.querySelector;
+  form.querySelector = selector => {
+    if (selector === '[data-category-attribute="make"]') return { value: " پژو " };
+    if (selector === '[data-category-attribute="year"]') return { value: "۱۳۹۸" };
+    if (selector === '[data-category-attribute="property_type"]') return { value: "land" };
+    return original(selector);
+  };
+  const input = serializeListingForm(form);
+  assert.deepEqual(input.categoryAttributes, { make: "پژو", year: "۱۳۹۸" });
+});
