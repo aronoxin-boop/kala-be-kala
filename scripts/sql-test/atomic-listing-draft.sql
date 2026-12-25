@@ -104,6 +104,7 @@ do $$
 declare
   v_before integer;
   v_after integer;
+  v_trigger_failed boolean := false;
 begin
   select count(*) into v_before from public.listings;
 
@@ -180,21 +181,17 @@ begin
   $ddl$;
   execute 'create trigger test_fail_listing_want_insert before insert on public.listing_wants for each row execute function public.test_fail_listing_want_insert()';
 
-  declare
-    v_trigger_failed boolean := false;
   begin
-    begin
-      perform public.create_listing_draft(
+    perform public.create_listing_draft(
         'عنوان معتبر آگهی','real-estate','خوزستان','مسجدسلیمان',
         'دارایی معتبر','',array['FORCE_FAIL'],'none',null
-      );
-    exception when sqlstate '75001' then
-      v_trigger_failed := true;
-    end;
-    if not v_trigger_failed then
-      raise exception 'Forced child insert failure did not occur';
-    end if;
+    );
+  exception when sqlstate '75001' then
+    v_trigger_failed := true;
   end;
+  if not v_trigger_failed then
+    raise exception 'Forced child insert failure did not occur';
+  end if;
 
   execute 'drop trigger test_fail_listing_want_insert on public.listing_wants';
   execute 'drop function public.test_fail_listing_want_insert()';
