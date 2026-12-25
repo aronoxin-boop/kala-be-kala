@@ -1,17 +1,32 @@
 export const VEHICLE_CATEGORY_SLUG = "vehicles";
 export const REDACTED_MEDIA_STATUS = "ready_redacted";
 
+const PUBLIC_MEDIA_CATEGORY_SLUGS = new Set([
+  "real-estate",
+  VEHICLE_CATEGORY_SLUG,
+  "digital",
+  "home-appliances",
+  "agriculture-industry",
+  "business",
+  "other",
+]);
+
 /**
- * Public media must fail closed for vehicle listings until a processed,
- * independently verified redacted derivative exists.
- *
- * Non-vehicle categories retain the existing media-delivery behavior.
+ * Public media is fail-closed for unknown categories and for vehicle listings
+ * until an independently verified redacted derivative exists.
  */
 export function canDeliverPublicListingMedia(
   categorySlug,
   redactionStatus = null,
 ) {
-  if (typeof categorySlug !== "string" || categorySlug.length === 0) return false;
-  if (categorySlug !== VEHICLE_CATEGORY_SLUG) return true;
-  return redactionStatus === REDACTED_MEDIA_STATUS;
+  if (
+    typeof categorySlug !== "string" ||
+    !PUBLIC_MEDIA_CATEGORY_SLUGS.has(categorySlug)
+  ) return false;
+
+  if (categorySlug === VEHICLE_CATEGORY_SLUG) {
+    return redactionStatus === REDACTED_MEDIA_STATUS;
+  }
+
+  return true;
 }
