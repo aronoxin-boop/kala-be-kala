@@ -79,6 +79,7 @@ export function mountMarketplace({ client, elements }) {
   let disposed = false;
   let hasMore = true;
   let loadingMore = false;
+  let lastLoadFailed = false;
 
   const render = () => renderCards(
     elements.list,
