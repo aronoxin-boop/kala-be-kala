@@ -36,7 +36,8 @@ The source-format list is intentionally broader than the currently uploadable se
 
 ## Explicit limitations
 
-- The normalizer is a tested module, not yet wired into the listing form or upload service.
+- The still-image normalizer is now wired into the listing form's local selection/preview flow through `prepareMediaSelection`; each file reports ready, converted, or unsupported status. A failed conversion is never represented as upload-ready.
+- The current UI does not yet upload these prepared files. The prepared `File` objects are held only during the selection operation; a durable upload queue and service integration remain future work.
 - Native decoding differs by browser and OS. HEIC, DNG, TIFF and even AVIF can fail on a browser that lacks the corresponding decoder; the user must receive a clear fallback instruction.
 - This module only normalizes still images. It does not transcode MOV, 3GP, 3G2 or M4V video into MP4.
 - The current UUID listing-media reservation/finalization functions, SQL constraints, and Storage path contract still accept only JPEG, PNG, WebP, MP4 and WebM. Non-canonical mobile files must not be sent to those endpoints.
@@ -50,11 +51,10 @@ No paid image service, third-party transcoder, plan upgrade, or external secret 
 
 ## Recommended next steps
 
-1. Wire the still-image normalizer into the media selection workflow, keeping the normalized `File` objects in memory for the eventual upload flow; do not upload the original unsupported source.
-2. Add clear per-file status: ready as-is, converted locally, or unsupported by this browser.
-3. For videos, keep MP4/WebM as the guaranteed v1 upload formats. For MOV/3GP/M4V, either provide an explicit conversion instruction or evaluate a separate transcoding worker after a cost/security review; do not pretend a container rename is a transcode.
-4. Only after selecting a processing architecture should the UUID SQL constraints, reservation parser, Edge Function magic-byte validation, Storage MIME allowlist and delivery metadata be changed together.
-5. Before production, test representative physical devices and real files, including large 48MP photos, HEIC sequences, rotated EXIF images, transparent PNGs, MP4 H.264/AAC, and iPhone MOV files with different codecs.
+1. Add a dedicated in-memory upload queue that retains only prepared derivatives and clearly handles retry/removal; do not upload unsupported originals.
+2. Keep MP4/WebM as the guaranteed v1 video upload formats. For MOV/3GP/M4V, provide an explicit conversion instruction or evaluate a separate transcoding worker after cost/security review; never rename a container as a substitute for transcoding.
+3. Only after selecting a processing architecture should UUID SQL constraints, reservation parsing, Edge Function magic-byte validation, Storage MIME allowlist and delivery metadata be changed together.
+4. Before production, test representative physical devices and real files, including large 48MP photos, HEIC sequences, rotated EXIF images, transparent PNGs, MP4 H.264/AAC, and iPhone MOV files with different codecs.
 
 ## Acceptance criteria
 
