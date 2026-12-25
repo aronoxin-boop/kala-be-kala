@@ -4,6 +4,7 @@ import { canDeliverPublicListingMedia } from "../../../src/features/media/plate-
 
 const BUCKET = "listing-media";
 const MAX_BODY_BYTES = 4096;
+// Vehicle media remains private until a verified redacted derivative pipeline is deployed.
 const MAX_MEDIA_IDS = 8;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
