@@ -138,4 +138,8 @@ test("normalizes interrupted media processing and never marks missing prepared f
   assert.equal(restored[1].preparedFile.name, "two.webp");
   assert.equal(restored[0].cancelled, false);
   assert.throws(() => restoreLocalDraftMediaQueue([{ id: 1, source, status: "unknown" }]), /Invalid local draft media queue item/);
+  assert.throws(() => restoreLocalDraftMediaQueue([
+    { id: 7, source, status: "queued" },
+    { id: 7, source, status: "queued" },
+  ]), /Invalid local draft media queue item/);
 });
