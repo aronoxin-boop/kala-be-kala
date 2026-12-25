@@ -223,4 +223,5 @@ assert.match(barterOfferTest, /One-sided cancellation must preserve accepted sta
 assert.match(barterOfferTest, /Bilateral cancellation must close the offer and release locks/i, 'SQL test must verify mutual cancellation');
 assert.match(barterOfferTest, /Bilateral cancellation must restore eligible listings/i, 'SQL test must verify listing restoration after mutual cancellation');
 assert.match(barterOfferTest, /Repeated cancellation clicks must not duplicate audit events/i, 'SQL test must verify idempotent cancellation retries');
+assert.match(barterOfferTest, /Unrelated user can read cancellation confirmations/i, 'SQL test must verify cancellation privacy');
 
