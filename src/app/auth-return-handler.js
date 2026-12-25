@@ -30,8 +30,9 @@ export async function handleAuthReturn({ url, auth, replaceUrl } = {}) {
   const query = new URLSearchParams(parsed.search);
   const fragment = new URLSearchParams(parsed.hash.replace(/^#/, ""));
   const hasQueryCallback = QUERY_CALLBACK_SIGNALS.some(key => query.has(key));
-  const hasHashCallback = HASH_CALLBACK_SIGNALS.some(key => fragment.has(key));
-  if (!hasQueryCallback && !hasHashCallback) {
+  const hasHashCallback = HASH_CALLBACK_KEYS.some(key => fragment.has(key));
+  const hasAnyCallback = hasQueryCallback || HASH_CALLBACK_SIGNALS.some(key => fragment.has(key));
+  if (!hasAnyCallback) {
     return Object.freeze({ status: "no-callback" });
   }
 
