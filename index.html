@@ -233,7 +233,6 @@ textarea {
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
     let mediaUrls=[];
-    let preparedMediaFiles=[];
     let mediaSelectionRevision=0;
     let marketplace=null;
     let stopWatchingAuth=()=>{};
@@ -372,7 +371,6 @@ textarea {
       mediaSelectionRevision+=1;
       const revision=mediaSelectionRevision;
       mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];
-      preparedMediaFiles=[];
       const field=event.currentTarget;
       const preview=document.getElementById('mediaPreview');preview.replaceChildren();
       const result=validateMediaFiles(field.files);
@@ -393,7 +391,6 @@ textarea {
       const preparation=await prepareMediaSelection(result.files);
       if(revision!==mediaSelectionRevision) return;
       preview.replaceChildren();
-      preparedMediaFiles=[...preparation.files];
       for(const status of preparation.statuses){
         const item=document.createElement('div');item.className='media-item';
         if(status.status==='unsupported'){
