@@ -33,8 +33,26 @@ test("rejects empty, unknown, and malformed file metadata", () => {
   assert.equal(validateMediaFiles([file("application/pdf", 100)]).code, "unsupported_file");
   assert.equal(validateMediaFiles([{ type: "image/jpeg", size: Number.NaN }]).code, "unsupported_file");
   assert.equal(validateMediaFiles([null]).code, "unsupported_file");
+  assert.equal(validateMediaFiles([null]).errors.length, 1);
+  assert.match(validateMediaFiles([null]).errors[0], /فرمت پشتیبانی‌نشده/);
 });
 
 test("rejects malformed iterable input safely", () => {
-  assert.equal(validateMediaFiles({ [Symbol.iterator]: 1 }).code, "invalid_input");
+  const result = validateMediaFiles({ [Symbol.iterator]: 1 });
+  assert.equal(result.code, "invalid_input");
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0], /انتخاب فایل معتبر نیست/);
+});
+
+test("returns a clear user-facing message when the file count exceeds the limit", () => {
+  const result = validateMediaFiles(Array.from({ length: 9 }, () => file()));
+  assert.equal(result.code, "too_many_files");
+  assert.match(result.errors[0], /حداکثر می‌توانی 8 فایل/);
+});
+
+test("valid results expose an immutable empty error list", () => {
+  const result = validateMediaFiles([file()]);
+  assert.equal(result.valid, true);
+  assert.deepEqual(result.errors, []);
+  assert.equal(Object.isFrozen(result.errors), true);
 });
