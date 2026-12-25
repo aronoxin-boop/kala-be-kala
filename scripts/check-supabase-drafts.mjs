@@ -187,8 +187,8 @@ const listingContactsTest = readFileSync(new URL('scripts/sql-test/listing-conta
 const sqlFixture = readFileSync(new URL('scripts/sql-test/fixture.sql', root), 'utf8');
 assert.match(listingContacts, /create table if not exists kala_private[.]listing_contacts/i, 'Contact numbers must be stored in a private schema');
 assert.match(listingContacts, /create table if not exists kala_private[.]contact_reveal_events/i, 'Contact reveals must have a private audit trail');
-assert.match(listingContacts, /security definer[\\s\\S]*?set search_path = ''/i, 'Privileged contact functions must use an empty search_path');
-assert.match(listingContacts, /auth[.]jwt\(\) ->> 'is_anonymous'[\\s\\S]*?is distinct from 'false'/i, 'Contact RPCs must reject anonymous Auth users');
+assert.match(listingContacts, /security definer[\s\S]*?set search_path = ''/i, 'Privileged contact functions must use an empty search_path');
+assert.match(listingContacts, /auth[.]jwt\(\) ->> 'is_anonymous'[\s\S]*?is distinct from 'false'/i, 'Contact RPCs must reject anonymous Auth users');
 assert.match(listingContacts, /grant execute on function public[.]get_listing_contact\(uuid\) to authenticated/i, 'Only authenticated users may call the contact reveal RPC');
 assert.match(listingContacts, /revoke all on function public[.]get_listing_contact\(uuid\) from public,anon,authenticated/i, 'Contact reveal RPC must revoke default PUBLIC and anon execution');
 assert.match(listingContacts, /v_recent_count>=30/i, 'Contact reveal must enforce a server-side hourly rate limit');
