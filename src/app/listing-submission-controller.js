@@ -20,6 +20,7 @@ export function createListingSubmissionController({ listingService, mediaService
   }
 
   let pending = false;
+  let draftCreationInFlight = false;
   let generation = 0;
   let savedDraftId = null;
   let pendingFiles = [];
@@ -132,10 +133,16 @@ export function createListingSubmissionController({ listingService, mediaService
         // Keep the draft service's fail-closed media guard: this orchestration
         // explicitly removes files from the database payload and uploads them
         // only after receiving the server-generated listing UUID.
-        const draftId = await listingService.createDraft({
-          ...validation.value,
-          files: [],
-        });
+        draftCreationInFlight = true;
+        let draftId;
+        try {
+          draftId = await listingService.createDraft({
+            ...validation.value,
+            files: [],
+          });
+        } finally {
+          draftCreationInFlight = false;
+        }
         if (requestGeneration !== generation) {
           return Object.freeze({ submitted: false, reason: "superseded" });
         }
@@ -268,6 +275,9 @@ export function createListingSubmissionController({ listingService, mediaService
     },
 
     reset() {
+      // Do not discard the only local handle while the server may still be
+      // creating a draft; doing so could permit a duplicate draft on retry.
+      if (draftCreationInFlight) return false;
       generation += 1;
       pending = false;
       savedDraftId = null;
@@ -277,6 +287,7 @@ export function createListingSubmissionController({ listingService, mediaService
       uploadedMediaIds = [];
       recoveredDraft = false;
       publish("idle", { message: "فرم آماده ثبت آگهی تازه است." });
+      return true;
     },
 
     getState() {
