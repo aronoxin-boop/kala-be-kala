@@ -124,8 +124,9 @@ textarea {
       </div>
       <div>
         <label for="cityFilter">شهر</label>
-        <input id="cityFilter" type="search" autocomplete="off" aria-label="فیلتر بر اساس شهر" placeholder="مثلاً مسجدسلیمان">
+        <input id="cityFilter" type="search" autocomplete="off" aria-label="فیلتر بر اساس شهر یا شهر کوچک" placeholder="نام شهر یا شهر کوچک را بنویس">
       </div>
+      <p class="hint" style="grid-column:1/-1;margin:0">جست‌وجو به شهرهای بزرگ محدود نیست؛ نام شهرهای کوچک و مناطق محلی را هم می‌توانی وارد کنی.</p>
     </section>
 
     <section>
@@ -144,8 +145,9 @@ textarea {
       <div><label for="adTitle">عنوان آگهی</label><input id="adTitle" maxlength="100" required placeholder="مثلاً معاوضه زمین کشاورزی با خودرو"></div>
       <div><label for="adCategory">دسته‌بندی</label><select id="adCategory" required><option value="">انتخاب دسته‌بندی</option><option>ملک و زمین</option><option>خودرو</option><option>موبایل و دیجیتال</option><option>لوازم منزل</option><option>کشاورزی و صنعتی</option><option>مغازه و کسب‌وکار</option><option>سایر کالاها</option></select></div>
       <div><label for="adProvince">استان</label><input id="adProvince" required maxlength="60" placeholder="مثلاً خوزستان"></div>
-      <div><label for="adCity">شهر</label><input id="adCity" required maxlength="60" placeholder="مثلاً مسجدسلیمان"></div>
+      <div><label for="adCity">شهر یا شهر کوچک</label><input id="adCity" required maxlength="60" placeholder="مثلاً مسجدسلیمان، لالی، هفتکل یا شهر محل سکونت"></div>
     </div>
+    <p class="hint">نام شهر را آزادانه وارد کن؛ لازم نیست حتماً مرکز استان یا شهر بزرگ باشد. فهرست محدود و اجباری نداریم.</p>
     <label for="adOffered">چه دارایی‌ای برای معاوضه داری؟</label><input id="adOffered" required maxlength="160">
     <label>در عوض چه چیزهایی را می‌پذیری؟</label>
     <div id="wantedList" class="wanted-list"><div class="wanted-row"><input class="wanted-input" maxlength="160" required aria-label="خواسته اول معاوضه" placeholder="خواسته اول"><button type="button" class="remove-want" disabled aria-label="حذف خواسته">×</button></div></div>
