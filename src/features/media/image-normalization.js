@@ -86,7 +86,10 @@ export async function normalizeImageForUpload(file, options = {}) {
 
   let bitmap;
   try {
-    bitmap = await createImageBitmapImpl(file);
+    bitmap = await createImageBitmapImpl(file, {
+      resizeWidth: maxDimension,
+      resizeQuality: "high",
+    });
   } catch {
     throw new Error("browser_cannot_decode_source_image");
   }
@@ -96,7 +99,7 @@ export async function normalizeImageForUpload(file, options = {}) {
     const sourceHeight = Number(bitmap.height);
     if (!Number.isSafeInteger(sourceWidth) || !Number.isSafeInteger(sourceHeight) ||
         sourceWidth < 1 || sourceHeight < 1 ||
-        sourceWidth * sourceHeight > 100_000_000) {
+        sourceWidth * sourceHeight > 50_000_000) {
       throw new Error("image_dimensions_not_supported");
     }
 
@@ -153,6 +156,6 @@ export async function normalizeImageForUpload(file, options = {}) {
 export const IMAGE_NORMALIZATION_LIMITS = Object.freeze({
   maxInputBytes: MAX_INPUT_BYTES,
   maxOutputDimension: MAX_OUTPUT_DIMENSION,
-  maxDecodedPixels: 100_000_000,
+  maxDecodedPixels: 50_000_000,
   outputQuality: OUTPUT_QUALITY,
 });
