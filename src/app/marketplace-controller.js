@@ -74,6 +74,7 @@ function renderCards(container, ads, query, category, province, city, hasMore, s
     saveButton.setAttribute("aria-pressed", String(isSaved));
     saveButton.textContent = isSaved ? "♥ ذخیره‌شده" : "♡ ذخیره آگهی";
     saveButton.setAttribute("aria-label", isSaved ? "حذف از آگهی‌های ذخیره‌شده" : "ذخیره این آگهی");
+    saveButton.addEventListener("click", () => onToggleSaved(ad.id));
     container.append(card);
   }
 }
