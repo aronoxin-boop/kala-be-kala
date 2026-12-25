@@ -49,11 +49,27 @@ export function createListingSubmissionController({ listingService, mediaService
       const remaining = pendingFiles.slice(nextFileIndex);
       let ids;
       mediaUploadInFlight = true;
+      publish("uploading-media", {
+        message: "در حال بارگذاری رسانه‌ها…",
+        draftId: savedDraftId,
+        uploadedCount: uploadedMediaIds.length,
+        remainingCount: remaining.length,
+      });
       try {
         ids = await mediaService.uploadForDraft({
           listingId: savedDraftId,
           files: remaining,
           startOrder: baseFileOrder + nextFileIndex,
+          onProgress: progress => {
+            if (requestGeneration !== generation || !Number.isInteger(progress?.completedCount) ||
+                progress.completedCount < 1 || progress.completedCount > remaining.length) return;
+            publish("uploading-media", {
+              message: "در حال بارگذاری رسانه‌ها…",
+              draftId: savedDraftId,
+              uploadedCount: uploadedMediaIds.length + progress.completedCount,
+              remainingCount: Math.max(0, remaining.length - progress.completedCount),
+            });
+          },
         });
       } finally {
         mediaUploadInFlight = false;
