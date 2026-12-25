@@ -37,7 +37,8 @@ begin
     or has_function_privilege('anon','public.accept_swap_offer(uuid)','EXECUTE')
     or has_function_privilege('anon','public.complete_swap_offer(uuid)','EXECUTE')
     or has_function_privilege('anon','public.reject_swap_offer(uuid)','EXECUTE')
-    or has_function_privilege('anon','public.withdraw_swap_offer(uuid)','EXECUTE') then
+    or has_function_privilege('anon','public.withdraw_swap_offer(uuid)','EXECUTE')
+    or has_function_privilege('anon','public.expire_swap_offer(uuid)','EXECUTE') then
    raise exception 'anon unexpectedly has offer RPC execution';
  end if;
  if has_table_privilege('authenticated','public.swap_offers','INSERT')
@@ -296,6 +297,39 @@ begin
    and status='active';
  if n<>2 then raise exception 'Bilateral cancellation must restore eligible listings'; end if;
 end $$;
+
+-- Expiry is enforced by a participant-triggered RPC even if no cleanup job has run.
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select public.submit_swap_offer(
+ '88888888-8888-4888-8888-888888888888',null,
+ '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
+   {"listing_id":"88888888-8888-4888-8888-888888888888","giver":"recipient"}]'::jsonb,
+ null,pg_catalog.now()+interval '2 days'
+) as offer_id \\gset
+select set_config('test.expire_offer_id', :'offer_id', false);
+reset session authorization;
+update public.swap_offers set expires_at=pg_catalog.now()-interval '1 minute'
+where id=current_setting('test.expire_offer_id')::uuid;
+update public.swap_offer_versions set response_expires_at=pg_catalog.now()-interval '1 minute'
+where offer_id=current_setting('test.expire_offer_id')::uuid;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select public.expire_swap_offer(current_setting('test.expire_offer_id')::uuid);
+select public.expire_swap_offer(current_setting('test.expire_offer_id')::uuid);
+reset session authorization;
+do $
+declare s text; v text; n integer;
+begin
+ select status into s from public.swap_offers where id=current_setting('test.expire_offer_id')::uuid;
+ select status into v from public.swap_offer_versions where offer_id=current_setting('test.expire_offer_id')::uuid;
+ select count(*) into n from public.swap_offer_events
+ where offer_id=current_setting('test.expire_offer_id')::uuid and event_type='expired';
+ if s<>'expired' or v<>'expired' or n<>1 then
+   raise exception 'Expired offer must close exactly once';
+ end if;
+end $;
 
 -- User C, who is not a party, cannot read the offer or its children.
 reset session authorization;
