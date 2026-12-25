@@ -397,3 +397,31 @@ test("does not reset while the server may still be creating a draft", async () =
   assert.equal(controller.getState().savedDraftId, draftId);
   assert.equal(states.at(-1).status, "saved");
 });
+
+
+test("does not reset while media upload is in flight", async () => {
+  let releaseUpload;
+  const uploadGate = new Promise(resolve => { releaseUpload = resolve; });
+  const states = [];
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { return draftId; } },
+    mediaService: {
+      async getDraftMediaProgress() { return { listingId: draftId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 }; },
+      async uploadForDraft() { await uploadGate; return mediaIds; },
+    },
+    onState: state => states.push(state),
+  });
+
+  const submission = controller.submit(input);
+  while (controller.getState().savedDraftId !== draftId) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(controller.getState().pending, true);
+  assert.equal(controller.reset(), false);
+  assert.equal(controller.getState().savedDraftId, draftId);
+  releaseUpload();
+  const result = await submission;
+  assert.equal(result.submitted, true);
+  assert.equal(controller.getState().savedDraftId, draftId);
+  assert.equal(states.at(-1).status, "saved");
+});
