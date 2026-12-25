@@ -1,4 +1,5 @@
 import { createAdsService } from "../services/ads.js";
+import { createSavedAdsStore } from "../services/saved-ads.js";
 import { normalizeSearchText } from "../features/search/normalize-search-text.js";
 
 const PAGE_SIZE = 60;
@@ -28,27 +29,28 @@ function categoryMatches(adCategory, selectedCategory) {
   return adValue === selectedCategory || adValue === selectedSlug;
 }
 
-function renderCards(container, ads, query, category, province, city, hasMore) {
+function renderCards(container, ads, query, category, province, city, hasMore, savedStore) {
   const normalizedQuery = normalizeSearchText(query);
-  const normalizedProvince = normalizeSearchText(province).replace(/\s/g, "");
-  const normalizedCity = normalizeSearchText(city).replace(/\s/g, "");
+  const normalizedProvince = normalizeSearchText(province).replace(/\\s/g, "");
+  const normalizedCity = normalizeSearchText(city).replace(/\\s/g, "");
   const visible = ads.filter((ad) => {
     if (!categoryMatches(ad.category, category)) return false;
-    if (normalizedProvince && !normalizeSearchText(ad.province).replace(/\s/g, "").includes(normalizedProvince)) return false;
-    if (normalizedCity && !normalizeSearchText(ad.city).replace(/\s/g, "").includes(normalizedCity)) return false;
+    if (normalizedProvince && !normalizeSearchText(ad.province).replace(/\\s/g, "").includes(normalizedProvince)) return false;
+    if (normalizedCity && !normalizeSearchText(ad.city).replace(/\\s/g, "").includes(normalizedCity)) return false;
     const searchable = [
       ad.title, ad.description, ad.category, ad.city,
       ad.province, ad.offered_item, ad.wanted_items,
     ].filter(Boolean).join(" ");
-    const normalizedSearchable = normalizeSearchText(searchable);
-    return normalizedSearchable.includes(normalizedQuery);
+    return normalizeSearchText(searchable).includes(normalizedQuery);
   });
 
   container.replaceChildren();
   if (!visible.length) {
-    appendText(container, "p", "state", hasMore
-      ? "در آگهی‌های بارگذاری‌شده موردی پیدا نشد؛ برای بررسی آگهی‌های بیشتر، دکمه نمایش آگهی‌های بیشتر را بزن."
-      : "آگهی فعالی با این مشخصات پیدا نشد.");
+    appendText(container, "p", "state", ads.length === 0 && savedStore
+      ? "هنوز آگهی‌ای ذخیره نکرده‌ای؛ با زدن دکمه «ذخیره آگهی» آن را اینجا نگه دار."
+      : hasMore
+        ? "در آگهی‌های بارگذاری‌شده موردی پیدا نشد؛ برای بررسی آگهی‌های بیشتر، دکمه نمایش آگهی‌های بیشتر را بزن."
+        : "آگهی فعالی با این مشخصات پیدا نشد.");
     return;
   }
 
@@ -65,15 +67,22 @@ function renderCards(container, ads, query, category, province, city, hasMore) {
     }
     const location = [ad.city, ad.province].filter(Boolean).join("، ");
     if (location) appendText(card, "p", "", `📍 ${location}`);
+    const saveButton = appendText(card, "button", "save-ad-button", "");
+    saveButton.type = "button";
+    saveButton.dataset.saveAd = String(ad.id);
+    const isSaved = savedStore.has(ad.id);
+    saveButton.setAttribute("aria-pressed", String(isSaved));
+    saveButton.textContent = isSaved ? "♥ ذخیره‌شده" : "♡ ذخیره آگهی";
+    saveButton.setAttribute("aria-label", isSaved ? "حذف از آگهی‌های ذخیره‌شده" : "ذخیره این آگهی");
     container.append(card);
   }
 }
 
 /**
- * Mounts the public marketplace view using injected DOM nodes and a read-only
- * data service. No global client, HTML string injection, or write operation.
+ * Public marketplace with device-local saved ads. Only listing IDs are stored
+ * locally; listing content is always reloaded from the active public feed.
  */
-export function mountMarketplace({ client, elements }) {
+export function mountMarketplace({ client, elements, savedStore = createSavedAdsStore() }) {
   const required = ["list", "search", "categories"];
   for (const key of required) {
     if (!elements?.[key]) throw new TypeError(`Missing marketplace element: ${key}`);
@@ -81,25 +90,38 @@ export function mountMarketplace({ client, elements }) {
 
   const adsService = createAdsService(client);
   let ads = [];
+  let savedAds = [];
   let selectedCategory = "";
+  let savedOnly = false;
   let disposed = false;
   let hasMore = true;
   let loadingMore = false;
+  let loadingSaved = false;
   let lastLoadFailed = false;
+
+  const updateSavedButton = () => {
+    if (!elements.savedButton) return;
+    const count = savedStore.list().length;
+    elements.savedButton.textContent = savedOnly
+      ? "بازگشت به آگهی‌ها"
+      : `♥ ذخیره‌شده‌ها (${count})`;
+    elements.savedButton.setAttribute("aria-pressed", String(savedOnly));
+  };
 
   const render = () => renderCards(
     elements.list,
-    ads,
+    savedOnly ? savedAds : ads,
     elements.search.value ?? "",
     selectedCategory,
     elements.province?.value ?? "",
     elements.city?.value ?? "",
-    hasMore,
+    savedOnly ? false : hasMore,
+    savedStore,
   );
 
   const updateLoadMore = () => {
     if (!elements.loadMore) return;
-    elements.loadMore.hidden = !hasMore;
+    elements.loadMore.hidden = savedOnly || !hasMore;
     elements.loadMore.disabled = loadingMore;
     elements.loadMore.textContent = loadingMore ? "در حال دریافت…" : "نمایش آگهی‌های بیشتر";
   };
@@ -107,6 +129,16 @@ export function mountMarketplace({ client, elements }) {
   const onSearch = () => render();
   const onSearchButton = () => render();
   const onLoadMore = () => { void loadMore(); };
+  const onSavedButton = () => { void toggleSavedView(); };
+  const onListClick = (event) => {
+    const button = event.target.closest?.("[data-save-ad]");
+    if (!button || !elements.list.contains(button)) return;
+    const id = button.dataset.saveAd;
+    savedStore.toggle(id);
+    if (savedOnly) savedAds = savedAds.filter((ad) => String(ad.id) !== id || savedStore.has(id));
+    updateSavedButton();
+    render();
+  };
   const onCategory = (event) => {
     const button = event.target.closest?.("[data-category]");
     if (!button || !elements.categories.contains(button)) return;
@@ -117,8 +149,36 @@ export function mountMarketplace({ client, elements }) {
     render();
   };
 
+  async function toggleSavedView() {
+    if (disposed || loadingSaved) return;
+    if (savedOnly) {
+      savedOnly = false;
+      updateSavedButton();
+      updateLoadMore();
+      render();
+      return;
+    }
+    savedOnly = true;
+    loadingSaved = true;
+    updateSavedButton();
+    updateLoadMore();
+    const ids = savedStore.list();
+    try {
+      savedAds = await adsService.listByIds(ids);
+      if (!disposed) render();
+    } catch {
+      if (!disposed) {
+        elements.list.replaceChildren();
+        appendText(elements.list, "p", "state", "دریافت آگهی‌های ذخیره‌شده ممکن نشد؛ دوباره تلاش کن.");
+      }
+    } finally {
+      loadingSaved = false;
+      updateLoadMore();
+    }
+  }
+
   async function loadMore() {
-    if (disposed || loadingMore || !hasMore) return 0;
+    if (disposed || loadingMore || !hasMore || savedOnly) return 0;
     loadingMore = true;
     updateLoadMore();
     try {
@@ -148,6 +208,9 @@ export function mountMarketplace({ client, elements }) {
   elements.searchButton?.addEventListener("click", onSearchButton);
   elements.categories.addEventListener("click", onCategory);
   elements.loadMore?.addEventListener("click", onLoadMore);
+  elements.savedButton?.addEventListener("click", onSavedButton);
+  elements.list.addEventListener("click", onListClick);
+  updateSavedButton();
 
   return Object.freeze({
     async load() {
@@ -169,6 +232,8 @@ export function mountMarketplace({ client, elements }) {
       elements.searchButton?.removeEventListener("click", onSearchButton);
       elements.categories.removeEventListener("click", onCategory);
       elements.loadMore?.removeEventListener("click", onLoadMore);
+      elements.savedButton?.removeEventListener("click", onSavedButton);
+      elements.list.removeEventListener("click", onListClick);
       elements.list.replaceChildren();
     },
   });
