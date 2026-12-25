@@ -170,7 +170,7 @@ const barterOffers = readFileSync(new URL('supabase/drafts/20261225000100_swap_o
 
 assert.match(barterOffers, /DRAFT ONLY/i, 'Barter offer SQL must remain draft-only');
 for (const table of ['swap_offers','swap_offer_versions','swap_offer_items','swap_offer_cash_terms','swap_offer_acceptances','swap_offer_events']) {
-  assert.match(barterOffers, new RegExp('create table if not exists public\\\\.' + table + '\\\\b','i'), `Missing barter table: ${table}`);
+  assert.match(barterOffers, new RegExp('create table if not exists public\\.' + table + '\\b','i'), `Missing barter table: ${table}`);
 }
 assert.match(barterOffers, /create table if not exists kala_private[.]swap_offer_listing_locks/i, 'Active listing locks must remain in the private schema');
 assert.match(barterOffers, /primary key[\\s\\S]*?listing_id uuid primary key/i, 'Each listing must have at most one active offer lock');
