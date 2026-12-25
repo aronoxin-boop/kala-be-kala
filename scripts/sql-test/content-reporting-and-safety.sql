@@ -79,7 +79,7 @@ select set_config('test.listing_report_id',
  )::text,false);
 select set_config('test.listing_report_duplicate',
  public.submit_content_report(
-  'listing','b2000000-0000-4000-8000-000000000002','sexualized_listing',
+  'listing','b2000000-0000-4000-8000-000000000003','sexualized_listing',
   'کلیک تکراری'
  )::text,false);
 
