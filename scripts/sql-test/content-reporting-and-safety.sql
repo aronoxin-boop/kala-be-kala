@@ -85,7 +85,7 @@ insert into public.listings(
 
 on conflict(id) do nothing;
 
-do $
+do $$
 begin
   if has_function_privilege('anon','public.submit_content_report(text,uuid,text,text)','EXECUTE')
      or has_function_privilege('anon','public.list_my_content_reports()','EXECUTE')
@@ -325,7 +325,7 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
 select set_config('request.jwt.claims',
  '{"sub":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","role":"authenticated","is_anonymous":false}',false);
-do $
+do $$
 declare v_listing uuid;
 begin
   foreach v_listing in array array[
@@ -345,7 +345,7 @@ begin
   exception when raise_exception then
     if sqlerrm<>'Content report rate limit exceeded' then raise; end if;
   end;
-end $;
+end $$;
 reset session authorization;
 
 select 'content reporting and safety tests passed' as result;
