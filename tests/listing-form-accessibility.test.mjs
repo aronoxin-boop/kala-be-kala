@@ -44,6 +44,7 @@ test("invalid media selection is announced and clears its field error after a va
 });
 
 test("media change feedback survives the form-level change handler and reset restores polite status", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /event\?\.target\?\.matches\('input,select,textarea'\) && event\.target\.id!=='mediaFiles'/);
   assert.match(html, /event\.target\.matches\('input,select,textarea'\) && event\.target\.id!=='mediaFiles'/);
   assert.match(html, /mediaPreview\.setAttribute\('role','status'\);mediaPreview\.setAttribute\('aria-live','polite'\)/);
