@@ -539,7 +539,8 @@ textarea {
       }
       try{
         const payload=collectLocalDraftPayload();
-        const hasContent=Object.entries(payload.fields).some(([key,value])=>key==='wants'?value.length>0:key==='categoryAttributes'?Object.keys(value).length>0:value!==''&&value!==null)||payload.media.length>0;
+        const fields=payload.fields;
+        const hasContent=[fields.title,fields.category,fields.province,fields.city,fields.offeredItem,fields.description,fields.cashAmount].some(value=>value!==''&&value!==null)||fields.wants.length>0||Object.keys(fields.categoryAttributes).length>0||payload.media.length>0;
         if(!hasContent){
           await localDraftStore.clear();updateLocalDraftControls(false);
           localDraftStatus.textContent='فرم خالی است؛ پیش‌نویس ذخیره‌شده پاک شد.';
