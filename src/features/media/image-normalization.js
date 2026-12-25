@@ -1,0 +1,158 @@
+const CANONICAL_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const CONVERTIBLE_IMAGE_EXTENSIONS = new Set([
+  "heic", "heif", "avif", "dng", "tif", "tiff",
+]);
+const MAX_INPUT_BYTES = 50 * 1024 * 1024;
+const MAX_OUTPUT_DIMENSION = 3000;
+const OUTPUT_QUALITY = 0.9;
+
+function extensionOf(file) {
+  return typeof file?.name === "string"
+    ? file.name.split(".").pop()?.toLowerCase() ?? ""
+    : "";
+}
+
+function createDefaultCanvas(width, height) {
+  if (typeof OffscreenCanvas === "function") {
+    return new OffscreenCanvas(width, height);
+  }
+  if (typeof document !== "undefined") {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+  return null;
+}
+
+async function canvasToBlob(canvas, type, quality) {
+  if (typeof canvas.convertToBlob === "function") {
+    return canvas.convertToBlob({ type, quality });
+  }
+  if (typeof canvas.toBlob === "function") {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("image_encode_failed"));
+      }, type, quality);
+    });
+  }
+  throw new Error("image_encoder_unavailable");
+}
+
+/**
+ * Converts non-web-native still images to a browser-friendly derivative.
+ * This is a compatibility/UX transform, not a security boundary: the server
+ * must still verify the uploaded derivative's bytes, dimensions and ownership.
+ * Browser-native decoders vary; unsupported source formats fail closed.
+ */
+export async function normalizeImageForUpload(file, options = {}) {
+  const {
+    createImageBitmapImpl = globalThis.createImageBitmap,
+    createCanvasImpl = createDefaultCanvas,
+    maxDimension = MAX_OUTPUT_DIMENSION,
+    quality = OUTPUT_QUALITY,
+    preferredType = "image/webp",
+  } = options;
+
+  if (!file || typeof file !== "object" ||
+      !Number.isSafeInteger(file.size) || file.size < 1 ||
+      file.size > MAX_INPUT_BYTES) {
+    throw new Error("invalid_image_file");
+  }
+
+  const extension = extensionOf(file);
+  const inputType = String(file.type ?? "").toLowerCase();
+
+  if (CANONICAL_IMAGE_TYPES.has(inputType) &&
+      (inputType !== "image/jpeg" || ["jpg", "jpeg"].includes(extension)) &&
+      (inputType !== "image/png" || extension === "png") &&
+      (inputType !== "image/webp" || extension === "webp")) {
+    return Object.freeze({ file, converted: false, sourceName: file.name ?? "" });
+  }
+
+  if (!CONVERTIBLE_IMAGE_EXTENSIONS.has(extension)) {
+    throw new Error("unsupported_image_format");
+  }
+  if (typeof createImageBitmapImpl !== "function") {
+    throw new Error("browser_image_decoder_unavailable");
+  }
+  if (!Number.isInteger(maxDimension) || maxDimension < 1 || maxDimension > 6000) {
+    throw new Error("invalid_image_output_dimensions");
+  }
+  if (!Number.isFinite(quality) || quality < 0.5 || quality > 1) {
+    throw new Error("invalid_image_output_quality");
+  }
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmapImpl(file);
+  } catch {
+    throw new Error("browser_cannot_decode_source_image");
+  }
+
+  try {
+    const sourceWidth = Number(bitmap.width);
+    const sourceHeight = Number(bitmap.height);
+    if (!Number.isSafeInteger(sourceWidth) || !Number.isSafeInteger(sourceHeight) ||
+        sourceWidth < 1 || sourceHeight < 1 ||
+        sourceWidth * sourceHeight > 100_000_000) {
+      throw new Error("image_dimensions_not_supported");
+    }
+
+    const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    const canvas = createCanvasImpl(width, height);
+    if (!canvas) throw new Error("image_canvas_unavailable");
+
+    const context = canvas.getContext("2d", { alpha: true });
+    if (!context || typeof context.drawImage !== "function") {
+      throw new Error("image_canvas_unavailable");
+    }
+    context.drawImage(bitmap, 0, 0, width, height);
+
+    let blob;
+    try {
+      blob = await canvasToBlob(canvas, preferredType, quality);
+    } catch {
+      blob = await canvasToBlob(canvas, "image/jpeg", quality);
+    }
+
+    if (!blob || !CANONICAL_IMAGE_TYPES.has(blob.type) || blob.size < 1 ||
+        blob.size > MAX_INPUT_BYTES) {
+      throw new Error("image_encode_failed");
+    }
+
+    const outputExtension = blob.type === "image/png" ? "png"
+      : blob.type === "image/webp" ? "webp" : "jpg";
+    const originalName = typeof file.name === "string" ? file.name : "image";
+    const baseName = originalName.replace(/\.[^.]*$/, "") || "image";
+    const outputName = `${baseName}.${outputExtension}`;
+    const OutputFile = options.FileImpl ?? globalThis.File;
+    if (typeof OutputFile !== "function") {
+      throw new Error("file_constructor_unavailable");
+    }
+    const normalized = new OutputFile([blob], outputName, {
+      type: blob.type,
+      lastModified: Number.isFinite(file.lastModified) ? file.lastModified : Date.now(),
+    });
+
+    return Object.freeze({
+      file: normalized,
+      converted: true,
+      sourceName: originalName,
+      width,
+      height,
+    });
+  } finally {
+    if (typeof bitmap.close === "function") bitmap.close();
+  }
+}
+
+export const IMAGE_NORMALIZATION_LIMITS = Object.freeze({
+  maxInputBytes: MAX_INPUT_BYTES,
+  maxOutputDimension: MAX_OUTPUT_DIMENSION,
+  maxDecodedPixels: 100_000_000,
+  outputQuality: OUTPUT_QUALITY,
+});
