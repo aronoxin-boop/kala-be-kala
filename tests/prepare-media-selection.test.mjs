@@ -39,6 +39,21 @@ test("does not pass through a source image when browser conversion fails", async
   assert.equal(result.statuses[0].reason, "browser_cannot_decode_source_image");
 });
 
+test("does not mark MOV, 3GP or M4V as upload-ready without transcoding", async () => {
+  for (const [name, type] of [
+    ["iphone.mov", "video/quicktime"],
+    ["legacy.3gp", "video/3gpp"],
+    ["apple.m4v", "video/x-m4v"],
+  ]) {
+    const source = media(name, type);
+    const result = await prepareMediaSelection([source]);
+    assert.equal(result.ready, false, name);
+    assert.deepEqual(result.files, []);
+    assert.equal(result.statuses[0].status, "conversion_required");
+    assert.equal(result.statuses[0].file, source);
+  }
+});
+
 test("prepares independent files and reports a partial failure explicitly", async () => {
   const heic = media("photo.heic", "image/heic");
   const mov = media("clip.mov", "video/quicktime");
@@ -46,6 +61,6 @@ test("prepares independent files and reports a partial failure explicitly", asyn
     normalizeImage: async () => { throw new Error("decoder_unavailable"); },
   });
   assert.equal(result.ready, false);
-  assert.deepEqual(result.files, [mov]);
-  assert.deepEqual(result.statuses.map((item) => item.status), ["unsupported", "video_ready"]);
+  assert.deepEqual(result.files, []);
+  assert.deepEqual(result.statuses.map((item) => item.status), ["unsupported", "conversion_required"]);
 });
