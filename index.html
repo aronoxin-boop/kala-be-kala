@@ -321,13 +321,18 @@ textarea {
     // Search filtering is already handled by the marketplace controller's input listener.
     const adForm=document.getElementById('adForm');
     function clearStaleFormFeedback(event){
-      if(event?.target?.matches('input,select,textarea'))event.target.setCustomValidity('');
+      if(event?.target?.matches('input,select,textarea')){
+        event.target.setCustomValidity('');
+        event.target.removeAttribute('aria-invalid');
+      }
       const preview=document.getElementById('draftPreview');
       preview.hidden=true;
       preview.replaceChildren();
       const message=document.getElementById('formMessage');
       message.textContent='';
       message.removeAttribute('style');
+      message.setAttribute('role','status');
+      message.setAttribute('aria-live','polite');
     }
     adForm.addEventListener('input',clearStaleFormFeedback);
     adForm.addEventListener('change',clearStaleFormFeedback);
@@ -352,10 +357,20 @@ textarea {
         };
         for(const [key,message] of Object.entries(validation.errors)) {
           const field=form.querySelector(fieldMap[key] || '');
-          if(field && typeof message==='string') field.setCustomValidity(message);
+          if(field && typeof message==='string') {
+            field.setCustomValidity(message);
+            field.setAttribute('aria-invalid','true');
+          }
         }
         const mediaErrors=validation.errors.media || [];
+        if(mediaErrors.length) {
+          const mediaField=document.getElementById('mediaFiles');
+          mediaField.setCustomValidity(mediaErrors.join(' '));
+          mediaField.setAttribute('aria-invalid','true');
+        }
         const msg=document.getElementById('formMessage');
+        msg.setAttribute('role','alert');
+        msg.setAttribute('aria-live','assertive');
         msg.textContent=[...Object.values(validation.errors).filter(x=>typeof x==='string'),...mediaErrors].join(' ');
         msg.style.cssText='color:#9a4545;margin-top:15px;font-weight:bold';
         form.reportValidity();
