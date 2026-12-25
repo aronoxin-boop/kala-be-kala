@@ -41,7 +41,7 @@ execute function public.test_pause_swap_listing_reservation();
 SQL
 
 # Create two valid proposals that compete for the same recipient listing.
-OFFER_IDS=$("${DB[@]}" -At <<SQL
+OFFER_IDS=$("${DB[@]}" -qAt <<SQL
 \set ON_ERROR_STOP on
 \set QUIET 1
 set session authorization authenticated;
