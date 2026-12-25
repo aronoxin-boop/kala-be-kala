@@ -1,18 +1,4 @@
-import { getCategoryAttributes } from "../features/listings/category-attributes.js";
-
-export const CATEGORY_SLUG_BY_LABEL = Object.freeze({
-  "ملک و زمین": "real-estate",
-  "خودرو": "vehicles",
-  "موبایل و دیجیتال": "digital",
-  "لوازم منزل": "home-appliances",
-  "کشاورزی و صنعتی": "agriculture-industry",
-  "مغازه و کسب‌وکار": "business",
-  "سایر کالاها": "other",
-});
-
-export function getCategorySlug(categoryLabel) {
-  return CATEGORY_SLUG_BY_LABEL[categoryLabel] ?? "";
-}
+import { getCategoryAttributes, getCategorySlug } from "../features/listings/category-attributes.js";
 
 export function readCategoryAttributeValues(form, categorySlug) {
   if (!form || typeof form.querySelector !== "function") {
