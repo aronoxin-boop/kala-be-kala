@@ -30,18 +30,23 @@ function makeCanvas(blobFactory, draws) {
   };
 }
 
-test("passes through canonical JPEG, PNG and WebP without decoding", async () => {
+test("re-encodes canonical JPEG, PNG and WebP to create metadata-free derivatives", async () => {
   for (const [name, type] of [
     ["photo.jpg", "image/jpeg"],
     ["photo.png", "image/png"],
     ["photo.webp", "image/webp"],
   ]) {
-    const file = makeFile(name, type);
-    const result = await normalizeImageForUpload(file, {
-      createImageBitmapImpl: () => { throw new Error("must not decode"); },
+    let closed = false;
+    const source = makeFile(name, type);
+    const result = await normalizeImageForUpload(source, {
+      createImageBitmapImpl: async () => ({ width: 1200, height: 800, close() { closed = true; } }),
+      createCanvasImpl: () => makeCanvas(async ({ type: outputType }) => new Blob(["clean-image"], { type: outputType }), []),
+      FileImpl: FakeFile,
     });
-    assert.equal(result.file, file);
-    assert.equal(result.converted, false);
+    assert.notEqual(result.file, source);
+    assert.equal(result.converted, true);
+    assert.equal(result.file.type, "image/webp");
+    assert.equal(closed, true);
   }
 });
 
