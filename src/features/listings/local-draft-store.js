@@ -106,11 +106,14 @@ export function restoreLocalDraftMediaQueue(media) {
   if (!Array.isArray(media) || media.length > 8) {
     throw new TypeError("Invalid local draft media queue.");
   }
+  const ids = new Set();
   return Object.freeze(media.map((item, index) => {
     if (!item || !ALLOWED_STATUSES.has(item.status) || !Number.isSafeInteger(item.id)
-      || !item.source || typeof item.source.size !== "number") {
+      || item.id <= 0 || ids.has(item.id)
+      || !item.source || !Number.isSafeInteger(item.source.size) || item.source.size <= 0) {
       throw new TypeError("Invalid local draft media queue item.");
     }
+    ids.add(item.id);
     const preparedFile = item.preparedFile ?? null;
     let status = item.status;
     if (!preparedFile && ["processing", "ready", "converted", "video_ready"].includes(status)) {
