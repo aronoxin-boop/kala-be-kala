@@ -42,22 +42,22 @@ SQL
 
 # Create two valid proposals that compete for the same recipient listing.
 OFFER_IDS=$("${DB[@]}" -At <<SQL
-\\set ON_ERROR_STOP on
-\\set QUIET 1
+\set ON_ERROR_STOP on
+\set QUIET 1
 set session authorization authenticated;
-select set_config('request.jwt.claim.sub','$A_USER',false) as jwt \\gset
+select set_config('request.jwt.claim.sub','$A_USER',false) as jwt \gset
 select public.submit_swap_offer(
  '$TARGET',null,
  '[{"listing_id":"$ASSET_ONE","giver":"proposer"},{"listing_id":"$TARGET","giver":"recipient"}]'::jsonb,
  null,pg_catalog.now()+interval '2 days'
-) as offer_id \\gset
-\\echo :offer_id
+) as offer_id \gset
+\echo :offer_id
 select public.submit_swap_offer(
  '$TARGET',null,
  '[{"listing_id":"$ASSET_TWO","giver":"proposer"},{"listing_id":"$TARGET","giver":"recipient"}]'::jsonb,
  null,pg_catalog.now()+interval '2 days'
-) as offer_id \\gset
-\\echo :offer_id
+) as offer_id \gset
+\echo :offer_id
 SQL
 )
 OFFER_ONE="$(printf '%s\n' "$OFFER_IDS" | sed -n '1p')"
