@@ -71,6 +71,13 @@ create table if not exists public.swap_offer_events (
   created_at timestamptz not null default pg_catalog.now()
 );
 
+create table if not exists public.swap_offer_completions (
+  version_id uuid not null references public.swap_offer_versions(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete restrict,
+  confirmed_at timestamptz not null default pg_catalog.now(),
+  primary key (version_id, user_id)
+);
+
 -- Internal active locks are not exposed through the Data API.
 create table if not exists kala_private.swap_offer_listing_locks (
   listing_id uuid primary key references public.listings(id) on delete restrict,
@@ -98,12 +105,13 @@ alter table public.swap_offer_items enable row level security;
 alter table public.swap_offer_cash_terms enable row level security;
 alter table public.swap_offer_acceptances enable row level security;
 alter table public.swap_offer_events enable row level security;
+alter table public.swap_offer_completions enable row level security;
 alter table kala_private.swap_offer_listing_locks enable row level security;
 
 -- Remove implicit/default client privileges; clients only read their own case.
 revoke all on table public.swap_offers, public.swap_offer_versions,
   public.swap_offer_items, public.swap_offer_cash_terms,
-  public.swap_offer_acceptances, public.swap_offer_events
+  public.swap_offer_acceptances, public.swap_offer_events, public.swap_offer_completions
   from public, anon, authenticated;
 revoke all on table kala_private.swap_offer_listing_locks
   from public, anon, authenticated;
@@ -470,12 +478,103 @@ begin
 end;
 $function$;
 
+create or replace function kala_private.complete_swap_offer(p_offer_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user uuid := auth.uid();
+  v_proposer uuid;
+  v_recipient uuid;
+  v_status text;
+  v_version_no integer;
+  v_version_id uuid;
+  v_count integer;
+  v_listing_id uuid;
+begin
+  if v_user is null then
+    raise exception using errcode='28000',message='Authentication required';
+  end if;
+  select o.proposer_id,o.recipient_id,o.status,o.current_version_no
+    into v_proposer,v_recipient,v_status,v_version_no
+  from public.swap_offers o where o.id=p_offer_id for update;
+  if not found or v_user not in (v_proposer,v_recipient) or v_status<>'accepted' then
+    raise exception using errcode='22023',message='Offer is not awaiting completion';
+  end if;
+  select v.id into v_version_id from public.swap_offer_versions v
+  where v.offer_id=p_offer_id and v.version_no=v_version_no and v.status='accepted';
+  if v_version_id is null then
+    raise exception using errcode='22023',message='Accepted version not found';
+  end if;
+  insert into public.swap_offer_completions(version_id,user_id)
+  values(v_version_id,v_user) on conflict(version_id,user_id) do nothing;
+  select count(*) into v_count from public.swap_offer_completions c
+  where c.version_id=v_version_id and c.user_id in (v_proposer,v_recipient);
+  if v_count<2 then
+    return 'awaiting_other_party';
+  end if;
+
+  -- Both parties confirmed. Complete all assets and release the active locks atomically.
+  for v_listing_id in
+    select i.listing_id from public.swap_offer_items i
+    where i.version_id=v_version_id order by i.listing_id
+  loop
+    update public.listings set status='completed',updated_at=pg_catalog.now()
+    where id=v_listing_id and status='reserved';
+    if not found then
+      raise exception using errcode='23514',message='A reserved listing could not be completed';
+    end if;
+  end loop;
+  delete from kala_private.swap_offer_listing_locks
+  where offer_id=p_offer_id and version_id=v_version_id;
+  update public.swap_offers set status='completed',closed_at=pg_catalog.now(),updated_at=pg_catalog.now()
+  where id=p_offer_id;
+  insert into public.swap_offer_events(offer_id,version_id,actor_id,event_type)
+  values(p_offer_id,v_version_id,v_user,'completed');
+  return 'completed';
+end;
+$function$;
+
+create or replace function kala_private.dispute_swap_offer(p_offer_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user uuid := auth.uid();
+  v_proposer uuid;
+  v_recipient uuid;
+  v_status text;
+  v_version_id uuid;
+begin
+  if v_user is null then
+    raise exception using errcode='28000',message='Authentication required';
+  end if;
+  select o.proposer_id,o.recipient_id,o.status,v.id
+    into v_proposer,v_recipient,v_status,v_version_id
+  from public.swap_offers o
+  join public.swap_offer_versions v on v.offer_id=o.id and v.version_no=o.current_version_no
+  where o.id=p_offer_id for update of o;
+  if not found or v_user not in (v_proposer,v_recipient) or v_status<>'accepted' then
+    raise exception using errcode='22023',message='Only an accepted offer can be disputed';
+  end if;
+  update public.swap_offers set status='disputed',updated_at=pg_catalog.now()
+  where id=p_offer_id;
+  insert into public.swap_offer_events(offer_id,version_id,actor_id,event_type)
+  values(p_offer_id,v_version_id,v_user,'disputed');
+  -- Locks deliberately remain until an audited administrative resolution.
+end;
+$function$;
+
 alter function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) owner to postgres;
-alter function kala_private.accept_swap_offer(uuid) owner to postgres;
+alter function kala_private.accept_swap_offer(uuid) owner to postgres;\nalter function kala_private.complete_swap_offer(uuid) owner to postgres;\nalter function kala_private.dispute_swap_offer(uuid) owner to postgres;
 revoke all on function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) from public,anon,authenticated;
-revoke all on function kala_private.accept_swap_offer(uuid) from public,anon,authenticated;
+revoke all on function kala_private.accept_swap_offer(uuid) from public,anon,authenticated;\nrevoke all on function kala_private.complete_swap_offer(uuid) from public,anon,authenticated;\nrevoke all on function kala_private.dispute_swap_offer(uuid) from public,anon,authenticated;
 grant execute on function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) to authenticated;
-grant execute on function kala_private.accept_swap_offer(uuid) to authenticated;
+grant execute on function kala_private.accept_swap_offer(uuid) to authenticated;\ngrant execute on function kala_private.complete_swap_offer(uuid) to authenticated;\ngrant execute on function kala_private.dispute_swap_offer(uuid) to authenticated;
 
 create or replace function public.submit_swap_offer(
   p_target_listing_id uuid,
@@ -505,5 +604,20 @@ revoke all on function public.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestampt
 revoke all on function public.accept_swap_offer(uuid) from public,anon,authenticated;
 grant execute on function public.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) to authenticated;
 grant execute on function public.accept_swap_offer(uuid) to authenticated;
+
+create or replace function public.complete_swap_offer(p_offer_id uuid)
+returns text
+language sql security invoker set search_path = ''
+as $function$ select kala_private.complete_swap_offer(p_offer_id); $function$;
+
+create or replace function public.dispute_swap_offer(p_offer_id uuid)
+returns void
+language sql security invoker set search_path = ''
+as $function$ select kala_private.dispute_swap_offer(p_offer_id); $function$;
+
+revoke all on function public.complete_swap_offer(uuid) from public,anon,authenticated;
+revoke all on function public.dispute_swap_offer(uuid) from public,anon,authenticated;
+grant execute on function public.complete_swap_offer(uuid) to authenticated;
+grant execute on function public.dispute_swap_offer(uuid) to authenticated;
 
 commit;
