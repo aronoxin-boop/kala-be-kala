@@ -90,3 +90,38 @@ test("rejects a missing URL replacement callback", async () => {
     /URL replacement callback/,
   );
 });
+
+test("preserves ordinary anchors exactly while cleaning a query callback", async () => {
+  const history = makeReplaceUrl();
+  const result = await handleAuthReturn({
+    url: "https://example.test/callback?code=one-time#category=mobile",
+    auth: makeAuth(),
+    replaceUrl: history.replaceUrl,
+  });
+  assert.deepEqual(result, { status: "authenticated", userId });
+  assert.deepEqual(history.calls, ["/callback#category=mobile"]);
+});
+
+test("does not treat a state-only URL as an OAuth callback", async () => {
+  const history = makeReplaceUrl();
+  const auth = makeAuth();
+  const result = await handleAuthReturn({
+    url: "https://example.test/kala/?state=ordinary-value#category",
+    auth,
+    replaceUrl: history.replaceUrl,
+  });
+  assert.deepEqual(result, { status: "no-callback" });
+  assert.deepEqual(history.calls, []);
+  assert.deepEqual(auth.calls, []);
+});
+
+test("preserves an ordinary equals-sign fragment when only the query has callback fields", async () => {
+  const history = makeReplaceUrl();
+  await handleAuthReturn({
+    url: "https://example.test/callback?error=access_denied#tab=account&filter=recent",
+    auth: makeAuth(),
+    replaceUrl: history.replaceUrl,
+  });
+  assert.deepEqual(history.calls, ["/callback#tab=account&filter=recent"]);
+});
+
