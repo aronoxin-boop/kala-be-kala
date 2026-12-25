@@ -7,6 +7,7 @@ const html = readFileSync(new URL('index.html', root), 'utf8');
 const mediaValidation = readFileSync(new URL('src/features/media/validation.js', root), 'utf8');
 const listingValidation = readFileSync(new URL('src/features/listings/validation.js', root), 'utf8');
 const formAdapter = readFileSync(new URL('src/app/listing-form-adapter.js', root), 'utf8');
+const localDraftStore = readFileSync(new URL('src/features/listings/local-draft-store.js', root), 'utf8');
 
 assert.match(html, /<!doctype html>/i, 'HTML5 doctype is required');
 assert.match(html, /<html[^>]*lang="fa"[^>]*dir="rtl"/i, 'The document must be Persian RTL');
@@ -42,6 +43,10 @@ assert.match(html, /mediaQueue\.length\+accepted\.length>=MEDIA_QUEUE_LIMIT/, 'T
 assert.match(html, /function removeMediaItem/, 'The media queue must support removing an individual file');
 assert.match(html, /function moveMediaItem/, 'The media queue must preserve user-controlled media ordering');
 assert.match(html, /function prepareQueueItem/, 'The media queue must support per-file preparation retries');
+assert.match(html, /if\(mediaQueue\.some\(item=>!item\.preparedFile\)\)/, 'The form must not silently omit media items that are not ready');
+assert.match(html, /await localDraftStore\.save\(payload\)/, 'The local draft action must persist the current form and media queue');
+assert.match(html, /await localDraftStore\.clear\(\)/, 'The form must provide a local draft deletion path');
+
 assert.match(html, /createLocalDraftStore/, 'The listing form must use the IndexedDB local draft store');
 assert.match(html, /autoSaveLocalDraft\.checked/, 'Local draft autosave must require explicit opt-in');
 assert.match(html, /restoreLocalDraftBtn/, 'The listing form must expose an explicit draft recovery action');
@@ -49,6 +54,10 @@ assert.match(html, /deleteLocalDraftBtn/, 'The listing form must expose local dr
 assert.match(html, /پیش‌نویس و فایل‌های انتخابی روی همین دستگاه ذخیره شد/, 'The UI must explain local-only draft storage');
 assert.match(html, /پس از ۷ روز منقضی می‌شوند/, 'The UI must disclose local draft expiry');
 assert.doesNotMatch(html, /localStorage\.(setItem|getItem)/, 'Draft content must not be stored in localStorage');
+assert.match(localDraftStore, /indexedDBRef\.open/, 'Local drafts must use IndexedDB');
+assert.match(localDraftStore, /7 \* 24 \* 60 \* 60 \* 1000/, 'Local drafts must expire after seven days');
+assert.match(localDraftStore, /accessToken|categoryAttributes/, 'The draft serializer must use an explicit field allowlist rather than serializing arbitrary form state');
+
 
 assert.match(mediaValidation, /MAX_MEDIA_FILES\s*=\s*8/, 'The media validator must cap selection at eight files');
 assert.match(mediaValidation, /MAX_MEDIA_FILE_BYTES\s*=\s*50 \* 1024 \* 1024/, 'The media validator must cap each file at 50 MiB');
