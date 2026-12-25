@@ -15,14 +15,14 @@ test("vehicle media is blocked until a verified redacted derivative is ready", (
   assert.equal(canDeliverPublicListingMedia(VEHICLE_CATEGORY_SLUG, REDACTED_MEDIA_STATUS), true);
 });
 
-test("non-vehicle categories keep the existing public media behavior", () => {
+test("only explicitly supported non-vehicle categories retain public media behavior", () => {
   for (const slug of ["real-estate", "digital", "home-appliances", "agriculture-industry", "business", "other"]) {
     assert.equal(canDeliverPublicListingMedia(slug), true, slug);
   }
 });
 
-test("unknown category fails closed", () => {
-  assert.equal(canDeliverPublicListingMedia(null), false);
-  assert.equal(canDeliverPublicListingMedia(""), false);
-  assert.equal(canDeliverPublicListingMedia(undefined), false);
+test("unknown, malformed, and unconfigured categories fail closed", () => {
+  for (const slug of [null, "", undefined, "vehicles-old", "unknown", "VEHICLES", "   "]) {
+    assert.equal(canDeliverPublicListingMedia(slug), false, String(slug));
+  }
 });
