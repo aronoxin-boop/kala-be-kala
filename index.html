@@ -302,13 +302,22 @@ textarea {
     document.getElementById('cashDirection').addEventListener('change',event=>{const wrap=document.getElementById('cashAmountWrap'),amount=document.getElementById('cashAmount');wrap.hidden=event.target.value==='none';amount.required=!wrap.hidden;if(wrap.hidden)amount.value='';});
     document.getElementById('mediaFiles').addEventListener('change',event=>{
       mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];
+      const field=event.currentTarget;
       const preview=document.getElementById('mediaPreview');preview.replaceChildren();
-      const result=validateMediaFiles(event.target.files);
+      const result=validateMediaFiles(field.files);
       if(!result.valid){
-        event.target.value='';
+        field.value='';
+        field.setCustomValidity(result.errors.join(' '));
+        field.setAttribute('aria-invalid','true');
+        preview.setAttribute('role','alert');
+        preview.setAttribute('aria-live','assertive');
         addText(preview,'p','',result.errors.join(' '));
         return;
       }
+      field.setCustomValidity('');
+      field.removeAttribute('aria-invalid');
+      preview.setAttribute('role','status');
+      preview.setAttribute('aria-live','polite');
       for(const file of result.files){
         const url=URL.createObjectURL(file);mediaUrls.push(url);
         const item=document.createElement('div');item.className='media-item';
