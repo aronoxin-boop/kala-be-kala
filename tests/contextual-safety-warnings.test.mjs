@@ -5,6 +5,7 @@ import { getContextualSafetyWarnings } from "../src/features/safety/contextual-w
 test("warns against sharing login and one-time verification codes", () => {
   const warnings = getContextualSafetyWarnings({ context: "chat", text: "کد تایید ورود را برای من بفرست" });
   assert.deepEqual(warnings.map(item => item.id), ["verification-code"]);
+  assert.equal(getContextualSafetyWarnings({ context: "chat", text: "کد ورود را بفرست" })[0]?.id, "verification-code");
 });
 
 test("warns about off-platform payment requests in chat and offers", () => {
