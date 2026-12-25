@@ -9,6 +9,7 @@ const listingValidation = readFileSync(new URL('src/features/listings/validation
 const formAdapter = readFileSync(new URL('src/app/listing-form-adapter.js', root), 'utf8');
 const localDraftStore = readFileSync(new URL('src/features/listings/local-draft-store.js', root), 'utf8');
 const mediaPreparationErrors = readFileSync(new URL('src/features/media/preparation-errors.js', root), 'utf8');
+const serialMediaQueue = readFileSync(new URL('src/features/media/serial-task-queue.js', root), 'utf8');
 
 assert.match(html, /<!doctype html>/i, 'HTML5 doctype is required');
 assert.match(html, /<html[^>]*lang="fa"[^>]*dir="rtl"/i, 'The document must be Persian RTL');
@@ -63,6 +64,10 @@ assert.match(localDraftStore, /7 \* 24 \* 60 \* 60 \* 1000/, 'Local drafts must 
 assert.match(localDraftStore, /accessToken|categoryAttributes/, 'The draft serializer must use an explicit field allowlist rather than serializing arbitrary form state');
 
 
+assert.match(html, /createSerialTaskQueue/, 'Media preparation must use a serial task queue to limit peak memory');
+assert.match(html, /enqueueMediaPreparation\(\(\)=>prepareQueueItem\(item\.id\)\)/, 'New media files must enter the serial preparation queue');
+assert.match(html, /enqueueMediaPreparation\(\(\)=>prepareQueueItem\(entry\.id\)\)/, 'Media retries must enter the same serial preparation queue');
+assert.match(serialMediaQueue, /tail = current\.catch/, 'A failed media task must not poison later queued work');
 assert.match(html, /getMediaPreparationErrorMessage/, 'The media queue must map preparation failures to safe user guidance');
 assert.match(html, /entry\.failureMessage\|\|/, 'The media queue must display mapped preparation guidance');
 assert.match(mediaPreparationErrors, /QuotaExceededError/, 'Storage quota failures must be recognized');
