@@ -54,6 +54,11 @@ test("switching cash difference to none clears hidden amount validation state", 
   assert.match(html, /if\(wrap\.hidden\)amount\.value='';amount\.setCustomValidity\(''\);amount\.removeAttribute\('aria-invalid'\);/);
 });
 
+test("marketplace search input has an accessible name", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="searchInput"[^>]*aria-label="جست‌وجوی آگهی‌ها"/);
+});
+
 test("media previews have accessible text alternatives for images and videos", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /media\.setAttribute\('aria-label','پیش‌نمایش ویدئو: '\+file\.name\)/);
