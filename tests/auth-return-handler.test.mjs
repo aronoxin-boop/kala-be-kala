@@ -125,3 +125,16 @@ test("preserves an ordinary equals-sign fragment when only the query has callbac
   assert.deepEqual(history.calls, ["/callback#tab=account&filter=recent"]);
 });
 
+test("does not treat a state-only fragment as a callback", async () => {
+  const history = makeReplaceUrl();
+  const auth = makeAuth();
+  const result = await handleAuthReturn({
+    url: "https://example.test/kala/#state=ordinary-anchor",
+    auth,
+    replaceUrl: history.replaceUrl,
+  });
+  assert.deepEqual(result, { status: "no-callback" });
+  assert.deepEqual(history.calls, []);
+  assert.deepEqual(auth.calls, []);
+});
+
