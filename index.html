@@ -298,7 +298,7 @@ textarea {
     document.getElementById('registerBtn').addEventListener('click',()=>{const section=document.getElementById('adFormSection');section.hidden=false;section.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('adTitle').focus({preventScroll:true});});
     const wantedList=document.getElementById('wantedList');
     function refreshRemove(){const rows=[...wantedList.querySelectorAll('.wanted-row')];rows.forEach(row=>row.querySelector('.remove-want').disabled=rows.length===1);const addButton=document.getElementById('addWantBtn');addButton.disabled=rows.length>=5;addButton.setAttribute('aria-disabled',String(rows.length>=5));addButton.title=rows.length>=5?'حداکثر ۵ خواسته مجاز است':'';}
-    document.getElementById('addWantBtn').addEventListener('click',()=>{if(wantedList.children.length>=5)return;const row=document.createElement('div');row.className='wanted-row';const input=document.createElement('input');input.className='wanted-input';input.maxLength=160;input.required=true;input.setAttribute('aria-label','خواسته دیگر معاوضه');input.placeholder='خواسته دیگر';const remove=document.createElement('button');remove.type='button';remove.className='remove-want';remove.textContent='×';remove.setAttribute('aria-label','حذف خواسته');remove.addEventListener('click',()=>{row.remove();refreshRemove();});row.append(input,remove);wantedList.appendChild(row);refreshRemove();input.focus();});
+    document.getElementById('addWantBtn').addEventListener('click',()=>{if(wantedList.children.length>=5)return;const row=document.createElement('div');row.className='wanted-row';const input=document.createElement('input');input.className='wanted-input';input.maxLength=160;input.required=true;input.setAttribute('aria-label','خواسته دیگر معاوضه');input.placeholder='خواسته دیگر';const remove=document.createElement('button');remove.type='button';remove.className='remove-want';remove.textContent='×';remove.setAttribute('aria-label','حذف خواسته');remove.addEventListener('click',()=>{row.remove();refreshRemove();clearStaleFormFeedback();});row.append(input,remove);wantedList.appendChild(row);refreshRemove();clearStaleFormFeedback();input.focus();});
     document.getElementById('cashDirection').addEventListener('change',event=>{const wrap=document.getElementById('cashAmountWrap'),amount=document.getElementById('cashAmount');wrap.hidden=event.target.value==='none';amount.required=!wrap.hidden;if(wrap.hidden)amount.value='';});
     document.getElementById('mediaFiles').addEventListener('change',event=>{
       mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];
@@ -321,8 +321,7 @@ textarea {
     // Search filtering is already handled by the marketplace controller's input listener.
     const adForm=document.getElementById('adForm');
     function clearStaleFormFeedback(event){
-      if(!event.target.matches('input,select,textarea'))return;
-      event.target.setCustomValidity('');
+      if(event?.target?.matches('input,select,textarea'))event.target.setCustomValidity('');
       const preview=document.getElementById('draftPreview');
       preview.hidden=true;
       preview.replaceChildren();
