@@ -11,23 +11,24 @@ export function createProfileBootstrapController({ profileService, onState }) {
   let activeUserId = null;
   let pending = false;
   let complete = false;
+  let generation = 0;
 
   const publish = (status, message, extra = {}) => {
     onState(Object.freeze({ status, message, ...extra }));
   };
 
-  async function ensure(expectedUserId, displayName) {
+  async function ensure(expectedUserId, displayName, requestGeneration) {
     try {
       const result = await profileService.ensureCurrentUserProfile({
         expectedUserId,
         ...(displayName ? { displayName } : {}),
       });
-      if (activeUserId !== expectedUserId) return;
+      if (activeUserId !== expectedUserId || requestGeneration !== generation) return;
       pending = false;
       complete = true;
       publish("ready", result.created ? "پروفایل ساخته شد." : "پروفایل کاربری آماده است.", result);
     } catch (error) {
-      if (activeUserId !== expectedUserId) return;
+      if (activeUserId !== expectedUserId || requestGeneration !== generation) return;
       pending = false;
       if (/نام نمایشی/.test(error?.message ?? "")) {
         publish("needs-name", "برای تکمیل پروفایل، یک نام نمایشی انتخاب کن.");
@@ -40,6 +41,7 @@ export function createProfileBootstrapController({ profileService, onState }) {
   return Object.freeze({
     start(user) {
       if (!user?.id) {
+        generation += 1;
         activeUserId = null;
         pending = false;
         complete = false;
@@ -47,31 +49,36 @@ export function createProfileBootstrapController({ profileService, onState }) {
         return;
       }
       if (activeUserId === user.id && (pending || complete)) return;
+      generation += 1;
       activeUserId = user.id;
       pending = true;
       complete = false;
       publish("checking", "در حال بررسی پروفایل…");
       // Defer DB work until the synchronous Supabase auth callback has returned.
-      Promise.resolve().then(() => ensure(user.id));
+      const requestGeneration = generation;
+      Promise.resolve().then(() => ensure(user.id, undefined, requestGeneration));
     },
 
     async submitDisplayName(displayName) {
       if (!activeUserId || pending || complete) return;
       const expectedUserId = activeUserId;
+      const requestGeneration = generation;
       pending = true;
       publish("checking", "در حال تکمیل پروفایل…");
-      await ensure(expectedUserId, displayName);
+      await ensure(expectedUserId, displayName, requestGeneration);
     },
 
     retry() {
       if (!activeUserId || pending || complete) return;
       pending = true;
       const expectedUserId = activeUserId;
+      const requestGeneration = generation;
       publish("checking", "در حال تلاش دوباره…");
-      Promise.resolve().then(() => ensure(expectedUserId));
+      Promise.resolve().then(() => ensure(expectedUserId, undefined, requestGeneration));
     },
 
     reset() {
+      generation += 1;
       activeUserId = null;
       pending = false;
       complete = false;
