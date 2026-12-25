@@ -71,6 +71,7 @@
 - هیچ `GRANT SELECT` مستقیم به جداول تماس داده نشود. تست ستون‌ها و جداول باید از Data API واقعی نیز انجام شود.
 - تست شماره باید نرخ‌محدودسازی، درخواست‌های انبوه، و جلوگیری از cache/HTML اولیه را پوشش دهد.
 - legacy `public.ad_contacts` با RLS مالک آگهی باقی می‌ماند؛ آن را برای افشای شماره کاربران دیگر به همه authenticated باز نکنید.
+- آزمون‌های `scripts/sql-test/listing-contacts-access.sql` و `scripts/sql-test/offer-conversations-access.sql` در CI روی PostgreSQL 17 دورریختنی اجرا می‌شوند؛ claimهای `auth.jwt()` در fixture شبیه‌سازی شده‌اند. این تست‌ها جایگزین آزمون end-to-end با JWT واقعی Supabase Auth، Data API و Realtime نیستند.
 
 ## ۳. آزمون‌های دستکاری و سوءاستفاده
 
