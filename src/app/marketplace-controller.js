@@ -1,4 +1,5 @@
 import { createAdsService } from "../services/ads.js";
+import { normalizeSearchText } from "../features/search/normalize-search-text.js";
 
 function appendText(parent, tag, className, value) {
   const node = document.createElement(tag);
@@ -9,14 +10,15 @@ function appendText(parent, tag, className, value) {
 }
 
 function renderCards(container, ads, query, category) {
-  const normalizedQuery = query.trim().toLocaleLowerCase("fa");
+  const normalizedQuery = normalizeSearchText(query);
   const visible = ads.filter((ad) => {
     if (category && ad.category !== category) return false;
     const searchable = [
       ad.title, ad.description, ad.category, ad.city,
       ad.province, ad.offered_item, ad.wanted_items,
-    ].filter(Boolean).join(" ").toLocaleLowerCase("fa");
-    return searchable.includes(normalizedQuery);
+    ].filter(Boolean).join(" ");
+    const normalizedSearchable = normalizeSearchText(searchable);
+    return normalizedSearchable.includes(normalizedQuery);
   });
 
   container.replaceChildren();
