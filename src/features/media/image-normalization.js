@@ -79,6 +79,7 @@ export async function normalizeImageForUpload(file, options = {}) {
   }
 
   let bitmap;
+  let canvas;
   try {
     bitmap = await createImageBitmapImpl(file, {
       resizeWidth: maxDimension,
@@ -100,7 +101,7 @@ export async function normalizeImageForUpload(file, options = {}) {
     const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
     const width = Math.max(1, Math.round(sourceWidth * scale));
     const height = Math.max(1, Math.round(sourceHeight * scale));
-    const canvas = createCanvasImpl(width, height);
+    canvas = createCanvasImpl(width, height);
     if (!canvas) throw new Error("image_canvas_unavailable");
 
     const context = canvas.getContext("2d", { alpha: true });
@@ -150,7 +151,17 @@ export async function normalizeImageForUpload(file, options = {}) {
       height,
     });
   } finally {
-    if (typeof bitmap.close === "function") bitmap.close();
+    // Explicitly release the canvas backing store after encoding, including
+    // exceptional paths; closing the bitmap releases the decoded source too.
+    if (canvas) {
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {
+        // Cleanup must never mask the original preparation result or error.
+      }
+    }
+    if (typeof bitmap?.close === "function") bitmap.close();
   }
 }
 
