@@ -28,10 +28,14 @@ function categoryMatches(adCategory, selectedCategory) {
   return adValue === selectedCategory || adValue === selectedSlug;
 }
 
-function renderCards(container, ads, query, category) {
+function renderCards(container, ads, query, category, province, city) {
   const normalizedQuery = normalizeSearchText(query);
   const visible = ads.filter((ad) => {
     if (!categoryMatches(ad.category, category)) return false;
+    const normalizedProvince = normalizeSearchText(province);
+    const normalizedCity = normalizeSearchText(city);
+    if (normalizedProvince && !normalizeSearchText(ad.province).includes(normalizedProvince)) return false;
+    if (normalizedCity && !normalizeSearchText(ad.city).includes(normalizedCity)) return false;
     const searchable = [
       ad.title, ad.description, ad.category, ad.city,
       ad.province, ad.offered_item, ad.wanted_items,
@@ -86,6 +90,8 @@ export function mountMarketplace({ client, elements }) {
     ads,
     elements.search.value ?? "",
     selectedCategory,
+    elements.province?.value ?? "",
+    elements.city?.value ?? "",
   );
 
   const updateLoadMore = () => {
@@ -134,6 +140,8 @@ export function mountMarketplace({ client, elements }) {
   }
 
   elements.search.addEventListener("input", onSearch);
+  elements.province?.addEventListener("input", onSearch);
+  elements.city?.addEventListener("input", onSearch);
   elements.searchButton?.addEventListener("click", onSearchButton);
   elements.categories.addEventListener("click", onCategory);
   elements.loadMore?.addEventListener("click", onLoadMore);
@@ -153,6 +161,8 @@ export function mountMarketplace({ client, elements }) {
     destroy() {
       disposed = true;
       elements.search.removeEventListener("input", onSearch);
+      elements.province?.removeEventListener("input", onSearch);
+      elements.city?.removeEventListener("input", onSearch);
       elements.searchButton?.removeEventListener("click", onSearchButton);
       elements.categories.removeEventListener("click", onCategory);
       elements.loadMore?.removeEventListener("click", onLoadMore);
