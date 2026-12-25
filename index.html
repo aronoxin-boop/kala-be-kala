@@ -32,7 +32,7 @@
     .ads{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:15px}
     .ad{background:#fff;border:1px solid #e5eeeb;border-radius:16px;padding:18px;box-shadow:0 4px 14px #183d3510}
     .ad h3{margin:0 0 8px;font-size:18px;color:#176b65}
-    .ad p{margin:6px 0;color:#60716e;font-size:14px;overflow-wrap:anywhere}
+    .ad p{margin:6px 0;color:#60716e;font-size:14px;overflow-wrap:anywhere}.save-ad-button{width:100%;margin-top:12px;background:#edf6f1;color:#176b65;border:1px solid #cfe5da}.save-ad-button[aria-pressed="true"]{background:#e8f4f1;border-color:#79bda4;font-weight:bold}
     .tag{display:inline-block;background:#e9f5ef;color:#28765f;border-radius:20px;padding:3px 10px;font-size:12px;margin-bottom:8px}
     .state{background:#fff;border:1px solid #e5eeeb;border-radius:14px;padding:22px;text-align:center;color:#60716e}
     .notice{background:#fff8e8;border:1px solid #f1dfb5;color:#795b20;padding:15px;border-radius:13px;margin:25px 0}
@@ -91,6 +91,7 @@ textarea {
   <header>
     <div class="logo">کالا <span>به</span> کالا</div>
     <button class="primary" id="registerBtn">ثبت آگهی رایگان</button>
+    <button class="secondary" id="savedAdsBtn" type="button" aria-pressed="false">♥ ذخیره‌شده‌ها (0)</button>
     <div id="accountStatus" class="hint" role="status" aria-live="polite">وضعیت حساب: در حال بررسی…</div>
     <button id="signInBtn" class="secondary" type="button" disabled aria-describedby="signInStatus">ورود / ثبت‌نام</button>
     <span id="signInStatus" class="hint" role="status">ورود با Google پس از تکمیل تنظیمات امن فعال می‌شود.</span>
@@ -134,7 +135,7 @@ textarea {
     </section>
 
     <section>
-      <h2>آگهی‌های معاوضه</h2>
+      <h2 id="adsHeading">آگهی‌های معاوضه</h2>
       <div id="adsList" class="ads">
         <div class="state">در حال دریافت آگهی‌ها...</div>
       </div>
@@ -349,7 +350,7 @@ textarea {
           profileBootstrap.reset();
         }
       });
-      marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories'),loadMore:document.getElementById('loadMoreAds'),province:document.getElementById('provinceFilter'),city:document.getElementById('cityFilter')}});
+      marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories'),loadMore:document.getElementById('loadMoreAds'),savedButton:document.getElementById('savedAdsBtn'),province:document.getElementById('provinceFilter'),city:document.getElementById('cityFilter')}});
       marketplace.load().catch(()=>{});
     } catch (error) {
       // Keep raw initialization errors out of the browser console; show a safe message instead.
