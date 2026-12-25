@@ -320,8 +320,18 @@ textarea {
     document.getElementById('clearDraftBtn').addEventListener('click',()=>{const form=document.getElementById('adForm');form.reset();form.querySelectorAll('input,select,textarea').forEach(field=>field.setCustomValidity(''));[...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());document.getElementById('cashAmountWrap').hidden=true;document.getElementById('cashAmount').required=false;document.getElementById('mediaFiles').value='';mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];document.getElementById('mediaPreview').replaceChildren();const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=true;const msg=document.getElementById('formMessage');msg.textContent='فرم پاک شد؛ می‌توانی آگهی تازه‌ای وارد کنی.';msg.style.cssText='color:#087f78;margin-top:15px';refreshRemove();});
     // Search filtering is already handled by the marketplace controller's input listener.
     const adForm=document.getElementById('adForm');
-    adForm.addEventListener('input',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
-    adForm.addEventListener('change',event=>{if(event.target.matches('input,select,textarea'))event.target.setCustomValidity('');});
+    function clearStaleFormFeedback(event){
+      if(!event.target.matches('input,select,textarea'))return;
+      event.target.setCustomValidity('');
+      const preview=document.getElementById('draftPreview');
+      preview.hidden=true;
+      preview.replaceChildren();
+      const message=document.getElementById('formMessage');
+      message.textContent='';
+      message.removeAttribute('style');
+    }
+    adForm.addEventListener('input',clearStaleFormFeedback);
+    adForm.addEventListener('change',clearStaleFormFeedback);
     adForm.addEventListener('submit',event=>{
       event.preventDefault();
       const form=event.currentTarget;
