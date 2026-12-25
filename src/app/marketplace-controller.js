@@ -28,7 +28,7 @@ function categoryMatches(adCategory, selectedCategory) {
   return adValue === selectedCategory || adValue === selectedSlug;
 }
 
-function renderCards(container, ads, query, category, province, city) {
+function renderCards(container, ads, query, category, province, city, hasMore) {
   const normalizedQuery = normalizeSearchText(query);
   const visible = ads.filter((ad) => {
     if (!categoryMatches(ad.category, category)) return false;
@@ -46,7 +46,7 @@ function renderCards(container, ads, query, category, province, city) {
 
   container.replaceChildren();
   if (!visible.length) {
-    appendText(container, "p", "state", "آگهی فعالی با این مشخصات پیدا نشد.");
+    appendText(container, "p", "state", hasMore\n      ? "در آگهی‌های بارگذاری‌شده موردی پیدا نشد؛ برای بررسی آگهی‌های بیشتر، دکمه نمایش آگهی‌های بیشتر را بزن."\n      : "آگهی فعالی با این مشخصات پیدا نشد.");
     return;
   }
 
