@@ -236,6 +236,7 @@ textarea {
     import { createProfileBootstrapController } from './src/app/profile-bootstrap-controller.js';
     import { validateMediaFiles, getMediaKind, MEDIA_ACCEPT } from './src/features/media/validation.js';
     import { prepareMediaSelection } from './src/features/media/prepare-media-selection.js';
+    import { getMediaPreparationErrorMessage } from './src/features/media/preparation-errors.js';
     import { serializeListingForm } from './src/app/listing-form-adapter.js';
     import { mountCategoryAttributeFields } from './src/app/category-attribute-form.js';
     import { getCategoryAttributes, getCategorySlug } from './src/features/listings/category-attributes.js';
@@ -416,7 +417,7 @@ textarea {
         } else if(entry.status==='conversion_required'){
           addText(item,'p','media-preview-fallback','این ویدئو باید پیش از استفاده به MP4 یا WebM تبدیل شود.');
         } else if(entry.status==='failed'){
-          addText(item,'p','media-preview-fallback','آماده‌سازی این فایل ناموفق بود؛ می‌توانی دوباره تلاش کنی.');
+          addText(item,'p','media-preview-fallback',entry.failureMessage||'آماده‌سازی این فایل ناموفق بود؛ می‌توانی دوباره تلاش کنی.');
         } else if(entry.status==='processing'||entry.status==='queued'){
           addText(item,'p','hint',entry.status==='processing'?'در حال آماده‌سازی…':'در صف آماده‌سازی…');
         }
@@ -453,7 +454,7 @@ textarea {
     async function prepareQueueItem(id){
       const entry=mediaQueue.find(item=>item.id===id);
       if(!entry||entry.status==='processing')return;
-      entry.status='processing';entry.preparedFile=null;renderMediaQueue();
+      entry.status='processing';entry.preparedFile=null;entry.failureMessage='';renderMediaQueue();
       try{
         const result=await prepareMediaSelection([entry.source]);
         if(!mediaQueue.includes(entry)||entry.cancelled)return;
@@ -463,11 +464,11 @@ textarea {
         }else if(status?.status==='conversion_required'){
           entry.status='conversion_required';
         }else{
-          entry.status='failed';entry.reason=status?.reason||'media_preparation_failed';
+          entry.status='failed';entry.reason=status?.reason||'media_preparation_failed';entry.failureMessage=getMediaPreparationErrorMessage(entry.reason);
         }
       }catch(error){
         if(!mediaQueue.includes(entry)||entry.cancelled)return;
-        entry.status='failed';entry.reason=error instanceof Error?error.message:'media_preparation_failed';
+        entry.status='failed';entry.reason=error instanceof Error?error.name:'media_preparation_failed';entry.failureMessage=getMediaPreparationErrorMessage(error);
       }
       renderMediaQueue();
     }
