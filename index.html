@@ -120,6 +120,7 @@ textarea {
       <div id="adsList" class="ads">
         <div class="state">در حال دریافت آگهی‌ها...</div>
       </div>
+      <button id="loadMoreAds" class="secondary" type="button" hidden>نمایش آگهی‌های بیشتر</button>
     </section>
 
     <div class="notice">نسخه آزمایشی در حال توسعه است؛ آگهی‌های این فرم هنوز در سامانه منتشر نمی‌شوند.</div>
@@ -289,7 +290,7 @@ textarea {
           profileBootstrap.reset();
         }
       });
-      marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories')}});
+      marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories'),loadMore:document.getElementById('loadMoreAds')}});
       marketplace.load().catch(()=>{});
     } catch (error) {
       // Keep raw initialization errors out of the browser console; show a safe message instead.
