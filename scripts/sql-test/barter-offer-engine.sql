@@ -176,7 +176,7 @@ begin
  where version_id=(select id from public.swap_offer_versions
    where offer_id=current_setting('test.offer_id')::uuid and version_no=2);
  if n<>2 then raise exception 'Both completion confirmations must be readable by the parties'; end if;
-end $;
+end $$;
 
 -- Offer creator may withdraw their own open proposal; the recipient may not.
 reset session authorization;
