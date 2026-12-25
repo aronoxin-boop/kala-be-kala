@@ -270,8 +270,8 @@ textarea {
         signOutButton.disabled=true;
         accountStatus.textContent='در حال خروج از حساب…';
         try { await authService.signOut(); }
-        catch(error) {
-          console.error('Sign out failed:',error);
+        catch {
+          // Keep raw Auth/SDK errors out of the browser console.
           accountStatus.textContent='خروج انجام نشد؛ دوباره تلاش کن.';
         } finally { signOutButton.disabled=false; }
       });
