@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mountMarketplace } from "../src/app/marketplace-controller.js";
-import { createSavedAdsStore } from "../src/services/saved-ads.js";
 
 class FakeElement {
   constructor(tag = "div") {
@@ -34,7 +33,8 @@ function setupMarketplace(rows, failure = null) {
   const search = new FakeElement("input");
   const searchButton = new FakeElement("button");
   const categories = new FakeElement("nav");
-  const loadMore = new FakeElement("button");\n  const savedButton = new FakeElement("button");
+  const loadMore = new FakeElement("button");
+  const savedButton = new FakeElement("button");
   const province = new FakeElement("input");
   const city = new FakeElement("input");
   const client = {
@@ -42,7 +42,8 @@ function setupMarketplace(rows, failure = null) {
       assert.equal(table, "ads");
       const query = {
         select() { return this; },
-        eq() { return this; },\n        in(_column, ids) { return Promise.resolve({ data: rows.filter((row) => ids.includes(String(row.id))), error: null }); },
+        eq() { return this; },
+        in(_column, ids) { return Promise.resolve({ data: rows.filter((row) => ids.includes(String(row.id))), error: null }); },
         order() { return this; },
         range(from, to) { return Promise.resolve({ data: failure ? null : rows.slice(from, to + 1), error: failure }); },
       };
