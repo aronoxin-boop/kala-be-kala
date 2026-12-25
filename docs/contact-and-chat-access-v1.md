@@ -98,6 +98,8 @@
 - adapter سمت کلاینت `src/services/offer-conversations.js` ورود دائمی را پیش از بازکردن گفتگو، خواندن پیام‌ها و ارسال پیام بررسی می‌کند؛ خواندن فقط از جدول دارای RLS و ارسال فقط از RPC انجام می‌شود.
 - آزمون `scripts/sql-test/offer-conversations-access.sql` دسترسی دو طرف، idempotency ایجاد گفتگو، منع دسترسی کاربر ثالث و Anonymous Auth، منع درج مستقیم پیام، اعتبارسنجی متن و rate-limit را پوشش می‌دهد. CI شماره ۲۰۶ برای کامپایل و آزمون SQL موفق شد.
 - RLS جدول پیام‌ها آماده است، اما فعال‌سازی publication مربوط به Postgres Changes، تنظیمات Realtime و آزمون subscription واقعی هنوز انجام نشده است.
+- migration draft `supabase/drafts/20261225000400_content-reporting-and-safety.sql` گزارش خصوصی آگهی/پیام، دسته‌بندی محتوای جنسی/مزاحمت/تهدید، صف بازبین، snapshot شواهد، گزارش‌های شخصی و اقدام‌های hide_listing/hide_message/restrict_chat را اضافه می‌کند. گزارش پیام فقط توسط عضو همان گفتگو ثبت می‌شود؛ شواهد اصلی بعد از پنهان‌سازی پیام در schema خصوصی می‌ماند.
+- سرویس کلاینت `src/services/content-reports.js` ثبت و پیگیری گزارش را فقط برای حساب دائمی انجام می‌دهد. آزمون SQL در `scripts/sql-test/content-reporting-and-safety.sql` و آزمون واحد در `tests/content-reports-service.test.mjs` قرار دارند. فرم گزارش و پنل بازبین هنوز به UI متصل نشده‌اند.
 - UI فعلی صفحه کامل جزئیات آگهی و اتصال Auth production را ندارد؛ بنابراین دکمه ورود/نمایش شماره هنوز در سایت زنده فعال نیست.
 - ترتیب اجرا: آزمون JWT واقعی در Supabase آزمایشی → پیکربندی و آزمون Realtime → اتصال Auth production و ساخت UI ورود برای شماره/چت → آزمون end-to-end و بازبینی امنیت.
 - هیچ migration یا تنظیم live Supabase بدون اجازه صریح مالک پروژه اجرا نشود.
