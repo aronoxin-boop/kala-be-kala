@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   MAX_MEDIA_FILE_BYTES,
   MAX_MEDIA_FILES,
+  MEDIA_ACCEPT,
+  getMediaKind,
   validateMediaFiles,
 } from "../src/features/media/validation.js";
 
@@ -65,4 +67,47 @@ test("accepts only filename extensions compatible with the declared media type",
   assert.equal(mismatch.code, "extension_mismatch");
   assert.match(mismatch.errors[0], /پسوند نام یکی از فایل‌ها/);
   assert.equal(validateMediaFiles([file("video/mp4", 1024, "clip.exe")]).code, "extension_mismatch");
+});
+
+test("accepts common phone photo formats including HEIC, HEIF, AVIF and RAW DNG", () => {
+  const cases = [
+    ["image/heic", "photo.heic"],
+    ["image/heif", "photo.heif"],
+    ["image/avif", "photo.avif"],
+    ["image/x-adobe-dng", "photo.dng"],
+    ["image/tiff", "photo.dng"],
+    ["image/tiff", "photo.tiff"],
+  ];
+  for (const [type, name] of cases) {
+    const candidate = file(type, 2048, name);
+    assert.equal(validateMediaFiles([candidate]).valid, true, name);
+    assert.equal(getMediaKind(candidate), "image", name);
+  }
+});
+
+test("accepts common mobile video containers and identifies them as video", () => {
+  const cases = [
+    ["video/quicktime", "clip.mov"],
+    ["video/3gpp", "clip.3gp"],
+    ["video/3gpp2", "clip.3g2"],
+    ["video/x-m4v", "clip.m4v"],
+  ];
+  for (const [type, name] of cases) {
+    const candidate = file(type, 2048, name);
+    assert.equal(validateMediaFiles([candidate]).valid, true, name);
+    assert.equal(getMediaKind(candidate), "video", name);
+  }
+});
+
+test("uses a known filename extension when a mobile browser omits the MIME type", () => {
+  const candidate = file("", 2048, "photo.heic");
+  assert.equal(validateMediaFiles([candidate]).valid, true);
+  assert.equal(getMediaKind(candidate), "image");
+  assert.ok(MEDIA_ACCEPT.includes("image/heic"));
+  assert.ok(MEDIA_ACCEPT.includes(".mov"));
+});
+
+test("rejects mismatched image and video types even when the extension is allowed", () => {
+  assert.equal(validateMediaFiles([file("video/quicktime", 2048, "photo.heic")]).valid, false);
+  assert.equal(validateMediaFiles([file("image/heic", 2048, "clip.mov")]).valid, false);
 });
