@@ -50,3 +50,15 @@ test("trims text and rejects overlong fields", () => {
   assert.equal(result.value.title, "تست معاوضه");
   assert.ok(result.errors.description);
 });
+
+test("uses the shared media preflight contract and fails closed on malformed input", () => {
+  const validFile = { type: "image/jpeg", size: 1024 };
+  assert.deepEqual(validateMediaFiles([validFile]), {
+    valid: true,
+    errors: [],
+    files: [validFile],
+  });
+  assert.equal(validateMediaFiles(Array(9).fill(validFile)).valid, false);
+  assert.ok(validateMediaFiles(Array(9).fill(validFile)).errors.length > 0);
+  assert.equal(validateMediaFiles({ [Symbol.iterator]: 1 }).valid, false);
+});
