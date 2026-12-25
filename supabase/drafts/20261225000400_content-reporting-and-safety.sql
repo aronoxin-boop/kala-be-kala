@@ -79,7 +79,7 @@ create table if not exists kala_private.chat_restrictions (
   created_by uuid not null references auth.users(id) on delete restrict,
   starts_at timestamptz not null default pg_catalog.now(),
   ends_at timestamptz not null,
-  reason text not null check (char_length(btrim(reason)) between 3 and 500),
+  reason text not null check (char_length(btrim(reason)) between 3 and 1000),
   created_at timestamptz not null default pg_catalog.now(),
   constraint chat_restrictions_valid_period check (ends_at > starts_at)
 );
