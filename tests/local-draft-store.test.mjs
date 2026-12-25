@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createLocalDraftRecord,
   restoreLocalDraftRecord,
+  restoreLocalDraftMediaQueue,
   LOCAL_DRAFT_TTL_MS,
 } from "../src/features/listings/local-draft-store.js";
 
@@ -116,4 +117,25 @@ test("restores only safe allowlisted fields from a locally modified record", () 
   assert.deepEqual(restored.fields.wants, ["car", "land", "house", "phone"]);
   assert.equal(restored.fields.cashDirection, "none");
   assert.deepEqual(restored.fields.categoryAttributes, { area: "120", extra: "false" });
+});
+
+
+test("normalizes interrupted media processing and never marks missing prepared files ready", () => {
+  const source = makeFile("one.jpg", "image/jpeg");
+  const readySource = makeFile("two.jpg", "image/jpeg");
+  const prepared = makeFile("two.webp", "image/webp");
+  const restored = restoreLocalDraftMediaQueue([
+    { id: 1, source, status: "processing", preparedFile: null },
+    { id: 2, source: readySource, status: "ready", preparedFile: prepared },
+    { id: 3, source: readySource, status: "converted", preparedFile: null },
+    { id: 4, source: readySource, status: "queued", preparedFile: null },
+    { id: 5, source: readySource, status: "conversion_required", preparedFile: null },
+  ]);
+  assert.deepEqual(restored.map(item => item.status), [
+    "failed", "ready", "failed", "queued", "conversion_required",
+  ]);
+  assert.deepEqual(restored.map(item => item.id), [1, 2, 3, 4, 5]);
+  assert.equal(restored[1].preparedFile.name, "two.webp");
+  assert.equal(restored[0].cancelled, false);
+  assert.throws(() => restoreLocalDraftMediaQueue([{ id: 1, source, status: "unknown" }]), /Invalid local draft media queue item/);
 });
