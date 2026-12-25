@@ -1,0 +1,181 @@
+const DATABASE_NAME = "kala-be-kala-local-drafts";
+const DATABASE_VERSION = 1;
+const STORE_NAME = "drafts";
+const ACTIVE_DRAFT_KEY = "active";
+export const LOCAL_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const ALLOWED_STATUSES = new Set([
+  "queued", "processing", "ready", "converted", "video_ready",
+  "conversion_required", "failed",
+]);
+
+function copyMetadata(file) {
+  if (!file || typeof file.slice !== "function" || !Number.isSafeInteger(file.size)
+    || file.size <= 0 || file.size > 50 * 1024 * 1024) {
+    throw new TypeError("Invalid local draft media file.");
+  }
+  return Object.freeze({
+    name: String(file.name ?? "media"),
+    type: String(file.type ?? ""),
+    lastModified: Number.isFinite(file.lastModified) ? file.lastModified : 0,
+    size: file.size,
+    blob: file.slice(0, file.size, file.type || "application/octet-stream"),
+  });
+}
+
+function restoreFile(record, FileConstructor) {
+  if (!record || !record.blob || typeof record.blob.size !== "number") {
+    throw new TypeError("Invalid local draft media record.");
+  }
+  return new FileConstructor([record.blob], record.name, {
+    type: record.type,
+    lastModified: record.lastModified,
+  });
+}
+
+export function createLocalDraftRecord(payload, now = Date.now()) {
+  if (!payload || typeof payload !== "object" || !payload.fields || typeof payload.fields !== "object") {
+    throw new TypeError("A local draft payload is required.");
+  }
+  const media = Array.from(payload.media ?? []);
+  if (media.length > 8) throw new RangeError("A local draft can contain at most eight media files.");
+  const safeMedia = media.map((entry, index) => {
+    if (!entry || !ALLOWED_STATUSES.has(entry.status)) {
+      throw new TypeError("Invalid local draft media status.");
+    }
+    return Object.freeze({
+      id: Number.isSafeInteger(entry.id) ? entry.id : index + 1,
+      status: entry.status,
+      source: copyMetadata(entry.source),
+      prepared: entry.preparedFile ? copyMetadata(entry.preparedFile) : null,
+    });
+  });
+  const fields = payload.fields;
+  return Object.freeze({
+    version: 1,
+    savedAt: now,
+    expiresAt: now + LOCAL_DRAFT_TTL_MS,
+    fields: Object.freeze({
+      title: String(fields.title ?? ""),
+      category: String(fields.category ?? ""),
+      province: String(fields.province ?? ""),
+      city: String(fields.city ?? ""),
+      offeredItem: String(fields.offeredItem ?? ""),
+      wants: Object.freeze(Array.from(fields.wants ?? [], value => String(value))),
+      description: String(fields.description ?? ""),
+      categoryAttributes: Object.freeze({ ...(fields.categoryAttributes ?? {}) }),
+      cashDirection: String(fields.cashDirection ?? "none"),
+      cashAmount: fields.cashAmount == null ? null : String(fields.cashAmount),
+    }),
+    media: Object.freeze(safeMedia),
+  });
+}
+
+export function restoreLocalDraftRecord(record, options = {}) {
+  const now = options.now ?? Date.now();
+  const FileConstructor = options.FileConstructor ?? globalThis.File;
+  if (!record || record.version !== 1 || !Number.isFinite(record.expiresAt)
+    || record.expiresAt <= now || !FileConstructor) return null;
+  try {
+    const media = Array.from(record.media ?? [], entry => Object.freeze({
+      id: entry.id,
+      status: entry.status,
+      source: restoreFile(entry.source, FileConstructor),
+      preparedFile: entry.prepared ? restoreFile(entry.prepared, FileConstructor) : null,
+      cancelled: false,
+    }));
+    return Object.freeze({
+      savedAt: record.savedAt,
+      fields: record.fields,
+      media: Object.freeze(media),
+    });
+  } catch {
+    return null;
+  }
+}
+
+function openDatabase(indexedDBRef) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDBRef.open(DATABASE_NAME, DATABASE_VERSION);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(STORE_NAME)) {
+        database.createObjectStore(STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("local_draft_database_open_failed"));
+    request.onblocked = () => reject(new Error("local_draft_database_blocked"));
+  });
+}
+
+async function transact(indexedDBRef, mode, operation) {
+  const database = await openDatabase(indexedDBRef);
+  return new Promise((resolve, reject) => {
+    let result;
+    let settled = false;
+    const transaction = database.transaction(STORE_NAME, mode);
+    const store = transaction.objectStore(STORE_NAME);
+    try {
+      result = operation(store);
+    } catch (error) {
+      database.close();
+      reject(error);
+      return;
+    }
+    transaction.oncomplete = () => {
+      if (settled) return;
+      settled = true;
+      database.close();
+      resolve(result && typeof result === "object" && "result" in result ? result.result : result);
+    };
+    transaction.onerror = () => {
+      if (settled) return;
+      settled = true;
+      database.close();
+      reject(transaction.error ?? new Error("local_draft_transaction_failed"));
+    };
+    transaction.onabort = () => {
+      if (settled) return;
+      settled = true;
+      database.close();
+      reject(transaction.error ?? new Error("local_draft_transaction_aborted"));
+    };
+  });
+}
+
+export function createLocalDraftStore(options = {}) {
+  const indexedDBRef = options.indexedDBRef ?? globalThis.indexedDB;
+  const now = options.now ?? Date.now;
+  const FileConstructor = options.FileConstructor ?? globalThis.File;
+  if (!indexedDBRef || typeof indexedDBRef.open !== "function") {
+    return Object.freeze({
+      available: false,
+      async save() { throw new Error("local_draft_storage_unavailable"); },
+      async load() { return null; },
+      async clear() { return false; },
+    });
+  }
+  return Object.freeze({
+    available: true,
+    async save(payload) {
+      const record = createLocalDraftRecord(payload, now());
+      await transact(indexedDBRef, "readwrite", store => store.put(record, ACTIVE_DRAFT_KEY));
+      return Object.freeze({ savedAt: record.savedAt, expiresAt: record.expiresAt });
+    },
+    async load() {
+      const record = await transact(indexedDBRef, "readonly", store => store.get(ACTIVE_DRAFT_KEY));
+      if (!record) return null;
+      const restored = restoreLocalDraftRecord(record, { now: now(), FileConstructor });
+      if (!restored) {
+        await this.clear();
+        return null;
+      }
+      return restored;
+    },
+    async clear() {
+      await transact(indexedDBRef, "readwrite", store => store.delete(ACTIVE_DRAFT_KEY));
+      return true;
+    },
+  });
+}
