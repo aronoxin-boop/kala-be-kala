@@ -16,8 +16,8 @@ export async function prepareMediaSelection(files, options = {}) {
     if (kind === "video") {
       const extension = String(sourceFile?.name ?? "").split(".").pop()?.toLowerCase();
       const mime = String(sourceFile?.type ?? "").toLowerCase();
-      const canonicalVideo = (extension === "mp4" && mime === "video/mp4")
-        || (extension === "webm" && mime === "video/webm");
+      const canonicalVideo = (extension === "mp4" && (!mime || mime === "video/mp4"))
+        || (extension === "webm" && (!mime || mime === "video/webm"));
       if (canonicalVideo) prepared.push(sourceFile);
       statuses.push(Object.freeze({
         sourceName: sourceFile.name ?? "",
