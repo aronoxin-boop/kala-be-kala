@@ -240,7 +240,7 @@ textarea {
     import { mountCategoryAttributeFields } from './src/app/category-attribute-form.js';
     import { getCategoryAttributes, getCategorySlug } from './src/features/listings/category-attributes.js';
     import { validateListingDraft } from './src/features/listings/validation.js';
-    import { createLocalDraftStore } from './src/features/listings/local-draft-store.js';
+    import { createLocalDraftStore, restoreLocalDraftMediaQueue } from './src/features/listings/local-draft-store.js';
     import { getContextualSafetyWarnings } from './src/features/safety/contextual-warnings.js';
     document.getElementById("mediaFiles").setAttribute("accept", MEDIA_ACCEPT);
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
@@ -605,10 +605,7 @@ textarea {
         }
         document.getElementById('cashDirection').dispatchEvent(new Event('change',{bubbles:true}));
         mediaQueue.forEach(item=>{item.cancelled=true;});
-        mediaQueue=draft.media.map(item=>({
-          id:item.id,source:item.source,status:item.preparedFile?item.status:(item.status==='processing'?'failed':item.status),
-          preparedFile:item.preparedFile,cancelled:false
-        }));
+        mediaQueue=restoreLocalDraftMediaQueue(draft.media);
         mediaQueueSequence=Math.max(mediaQueueSequence,...mediaQueue.map(item=>item.id),0);
         renderMediaQueue();
         document.getElementById('adFormSection').hidden=false;
