@@ -165,6 +165,8 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
     const ids = savedStore.list();
     try {
       savedAds = await adsService.listByIds(ids);
+      savedStore.retain(savedAds.map((ad) => ad.id));
+      updateSavedButton();
       if (!disposed) render();
     } catch {
       if (!disposed) {
