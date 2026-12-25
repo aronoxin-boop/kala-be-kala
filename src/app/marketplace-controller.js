@@ -120,6 +120,7 @@ export function mountMarketplace({ client, elements }) {
       render();
       return page.length;
     } catch {
+      lastLoadFailed = true;
       if (!disposed) {
         appendText(elements.list, "p", "state", "دریافت آگهی‌های بیشتر ممکن نشد؛ دوباره تلاش کن.");
       }
@@ -139,8 +140,9 @@ export function mountMarketplace({ client, elements }) {
     async load() {
       ads = [];
       hasMore = true;
+      lastLoadFailed = false;
       const count = await loadMore();
-      if (!disposed && count === 0 && ads.length === 0) {
+      if (!disposed && !lastLoadFailed && count === 0 && ads.length === 0) {
         elements.list.replaceChildren();
         appendText(elements.list, "p", "state", "فعلاً آگهی فعالی برای نمایش وجود ندارد.");
       }
