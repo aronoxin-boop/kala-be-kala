@@ -81,20 +81,20 @@
 
 مالکیت باید هم در RLS جدول و هم در Storage policy کنترل شود. مسیر پیشنهادی فایل: شناسه کاربر/شناسه آگهی/شناسه تصادفی فایل؛ نام فایل اصلی کاربر به‌عنوان مسیر ذخیره نشود. رکورد متادیتا به‌تنهایی مجوز دسترسی به فایل نیست.
 
-### ۲.۷ `swap_offers`
-- `id uuid primary key default gen_random_uuid()`
-- `listing_id uuid not null references listings(id)` (آگهی دریافت‌کننده پیشنهاد)
-- `proposer_id uuid not null references profiles(id)`
-- `target_owner_id uuid not null references profiles(id)`
-- `offered_listing_id uuid null references listings(id)` (دارایی پیشنهادی کاربر؛ در MVP می‌تواند آگهی فعال متعلق به پیشنهاددهنده باشد)
-- `message text null`
-- `cash_direction text not null default 'none'`: none, proposer_pays, target_pays
-- `cash_amount_minor bigint null`
-- `status text not null default 'pending'`: pending, countered, accepted, rejected, withdrawn, expired, cancelled
-- `parent_offer_id uuid null references swap_offers(id)` (زنجیره پیشنهاد متقابل)
-- `created_at`, `updated_at`, `responded_at timestamptz null`
+### ۲.۷ موتور پیشنهاد و معاوضه (نسخه‌بندی‌شده)
 
-قیدهای تجاری: پیشنهاددهنده نباید مالک آگهی مقصد باشد؛ آگهی مقصد باید active و قابل پیشنهاد باشد؛ در MVP پیشنهاددهنده باید مالک آگهی پیشنهادی باشد یا پیشنهاد نقدی/شرحی مجاز طبق قواعد محصول داشته باشد. این قواعد با trigger/تابع تراکنشی امن enforce می‌شوند، نه صرفاً فرم مرورگر.
+طرح تک‌قلمی قبلی با `offered_listing_id`، `cash_direction` و `parent_offer_id` کنار گذاشته شد. قرارداد مرجع رفتار و قواعد: `docs/barter-offer-engine-v1.md`.
+
+- `swap_offers`: پرونده پایدار؛ `id`, `target_listing_id`, `proposer_id`, `recipient_id`, `status`, `current_version_no`, `expires_at`, timestamps. مالک مقصد از `listings.owner_id` در سرور بررسی شود.
+- `swap_offer_versions`: نسخه‌های immutable؛ `offer_id`, `version_no`, `created_by`, `status`, `created_at`, `response_expires_at`; قید unique روی (offer_id, version_no).
+- `swap_offer_items`: اقلام هر نسخه؛ `version_id`, `listing_id`, `giver_id`, `snapshot_title`, `position`; یک listing در هر نسخه فقط یک‌بار.
+- `swap_offer_cash_terms`: حداکثر یک ردیف برای هر نسخه؛ `payer_id`, `payee_id`, `amount_minor`, `currency_code='IRR'`. نبود ردیف یعنی بدون مابه‌التفاوت.
+- `swap_offer_acceptances`: پذیرش هر طرف برای نسخه مشخص؛ unique(version_id, user_id).
+- `swap_offer_events`: timeline ممیزی؛ درج فقط از مسیرهای کنترل‌شده.
+- `swap_offer_listing_locks`: قفل فعال یکتا برای هر listing؛ فقط RPC می‌تواند قفل ایجاد/آزاد کند.
+- `swap_offer_completions`: تأیید مستقل تکمیل توسط هر طرف.
+
+قواعد کلیدی: حداقل یک قلم از هر طرف؛ آگهی مقصد همیشه در سمت recipient؛ مالکیت همه اقلام با giver_id برابر؛ counteroffer نسخه جدید در همان پرونده است؛ پذیرش فقط روی نسخه جاری؛ رزرو همه اقلام فقط پس از پذیرش هر دو طرف و به‌صورت اتمیک. جداول خصوصی/قفل در schema غیرقابل‌دسترسی عمومی نگهداری شوند. وضعیت و مجوزها هرگز از کلاینت پذیرفته نشوند.
 
 ### ۲.۸ `conversations` و `conversation_members`
 - conversations: `id uuid pk`, `offer_id uuid unique references swap_offers(id)`, `created_at`
