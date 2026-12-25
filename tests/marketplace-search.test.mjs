@@ -147,3 +147,22 @@ test("province and city filters normalize Persian and Arabic spelling", async ()
   assert.equal(list.children[0].children[1].textContent, "تجهیزات");
   controller.destroy();
 });
+
+
+test("filtered empty state explains that more pages may contain matches", async () => {
+  const rows = Array.from({ length: 61 }, (_, index) => ({
+    id: index + 1,
+    title: `آگهی ${index + 1}`,
+    category: "vehicles",
+    province: "خوزستان",
+    city: "اهواز",
+  }));
+  const { list, city, loadMore, controller } = setupMarketplace(rows);
+  await controller.load();
+  city.value = "تهران";
+  city.emit("input");
+  assert.equal(list.children.length, 1);
+  assert.match(list.children[0].textContent, /برای بررسی آگهی‌های بیشتر/);
+  assert.equal(loadMore.hidden, false);
+  controller.destroy();
+});
