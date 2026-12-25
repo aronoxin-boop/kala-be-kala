@@ -159,6 +159,7 @@ textarea {
     <div id="wantedList" class="wanted-list"><div class="wanted-row"><input class="wanted-input" maxlength="160" required aria-label="خواسته اول معاوضه" placeholder="خواسته اول"><button type="button" class="remove-want" disabled aria-label="حذف خواسته">×</button></div></div>
     <button type="button" id="addWantBtn" class="secondary">＋ افزودن خواسته دیگر</button>
     <label for="adDescription">توضیحات تکمیلی</label><textarea id="adDescription" rows="4" maxlength="3000"></textarea>
+    <div id="listingSafetyWarnings" class="safety-warnings" role="status" aria-live="polite" hidden></div>
     <div class="form-grid">
       <div><label for="cashDirection">وضعیت مابه‌التفاوت</label><select id="cashDirection"><option value="none">بدون مابه‌التفاوت</option><option value="pay">مابه‌التفاوت پرداخت می‌کنم</option><option value="receive">مابه‌التفاوت دریافت می‌کنم</option></select></div>
       <div id="cashAmountWrap" hidden><label for="cashAmount">مبلغ (تومان)</label><input type="number" id="cashAmount" min="1" step="1" inputmode="numeric"></div>
@@ -225,6 +226,7 @@ textarea {
     import { mountCategoryAttributeFields } from './src/app/category-attribute-form.js';
     import { getCategoryAttributes, getCategorySlug } from './src/features/listings/category-attributes.js';
     import { validateListingDraft } from './src/features/listings/validation.js';
+    import { getContextualSafetyWarnings } from './src/features/safety/contextual-warnings.js';
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
@@ -393,7 +395,25 @@ textarea {
     document.getElementById('clearDraftBtn').addEventListener('click',()=>{const form=document.getElementById('adForm');form.reset();categoryAttributeForm.reset();form.querySelectorAll('input,select,textarea').forEach(field=>{field.setCustomValidity('');field.removeAttribute('aria-invalid');});[...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());document.getElementById('cashAmountWrap').hidden=true;document.getElementById('cashAmount').required=false;document.getElementById('mediaFiles').value='';mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];const mediaPreview=document.getElementById('mediaPreview');mediaPreview.replaceChildren();mediaPreview.setAttribute('role','status');mediaPreview.setAttribute('aria-live','polite');const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=true;const msg=document.getElementById('formMessage');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');msg.textContent='فرم پاک شد؛ می‌توانی آگهی تازه‌ای وارد کنی.';msg.style.cssText='color:#087f78;margin-top:15px';refreshRemove();});
     // Search filtering is already handled by the marketplace controller's input listener.
     const adForm=document.getElementById('adForm');
+    function refreshListingSafetyWarnings(){
+      const target=document.getElementById('listingSafetyWarnings');
+      const text=[
+        document.getElementById('adTitle').value,
+        document.getElementById('adOffered').value,
+        ...[...wantedList.querySelectorAll('.wanted-input')].map(field=>field.value),
+        document.getElementById('adDescription').value
+      ].filter(Boolean).join(' ');
+      const warnings=getContextualSafetyWarnings({context:'listing',text});
+      target.replaceChildren();
+      target.hidden=warnings.length===0;
+      for(const warning of warnings){
+        const item=document.createElement('p');
+        item.textContent=warning.message;
+        target.append(item);
+      }
+    }
     function clearStaleFormFeedback(event){
+      refreshListingSafetyWarnings();
       if(event?.target?.matches('input,select,textarea') && event.target.id!=='mediaFiles'){
         event.target.setCustomValidity('');
         event.target.removeAttribute('aria-invalid');
