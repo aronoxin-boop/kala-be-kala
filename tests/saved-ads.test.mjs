@@ -35,6 +35,13 @@ test("works for the current session when storage is unavailable or throws", () =
 
 test("caps the number of saved identifiers", () => {
   const store = createSavedAdsStore(memoryStorage());
-  for (let i = 0; i < 510; i += 1) store.toggle(String(i));
-  assert.equal(store.list().length, 500);
+  for (let i = 0; i < 210; i += 1) store.toggle(String(i));
+  assert.equal(store.list().length, 200);
+});
+
+test("retains only identifiers that still refer to active ads", () => {
+  const store = createSavedAdsStore(memoryStorage());
+  store.toggle("active");
+  store.toggle("expired");
+  assert.deepEqual(store.retain(["active"]), ["active"]);
 });
