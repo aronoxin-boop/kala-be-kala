@@ -108,3 +108,17 @@ test("propagates Auth and database errors without attempting unsafe fallback wri
 test("rejects an incomplete Supabase client at construction", () => {
   assert.throws(() => createListingDraftService({}), /Supabase client/);
 });
+
+test("fails closed when media files are supplied outside the coordinated upload workflow", async () => {
+  const { client, calls } = makeClient();
+  const file = new Blob(["image"], { type: "image/jpeg" });
+  await assert.rejects(
+    createListingDraftService(client).createDraft({
+      ...draft,
+      files: [file],
+    }),
+    /آپلود عکس و ویدئو هنوز فعال نشده است/,
+  );
+  assert.equal(calls.auth, 0);
+  assert.equal(calls.rpc.length, 0);
+});
