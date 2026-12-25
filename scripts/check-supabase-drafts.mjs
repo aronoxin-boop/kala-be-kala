@@ -170,6 +170,18 @@ assert.match(barterConcurrencyTest, /wait "\$PID_ONE"/i, 'Concurrency test must 
 assert.match(barterConcurrencyTest, /1\|1\|1\|1\|1/, 'Concurrency test must assert exactly one offer wins the shared listing');
 assert.match(barterConcurrencyTest, /Concurrent barter acceptance passed/i, 'Concurrency test must report its success condition');
 
+const contactAccess = readFileSync(new URL('docs/contact-and-chat-access-v1.md', root), 'utf8');
+const databaseSchema = readFileSync(new URL('docs/database-schema-v1.md', root), 'utf8');
+const rlsPlan = readFileSync(new URL('docs/phase1-rls-test-plan.md', root), 'utf8');
+assert.match(contactAccess, /مهمان \*\*نمی‌تواند شماره تماس فروشنده را ببیند/i, 'Contact policy must deny phone access to guests');
+assert.match(contactAccess, /is_anonymous/i, 'Contact policy must exclude anonymous Auth sessions');
+assert.match(contactAccess, /هیچ `GRANT SELECT` مستقیم/i, 'Contact policy must prohibit direct contact-table reads');
+assert.match(contactAccess, /فقط گفتگوهای مجاز/i, 'Chat policy must scope messages to authorized conversations');
+assert.match(contactAccess, /Realtime/i, 'Chat policy must protect Realtime subscriptions');
+assert.match(databaseSchema, /فقط شماره یک آگهی فعال از RPC تک‌آگهی پس از ورود واقعی/i, 'Schema access matrix must require sign-in for contact reveal');
+assert.match(rlsPlan, /anonymous Auth/i, 'RLS test plan must test anonymous Auth separately from anon role');
+assert.match(rlsPlan, /subscribe به Realtime بدون عضویت/i, 'RLS test plan must test unauthorized Realtime access');
+
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
 
 const barterOffers = readFileSync(new URL('supabase/drafts/20261225000100_swap_offer_engine.sql', root), 'utf8');
