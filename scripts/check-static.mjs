@@ -80,6 +80,8 @@ assert.match(mediaValidation, /file\.size\s*<=\s*0/, 'The media validator must r
 assert.match(imageNormalization, /canvas\.width\s*=\s*0/, 'Image canvas backing memory must be released after normalization');
 assert.match(imageNormalization, /canvas\.height\s*=\s*0/, 'Image canvas dimensions must be reset during cleanup');
 assert.match(imageNormalization, /bitmap\?\.close/, 'Decoded source bitmaps must be closed during cleanup');
+assert.match(html, /video\.pause\(\);video\.removeAttribute\('src'\);video\.load\(\)/, 'Video preview elements must release playback resources before their object URLs are revoked');
+assert.match(html, /querySelectorAll\('img'\)\.forEach\(image=>image\.removeAttribute\('src'\)\)/, 'Image preview elements must release their source before object URL revocation');
 assert.match(html, /URL\.revokeObjectURL/, 'Temporary media URLs must be released');
 assert.match(html, /addEventListener\('pagehide',\(\)=>\{revokeMediaUrls\(\);\}\)/, 'Preview object URLs must be released on pagehide');
 assert.match(html, /addEventListener\('pageshow',event=>\{if\(event\.persisted\)renderMediaQueue\(\);\}\)/, 'Previews must be rebuilt when restored from the back-forward cache');
