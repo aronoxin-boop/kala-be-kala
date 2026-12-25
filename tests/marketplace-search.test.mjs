@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mountMarketplace } from "../src/app/marketplace-controller.js";
+import { createSavedAdsStore } from "../src/services/saved-ads.js";
 
 class FakeElement {
   constructor(tag = "div") {
@@ -19,7 +20,9 @@ class FakeElement {
   replaceChildren(...nodes) { this.children = nodes; }
   addEventListener(type, fn) { this.listeners.set(type, fn); }
   removeEventListener(type) { this.listeners.delete(type); }
-  contains(node) { return this.children.includes(node); }
+  contains(node) { return this.children.includes(node) || this.children.some((child) => child.contains?.(node)); }
+  setAttribute(name, value) { this[name] = value; }
+  closest(selector) { return selector === "[data-save-ad]" && this.dataset.saveAd ? this : null; }
   querySelectorAll() { return this.children; }
   emit(type, event = {}) { this.listeners.get(type)?.({ target: this, ...event }); }
   get innerHTML() { return undefined; }
@@ -31,7 +34,7 @@ function setupMarketplace(rows, failure = null) {
   const search = new FakeElement("input");
   const searchButton = new FakeElement("button");
   const categories = new FakeElement("nav");
-  const loadMore = new FakeElement("button");
+  const loadMore = new FakeElement("button");\n  const savedButton = new FakeElement("button");
   const province = new FakeElement("input");
   const city = new FakeElement("input");
   const client = {
@@ -39,7 +42,7 @@ function setupMarketplace(rows, failure = null) {
       assert.equal(table, "ads");
       const query = {
         select() { return this; },
-        eq() { return this; },
+        eq() { return this; },\n        in(_column, ids) { return Promise.resolve({ data: rows.filter((row) => ids.includes(String(row.id))), error: null }); },
         order() { return this; },
         range(from, to) { return Promise.resolve({ data: failure ? null : rows.slice(from, to + 1), error: failure }); },
       };
@@ -48,9 +51,9 @@ function setupMarketplace(rows, failure = null) {
   };
   const controller = mountMarketplace({
     client,
-    elements: { list, search, searchButton, categories, loadMore, province, city },
+    elements: { list, search, searchButton, categories, loadMore, savedButton, province, city },
   });
-  return { list, search, categories, loadMore, province, city, controller };
+  return { list, search, categories, loadMore, savedButton, province, city, controller };
 }
 
 test("marketplace search matches Arabic Yeh/Kaf against Persian listing text", async () => {
@@ -180,5 +183,23 @@ test("filtered empty state explains that more pages may contain matches", async 
   assert.equal(list.children.length, 1);
   assert.match(list.children[0].textContent, /برای بررسی آگهی‌های بیشتر/);
   assert.equal(loadMore.hidden, false);
+  controller.destroy();
+});
+
+test("saves an ad from its card and shows it in the saved list", async () => {
+  const { list, savedButton, controller } = setupMarketplace([
+    { id: 17, title: "زمین کشاورزی", category: "real-estate" },
+  ]);
+  await controller.load();
+  const card = list.children[0];
+  const saveButton = card.children[card.children.length - 1];
+  assert.equal(saveButton.textContent, "♡ ذخیره آگهی");
+  list.emit("click", { target: saveButton });
+  assert.equal(card.children[card.children.length - 1].textContent, "♥ ذخیره‌شده");
+  assert.match(savedButton.textContent, /1/);
+  savedButton.emit("click");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(list.children.length, 1);
+  assert.equal(list.children[0].children[1].textContent, "زمین کشاورزی");
   controller.destroy();
 });
