@@ -24,7 +24,8 @@ function copyMetadata(file) {
 }
 
 function restoreFile(record, FileConstructor) {
-  if (!record || !record.blob || typeof record.blob.size !== "number") {
+  if (!record || !record.blob || typeof record.blob.size !== "number"
+    || record.blob.size <= 0 || record.blob.size > 50 * 1024 * 1024) {
     throw new TypeError("Invalid local draft media record.");
   }
   return new FileConstructor([record.blob], record.name, {
@@ -75,7 +76,9 @@ export function restoreLocalDraftRecord(record, options = {}) {
   const now = options.now ?? Date.now();
   const FileConstructor = options.FileConstructor ?? globalThis.File;
   if (!record || record.version !== 1 || !Number.isFinite(record.expiresAt)
-    || record.expiresAt <= now || !FileConstructor) return null;
+    || record.expiresAt <= now || !FileConstructor
+    || !record.fields || typeof record.fields !== "object"
+    || !Array.isArray(record.media) || record.media.length > 8) return null;
   try {
     const media = Array.from(record.media ?? [], entry => Object.freeze({
       id: entry.id,
@@ -156,6 +159,10 @@ export function createLocalDraftStore(options = {}) {
       async clear() { return false; },
     });
   }
+  const clear = async () => {
+    await transact(indexedDBRef, "readwrite", store => store.delete(ACTIVE_DRAFT_KEY));
+    return true;
+  };
   return Object.freeze({
     available: true,
     async save(payload) {
@@ -168,14 +175,11 @@ export function createLocalDraftStore(options = {}) {
       if (!record) return null;
       const restored = restoreLocalDraftRecord(record, { now: now(), FileConstructor });
       if (!restored) {
-        await this.clear();
+        await clear();
         return null;
       }
       return restored;
     },
-    async clear() {
-      await transact(indexedDBRef, "readwrite", store => store.delete(ACTIVE_DRAFT_KEY));
-      return true;
-    },
+    clear,
   });
 }
