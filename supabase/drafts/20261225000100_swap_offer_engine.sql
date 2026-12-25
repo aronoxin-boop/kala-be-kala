@@ -265,9 +265,9 @@ begin
     v_target_id := p_target_listing_id;
     v_proposer := v_user;
     v_recipient := v_target_owner;
-    v_expires := pg_catalog.least(
-      pg_catalog.coalesce(p_expires_at,pg_catalog.now()+interval '7 days'),
-      pg_catalog.coalesce(v_target_expires,pg_catalog.now()+interval '7 days'),
+    v_expires := least(
+      coalesce(p_expires_at,pg_catalog.now()+interval '7 days'),
+      coalesce(v_target_expires,pg_catalog.now()+interval '7 days'),
       pg_catalog.now()+interval '7 days'
     );
     if v_expires<=pg_catalog.now() then
@@ -292,8 +292,8 @@ begin
     end if;
     v_offer_id := p_offer_id;
     v_version_no := v_current_version+1;
-    v_expires := pg_catalog.least(
-      pg_catalog.coalesce(p_expires_at,v_offer_expiry),
+    v_expires := least(
+      coalesce(p_expires_at,v_offer_expiry),
       v_offer_expiry,
       pg_catalog.now()+interval '7 days'
     );
