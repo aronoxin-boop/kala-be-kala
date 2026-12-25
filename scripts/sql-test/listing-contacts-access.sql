@@ -105,7 +105,10 @@ begin
 end $$;
 
 -- Third party cannot overwrite another owner's contact number.
-do $$
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims',
+ '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
+do $
 begin
   begin
     perform public.set_listing_contact(
