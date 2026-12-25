@@ -82,6 +82,7 @@ test("resumes remaining files without creating a duplicate draft", async () => {
   assert.equal(mediaCalls[1].startOrder, 1);
   assert.equal(mediaCalls[1].files.length, 1);
   assert.equal(states.at(-1).status, "saved");
+  assert.doesNotMatch(JSON.stringify(states), /second upload failed/);
 });
 
 
@@ -361,4 +362,18 @@ test("rejects malformed media metadata before creating a draft", async () => {
   assert.ok(result.errors.media);
   assert.equal(draftCalls, 0);
   assert.equal(uploadCalls, 0);
+});
+
+
+test("does not expose raw backend errors through user-facing workflow states", async () => {
+  const states = [];
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("database unavailable: secret detail"); } },
+    mediaService: { async getDraftMediaProgress() { return null; }, async uploadForDraft() { return []; } },
+    onState: state => states.push(state),
+  });
+  const result = await controller.submit({ ...input, files: [] });
+  assert.equal(result.reason, "error");
+  assert.doesNotMatch(JSON.stringify(states), /database unavailable|secret detail/);
+  assert.match(states.at(-1).message, /ذخیره پیش‌نویس انجام نشد/);
 });
