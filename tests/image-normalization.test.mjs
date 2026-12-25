@@ -50,7 +50,11 @@ test("normalizes HEIC into a resized WebP derivative and closes the decoder", as
   let closed = false;
   const bitmap = { width: 6000, height: 4000, close() { closed = true; } };
   const result = await normalizeImageForUpload(makeFile(), {
-    createImageBitmapImpl: async () => bitmap,
+    createImageBitmapImpl: async (_file, options) => {
+      assert.equal(options.resizeWidth, 3000);
+      assert.equal(options.resizeQuality, "high");
+      return bitmap;
+    },
     createCanvasImpl: (width, height) => {
       assert.equal(width, 3000);
       assert.equal(height, 2000);
@@ -120,6 +124,6 @@ test("does not treat videos or unknown extensions as still images", async () => 
 
 test("publishes conservative normalization limits", () => {
   assert.equal(IMAGE_NORMALIZATION_LIMITS.maxOutputDimension, 3000);
-  assert.equal(IMAGE_NORMALIZATION_LIMITS.maxDecodedPixels, 100_000_000);
+  assert.equal(IMAGE_NORMALIZATION_LIMITS.maxDecodedPixels, 50_000_000);
   assert.equal(IMAGE_NORMALIZATION_LIMITS.maxInputBytes, 50 * 1024 * 1024);
 });
