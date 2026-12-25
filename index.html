@@ -412,7 +412,7 @@ textarea {
         const up=document.createElement('button');up.type='button';up.textContent='↑';up.setAttribute('aria-label','انتقال '+entry.source.name+' به بالا');up.disabled=index===0;up.addEventListener('click',()=>moveMediaItem(entry.id,-1));
         const down=document.createElement('button');down.type='button';down.textContent='↓';down.setAttribute('aria-label','انتقال '+entry.source.name+' به پایین');down.disabled=index===mediaQueue.length-1;down.addEventListener('click',()=>moveMediaItem(entry.id,1));
         actions.append(up,down);
-        if(!entry.preparedFile){
+        if(entry.status==='failed'){
           const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.disabled=entry.status==='processing';retry.addEventListener('click',()=>prepareQueueItem(entry.id));actions.appendChild(retry);
         }
         const remove=document.createElement('button');remove.type='button';remove.className='remove-media';remove.textContent='حذف';remove.setAttribute('aria-label','حذف '+entry.source.name);remove.addEventListener('click',()=>removeMediaItem(entry.id));actions.appendChild(remove);
@@ -461,7 +461,8 @@ textarea {
       for(const file of selected){
         const check=validateMediaFiles([file]);
         if(!check.valid){rejected.push(file.name+': '+check.errors.join(' '));continue;}
-        const duplicate=mediaQueue.some(item=>item.source.name===file.name&&item.source.size===file.size&&item.source.lastModified===file.lastModified&&item.source.type===file.type);
+        const sameFile=item=>item.source.name===file.name&&item.source.size===file.size&&item.source.lastModified===file.lastModified&&item.source.type===file.type;
+        const duplicate=mediaQueue.some(sameFile)||accepted.some(existing=>sameFile({source:existing}));
         if(duplicate){rejected.push(file.name+': این فایل قبلاً به صف اضافه شده است.');continue;}
         if(mediaQueue.length+accepted.length>=MEDIA_QUEUE_LIMIT){rejected.push(file.name+': ظرفیت صف (۸ فایل) تکمیل است.');continue;}
         accepted.push(file);
