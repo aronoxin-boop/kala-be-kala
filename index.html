@@ -184,7 +184,7 @@ textarea {
     import { validateMediaFiles } from './src/features/media/validation.js';
     import { serializeListingForm } from './src/app/listing-form-adapter.js';
     import { mountCategoryAttributeFields } from './src/app/category-attribute-form.js';
-    import { getCategoryAttributes } from './src/features/listings/category-attributes.js';
+    import { getCategoryAttributes, getCategorySlug } from './src/features/listings/category-attributes.js';
     import { validateListingDraft } from './src/features/listings/validation.js';
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
@@ -427,7 +427,7 @@ textarea {
       addText(preview,'p','','دارایی: '+data.offeredItem);
       addText(preview,'p','','خواسته‌ها: '+data.wants.join('، '));
       if(data.description)addText(preview,'p','',data.description);
-      const categorySlug=({ 'ملک و زمین':'real-estate','خودرو':'vehicles','موبایل و دیجیتال':'digital','لوازم منزل':'home-appliances','کشاورزی و صنعتی':'agriculture-industry','مغازه و کسب‌وکار':'business','سایر کالاها':'other' })[data.category] || '';
+      const categorySlug=getCategorySlug(data.category);
       for(const definition of getCategoryAttributes(categorySlug)){
         const value=data.categoryAttributes?.[definition.id];
         if(value!==undefined){
