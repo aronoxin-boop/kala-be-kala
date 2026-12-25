@@ -42,6 +42,14 @@ assert.match(html, /mediaQueue\.length\+accepted\.length>=MEDIA_QUEUE_LIMIT/, 'T
 assert.match(html, /function removeMediaItem/, 'The media queue must support removing an individual file');
 assert.match(html, /function moveMediaItem/, 'The media queue must preserve user-controlled media ordering');
 assert.match(html, /function prepareQueueItem/, 'The media queue must support per-file preparation retries');
+assert.match(html, /createLocalDraftStore/, 'The listing form must use the IndexedDB local draft store');
+assert.match(html, /autoSaveLocalDraft\.checked/, 'Local draft autosave must require explicit opt-in');
+assert.match(html, /restoreLocalDraftBtn/, 'The listing form must expose an explicit draft recovery action');
+assert.match(html, /deleteLocalDraftBtn/, 'The listing form must expose local draft deletion');
+assert.match(html, /پیش‌نویس و فایل‌های انتخابی روی همین دستگاه ذخیره شد/, 'The UI must explain local-only draft storage');
+assert.match(html, /پس از ۷ روز منقضی می‌شوند/, 'The UI must disclose local draft expiry');
+assert.doesNotMatch(html, /localStorage\.(setItem|getItem)/, 'Draft content must not be stored in localStorage');
+
 assert.match(mediaValidation, /MAX_MEDIA_FILES\s*=\s*8/, 'The media validator must cap selection at eight files');
 assert.match(mediaValidation, /MAX_MEDIA_FILE_BYTES\s*=\s*50 \* 1024 \* 1024/, 'The media validator must cap each file at 50 MiB');
 assert.match(mediaValidation, /file\.size\s*<=\s*0/, 'The media validator must reject empty files');
