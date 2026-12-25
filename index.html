@@ -653,6 +653,12 @@ textarea {
       event.preventDefault();
       const form=event.currentTarget;
       form.querySelectorAll('input,select,textarea').forEach(field=>{field.setCustomValidity('');field.removeAttribute('aria-invalid');});
+      if(mediaQueue.some(item=>!item.preparedFile)){
+        mediaField.setCustomValidity('همه فایل‌های صف باید آماده شوند یا از صف حذف شوند.');
+        mediaField.setAttribute('aria-invalid','true');
+        mediaField.reportValidity();
+        return;
+      }
       let input;
       try {
         input=serializeListingForm(form,{files:mediaQueue.filter(item=>item.preparedFile).map(item=>item.preparedFile)});
