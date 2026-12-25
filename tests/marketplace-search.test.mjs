@@ -32,6 +32,8 @@ function setupMarketplace(rows, failure = null) {
   const searchButton = new FakeElement("button");
   const categories = new FakeElement("nav");
   const loadMore = new FakeElement("button");
+  const province = new FakeElement("input");
+  const city = new FakeElement("input");
   const client = {
     from(table) {
       assert.equal(table, "ads");
@@ -46,9 +48,9 @@ function setupMarketplace(rows, failure = null) {
   };
   const controller = mountMarketplace({
     client,
-    elements: { list, search, searchButton, categories, loadMore },
+    elements: { list, search, searchButton, categories, loadMore, province, city },
   });
-  return { list, search, categories, loadMore, controller };
+  return { list, search, categories, loadMore, province, city, controller };
 }
 
 test("marketplace search matches Arabic Yeh/Kaf against Persian listing text", async () => {
@@ -127,5 +129,21 @@ test("repeated marketplace fetch failures do not stack duplicate error messages"
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(list.children.length, 1);
   assert.match(list.children[0].textContent, /دریافت آگهی‌های بیشتر ممکن نشد/);
+  controller.destroy();
+});
+
+
+test("province and city filters normalize Persian and Arabic spelling", async () => {
+  const { list, province, city, controller } = setupMarketplace([
+    { id: 1, title: "تجهیزات", category: "agriculture-industry", province: "خوزستان", city: "مسجدسلیمان" },
+    { id: 2, title: "خودرو", category: "vehicles", province: "تهران", city: "تهران" },
+  ]);
+  await controller.load();
+  province.value = "خوزِستان";
+  city.value = "مسجد سليمان";
+  province.emit("input");
+  city.emit("input");
+  assert.equal(list.children.length, 1);
+  assert.equal(list.children[0].children[1].textContent, "تجهیزات");
   controller.destroy();
 });
