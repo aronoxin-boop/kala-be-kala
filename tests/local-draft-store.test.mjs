@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createLocalDraftRecord,
+  restoreLocalDraftRecord,
+  LOCAL_DRAFT_TTL_MS,
+} from "../src/features/listings/local-draft-store.js";
+
+class FakeFile extends Blob {
+  constructor(parts, name, options = {}) {
+    super(parts, options);
+    this.name = name;
+    this.type = options.type ?? "";
+    this.lastModified = options.lastModified ?? 0;
+  }
+}
+
+const makeFile = (name, type, content = "media") =>
+  new FakeFile([content], name, { type, lastModified: 1234 });
+
+test("stores only allowlisted listing fields and local media blobs with a seven-day expiry", () => {
+  const source = makeFile("camera.jpg", "image/jpeg");
+  const prepared = makeFile("camera.webp", "image/webp");
+  const record = createLocalDraftRecord({
+    fields: {
+      title: "زمین برای معاوضه",
+      category: "ملک و زمین",
+      province: "خوزستان",
+      city: "اهواز",
+      offeredItem: "زمین",
+      wants: ["خودرو"],
+      description: "توضیح",
+      categoryAttributes: { property_type: "land" },
+      cashDirection: "none",
+      cashAmount: null,
+      accessToken: "must-not-be-saved",
+    },
+    media: [{ id: 7, status: "converted", source, preparedFile: prepared }],
+  }, 1000);
+
+  assert.equal(record.expiresAt, 1000 + LOCAL_DRAFT_TTL_MS);
+  assert.equal(record.fields.title, "زمین برای معاوضه");
+  assert.equal("accessToken" in record.fields, false);
+  assert.equal(record.media[0].source.blob.size, source.size);
+  assert.equal(record.media[0].prepared.blob.size, prepared.size);
+});
+
+test("restores local media as File objects while preserving order and status", () => {
+  const first = makeFile("one.jpg", "image/jpeg");
+  const second = makeFile("two.mp4", "video/mp4");
+  const record = createLocalDraftRecord({
+    fields: { title: "Draft", wants: ["one"] },
+    media: [
+      { id: 1, status: "ready", source: first, preparedFile: first },
+      { id: 2, status: "video_ready", source: second, preparedFile: second },
+    ],
+  }, 1000);
+  const restored = restoreLocalDraftRecord(record, { now: 2000, FileConstructor: FakeFile });
+  assert.equal(restored.media.length, 2);
+  assert.deepEqual(restored.media.map(item => item.source.name), ["one.jpg", "two.mp4"]);
+  assert.deepEqual(restored.media.map(item => item.status), ["ready", "video_ready"]);
+  assert.equal(restored.media[0].preparedFile.type, "image/jpeg");
+});
+
+test("rejects expired drafts and malformed records without restoring their files", () => {
+  const file = makeFile("one.jpg", "image/jpeg");
+  const record = createLocalDraftRecord({
+    fields: { title: "Draft" },
+    media: [{ status: "ready", source: file, preparedFile: file }],
+  }, 1000);
+  assert.equal(restoreLocalDraftRecord(record, { now: record.expiresAt, FileConstructor: FakeFile }), null);
+  assert.equal(restoreLocalDraftRecord({ ...record, version: 99 }, { now: 2000, FileConstructor: FakeFile }), null);
+});
+
+test("rejects unsupported media statuses and more than eight media files", () => {
+  const file = makeFile("one.jpg", "image/jpeg");
+  assert.throws(() => createLocalDraftRecord({
+    fields: {},
+    media: [{ status: "uploaded", source: file }],
+  }), /Invalid local draft media status/);
+  assert.throws(() => createLocalDraftRecord({
+    fields: {},
+    media: Array.from({ length: 9 }, () => ({ status: "ready", source: file })),
+  }), /at most eight/);
+});
+
+test("rejects empty or oversized media before storing a draft", () => {
+  const empty = makeFile("empty.jpg", "image/jpeg", "");
+  assert.throws(() => createLocalDraftRecord({
+    fields: {},
+    media: [{ status: "ready", source: empty }],
+  }), /Invalid local draft media file/);
+});
