@@ -10,6 +10,8 @@ class FakeElement {
     this.dataset = {};
     this.className = "";
     this.value = "";
+    this.hidden = false;
+    this.disabled = false;
     this.textContent = "";
     this.classList = { toggle() {} };
   }
@@ -29,6 +31,7 @@ function setupMarketplace(rows) {
   const search = new FakeElement("input");
   const searchButton = new FakeElement("button");
   const categories = new FakeElement("nav");
+  const loadMore = new FakeElement("button");
   const client = {
     from(table) {
       assert.equal(table, "ads");
@@ -36,16 +39,16 @@ function setupMarketplace(rows) {
         select() { return this; },
         eq() { return this; },
         order() { return this; },
-        limit() { return Promise.resolve({ data: rows, error: null }); },
+        range(from, to) { return Promise.resolve({ data: rows.slice(from, to + 1), error: null }); },
       };
       return query;
     },
   };
   const controller = mountMarketplace({
     client,
-    elements: { list, search, searchButton, categories },
+    elements: { list, search, searchButton, categories, loadMore },
   });
-  return { list, search, categories, controller };
+  return { list, search, categories, loadMore, controller };
 }
 
 test("marketplace search matches Arabic Yeh/Kaf against Persian listing text", async () => {
@@ -85,5 +88,24 @@ test("category filter accepts canonical slug for Persian UI category", async () 
   categories.emit("click", { target: button });
   assert.equal(list.children.length, 1);
   assert.equal(list.children[0].children[1].textContent, "خودرو");
+  controller.destroy();
+});
+
+
+test("marketplace loads subsequent pages without losing earlier ads", async () => {
+  const rows = Array.from({ length: 62 }, (_, index) => ({
+    id: index + 1,
+    title: `آگهی ${index + 1}`,
+    category: "vehicles",
+  }));
+  const { list, loadMore, controller } = setupMarketplace(rows);
+  await controller.load();
+  assert.equal(list.children.length, 60);
+  assert.equal(loadMore.hidden, false);
+  loadMore.emit("click");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(list.children.length, 62);
+  assert.equal(list.children[61].children[1].textContent, "آگهی 62");
+  assert.equal(loadMore.hidden, true);
   controller.destroy();
 });
