@@ -76,3 +76,32 @@ test("reset clears the active profile bootstrap", () => {
   controller.reset();
   assert.equal(states.at(-1).status, "signed-out");
 });
+
+test("ignores an earlier session result after logout and re-login with the same user", async () => {
+  const releases = [];
+  const states = [];
+  const controller = createProfileBootstrapController({
+    profileService: {
+      ensureCurrentUserProfile() {
+        return new Promise(resolve => releases.push(resolve));
+      },
+    },
+    onState: state => states.push(state),
+  });
+
+  controller.start({ id: "same-user" });
+  await tick();
+  controller.reset();
+  controller.start({ id: "same-user" });
+  await tick();
+
+  assert.equal(releases.length, 2);
+  releases[0]({ id: "same-user", created: true });
+  await tick();
+  assert.equal(states.at(-1).status, "checking");
+
+  releases[1]({ id: "same-user", created: false });
+  await tick();
+  assert.equal(states.at(-1).status, "ready");
+  assert.equal(states.at(-1).created, false);
+});
