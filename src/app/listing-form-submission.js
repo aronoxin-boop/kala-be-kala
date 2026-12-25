@@ -23,10 +23,11 @@ export function createListingFormSubmission({ controller, onState } = {}) {
           reason: "invalid-form",
           error,
         });
+        // Keep parser/DOM details out of user-facing state; the returned
+        // result retains the error for controlled internal diagnostics.
         onState?.(Object.freeze({
           status: "invalid",
           message: "فرم ثبت آگهی کامل بارگذاری نشده؛ صفحه را تازه‌سازی کن.",
-          error,
         }));
         return result;
       }
