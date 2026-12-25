@@ -137,3 +137,12 @@
 - پس از پردازش، code، state، خطاهای provider و tokenهای احتمالی از نوار نشانی پاک می‌شوند؛ پارامترها و hashهای نامرتبط حفظ می‌شوند.
 - در شکست exchange نیز پاک‌سازی URL انجام می‌شود و جزئیات حساس در UI یا لاگ ثبت نمی‌شود.
 - این اتصال فقط callback را مدیریت می‌کند؛ چون provider و redirect هنوز پیکربندی نشده‌اند، دکمه ورود همچنان غیرفعال است و ورود واقعی قابل شروع نیست.
+## ۱۱. هم‌ترازی تنظیمات کلاینت با callback مبتنی بر PKCE
+
+در `index.html` گزینه‌های Auth هنگام ساخت کلاینت به‌صورت صریح تعیین شده‌اند:
+- `flowType: 'pkce'` با روش exchange کد در callback هماهنگ است.
+- `detectSessionInUrl: false` از پردازش خودکار callback توسط SDK جلوگیری می‌کند تا فقط `handleAuthReturn` مسئول exchange و پاک‌سازی URL باشد.
+- `autoRefreshToken` و `persistSession` برای چرخه معمول نشست فعال‌اند.
+- آزمون `tests/auth-client-config.test.mjs` این تنظیمات را در برابر بازگشت ناخواسته به رفتار پیش‌فرض محافظت می‌کند.
+
+این تغییر فقط تنظیم کلاینت در کد شاخه آزمایشی است؛ provider، redirect allowlist، credentialها و تنظیمات زنده Supabase همچنان بدون تغییرند. ورود واقعی هنوز قابل شروع نیست.
