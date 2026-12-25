@@ -237,6 +237,7 @@ textarea {
     import { validateMediaFiles, getMediaKind, MEDIA_ACCEPT } from './src/features/media/validation.js';
     import { prepareMediaSelection } from './src/features/media/prepare-media-selection.js';
     import { getMediaPreparationErrorMessage } from './src/features/media/preparation-errors.js';
+    import { createSerialTaskQueue } from './src/features/media/serial-task-queue.js';
     import { serializeListingForm } from './src/app/listing-form-adapter.js';
     import { mountCategoryAttributeFields } from './src/app/category-attribute-form.js';
     import { getCategoryAttributes, getCategorySlug } from './src/features/listings/category-attributes.js';
@@ -250,6 +251,7 @@ textarea {
     let mediaUrls=[];
     let mediaQueue=[];
     let mediaQueueSequence=0;
+    const enqueueMediaPreparation=createSerialTaskQueue();
     const localDraftStore=createLocalDraftStore();
     let draftSaveTimer=null;
     let isRestoringLocalDraft=false;
@@ -430,7 +432,7 @@ textarea {
         const down=document.createElement('button');down.type='button';down.textContent='↓';down.setAttribute('aria-label','انتقال '+entry.source.name+' به پایین');down.disabled=index===mediaQueue.length-1;down.addEventListener('click',()=>moveMediaItem(entry.id,1));
         actions.append(up,down);
         if(entry.status==='failed'){
-          const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.disabled=entry.status==='processing';retry.addEventListener('click',()=>prepareQueueItem(entry.id));actions.appendChild(retry);
+          const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.disabled=entry.status==='processing';retry.addEventListener('click',()=>enqueueMediaPreparation(()=>prepareQueueItem(entry.id)));actions.appendChild(retry);
         }
         const remove=document.createElement('button');remove.type='button';remove.className='remove-media';remove.textContent='حذف';remove.setAttribute('aria-label','حذف '+entry.source.name);remove.addEventListener('click',()=>removeMediaItem(entry.id));actions.appendChild(remove);
         item.appendChild(actions);mediaPreview.appendChild(item);
@@ -492,7 +494,7 @@ textarea {
       renderMediaQueue();
       if(rejected.length)addText(mediaPreview,'p','media-preview-fallback',rejected.join(' '));
       const added=mediaQueue.filter(item=>item.status==='queued');
-      await Promise.all(added.map(item=>prepareQueueItem(item.id)));
+      await Promise.all(added.map(item=>enqueueMediaPreparation(()=>prepareQueueItem(item.id))));
       clearStaleFormFeedback();
       scheduleLocalDraftSave();
     });
@@ -615,7 +617,7 @@ textarea {
         localDraftStatus.textContent='پیش‌نویس و رسانه‌های ذخیره‌شده بازیابی شدند.';
       }finally{isRestoringLocalDraft=false;}
       const queued=mediaQueue.filter(item=>!item.preparedFile&&item.status==='queued');
-      await Promise.all(queued.map(item=>prepareQueueItem(item.id)));
+      await Promise.all(queued.map(item=>enqueueMediaPreparation(()=>prepareQueueItem(item.id))));
       document.getElementById('adFormSection').scrollIntoView({behavior:'smooth',block:'start'});
     }
     document.getElementById('saveLocalDraftBtn').addEventListener('click',saveLocalDraft);
