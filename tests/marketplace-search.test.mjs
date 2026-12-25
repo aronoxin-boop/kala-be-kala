@@ -45,7 +45,7 @@ function setupMarketplace(rows) {
     client,
     elements: { list, search, searchButton, categories },
   });
-  return { list, search, controller };
+  return { list, search, categories, controller };
 }
 
 test("marketplace search matches Arabic Yeh/Kaf against Persian listing text", async () => {
@@ -69,5 +69,21 @@ test("marketplace renders listing text as text, not parsed HTML", async () => {
   await controller.load();
   assert.equal(list.children[0].children[1].textContent, maliciousTitle);
   assert.equal(list.children[0].children[1].children.length, 0);
+  controller.destroy();
+});
+
+test("category filter accepts canonical slug for Persian UI category", async () => {
+  const { list, categories, controller } = setupMarketplace([
+    { id: 1, title: "خودرو", category: "vehicles" },
+    { id: 2, title: "زمین", category: "real-estate" },
+  ]);
+  const button = new FakeElement("button");
+  button.dataset.category = "خودرو";
+  button.closest = (selector) => selector === "[data-category]" ? button : null;
+  categories.append(button);
+  await controller.load();
+  categories.emit("click", { target: button });
+  assert.equal(list.children.length, 1);
+  assert.equal(list.children[0].children[1].textContent, "خودرو");
   controller.destroy();
 });
