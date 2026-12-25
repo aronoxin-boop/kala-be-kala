@@ -56,6 +56,9 @@ assert.match(html, /getElementById\('adTitle'\)\.focus\(\{preventScroll:true\}\)
 assert.doesNotMatch(html, /\.innerHTML\s*=|insertAdjacentHTML\s*\(/i, 'Unsafe HTML string insertion is not allowed');
 
 assert.doesNotMatch(html, /createListingDraftService|create_listing_draft/, 'The live form must not call the uninstalled draft RPC');
+assert.doesNotMatch(html, /createListingFormSubmission|createListingDraftController|listing-draft-controller\.js/, 'The live form must not wire the draft bridge/controller before backend readiness gates pass');
+assert.match(html, /بررسی و پیش‌نمایش آگهی/, 'The current submit action must remain explicitly preview-only');
+assert.match(html, /پیش‌نمایش آماده شد؛ اطلاعات هنوز ذخیره یا منتشر نشده‌اند/, 'The submit result must not imply persistence or publication');
 assert.match(html, /import \{ serializeListingForm \} from '\.\/src\/app\/listing-form-adapter\.js'/, 'The form must use the tested DOM adapter');
 assert.match(html, /import \{ validateListingDraft \} from '\.\/src\/features\/listings\/validation\.js'/, 'The form must use the shared listing validator');
 assert.match(html, /serializeListingForm\(form\)/, 'The submit handler must serialize the live form through the adapter');
@@ -65,4 +68,4 @@ assert.match(listingValidation, /export function validateListingDraft/, 'The lis
 assert.doesNotMatch(html, /\.storage\.from\([^)]*\)\.upload\s*\(/, 'The preview-only form must not upload media before Storage is configured');
 assert.match(html, /اطلاعات هنوز ذخیره یا منتشر نشده‌اند/, 'The UI must clearly state that preview data is not persisted');
 
-console.log('Static checks passed: HTML shell, required form controls, inline JavaScript syntax, validation, media limits, URL cleanup, and safe text rendering.');
+console.log('Static checks passed: HTML shell, required form controls, inline JavaScript syntax, validation, media limits, URL cleanup, safe text rendering, and preview-only write gates.');
