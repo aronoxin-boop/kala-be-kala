@@ -48,3 +48,8 @@ test("media change feedback survives the form-level change handler and reset res
   assert.match(html, /event\?\.target\?\.matches\('input,select,textarea'\) && event\.target\.id!=='mediaFiles'/);
   assert.match(html, /mediaPreview\.setAttribute\('role','status'\);mediaPreview\.setAttribute\('aria-live','polite'\)/);
 });
+
+test("switching cash difference to none clears hidden amount validation state", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /if\(wrap\.hidden\)amount\.value='';amount\.setCustomValidity\(''\);amount\.removeAttribute\('aria-invalid'\);/);
+});
