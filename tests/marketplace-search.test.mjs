@@ -217,7 +217,7 @@ test("saved-list refresh discards stale results when another tab changes saved I
     list: () => ids.slice(),
     has: (id) => ids.includes(String(id)),
     toggle: (id) => { ids = ids.includes(String(id)) ? ids.filter((x) => x !== String(id)) : [String(id), ...ids]; for (const fn of listeners) fn(ids.slice()); return ids; },
-    retain: (next) => { ids = next.map(String); for (const fn of listeners) fn(ids.slice()); return ids; },
+    retain: (next) => { const normalized = next.map(String); const changed = normalized.length !== ids.length || normalized.some((id, index) => id !== ids[index]); ids = normalized; if (changed) for (const fn of listeners) fn(ids.slice()); return ids; },
     subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
   };
   let resolveFirst;
