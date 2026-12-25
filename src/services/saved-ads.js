@@ -1,5 +1,5 @@
 const STORAGE_KEY = "kala-be-kala:saved-listing-ids:v1";
-const MAX_SAVED_IDS = 500;
+const MAX_SAVED_IDS = 200;
 
 function normalizeIds(value) {
   if (!Array.isArray(value)) return [];
@@ -47,6 +47,7 @@ export function createSavedAdsStore(storage = getDefaultStorage()) {
       const ids = read();
       return write(ids.includes(key) ? ids.filter((item) => item !== key) : [key, ...ids]);
     },
+    retain(ids) { return write(ids); },
     clear() { return write([]); },
   });
 }
