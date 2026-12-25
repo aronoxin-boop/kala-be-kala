@@ -10,7 +10,7 @@
 1. ابتدا Auth و روش ورود عمومی در محیط آزمایشی تکمیل و تست شود.
 2. مالک پروژه با حساب شخصی خودش یک‌بار از مسیر رسمی ورود ثبت‌نام/تأیید شود.
 3. شناسه UUID همان حساب از داشبورد Auth/مدیریت امن استخراج و با هویت مالک تطبیق داده شود.
-4. مالک از Supabase SQL Editor یا migration کنترل‌شده و بازبینی‌شده، اولین ردیف `kala_private.ad_reviewers` را مستقیم ایجاد کند.
+4. مالک از Supabase SQL Editor یا migration کنترل‌شده و بازبینی‌شده، اولین ردیف `kala_kala_private.ad_reviewers` را مستقیم ایجاد کند.
 5. این کار باید با حساب مدیریتی خود Supabase و در یک نشست ثبت‌شده انجام شود؛ هیچ endpoint عمومی برای bootstrap وجود نداشته باشد.
 6. پس از ایجاد، دسترسی به SQL Editor و secrets محدود بماند؛ نقش admin فقط برای حساب مشخص و قابل‌ممیزی فعال باشد.
 7. بازیابی مدیر از همان مسیر مالک پروژه و تغییر دستی کنترل‌شده انجام شود؛ هیچ دکمه «اولین مدیر شو» در برنامه وجود نداشته باشد.
@@ -29,8 +29,8 @@
 
 ## 3. طراحی مجوز و تراکنش
 
-- جدول `kala_private.ad_reviewers` فقط برای سرویس مدیریتی قابل خواندن باشد؛ Data API برای anon/authenticated هیچ SELECT/INSERT/UPDATE/DELETE مستقیم نداشته باشد.
-- جدول `kala_private.ad_moderation_events` append-only باشد؛ نقش‌های کلاینت مجوز تغییر/حذف نداشته باشند.
+- جدول `kala_kala_private.ad_reviewers` فقط برای سرویس مدیریتی قابل خواندن باشد؛ Data API برای anon/authenticated هیچ SELECT/INSERT/UPDATE/DELETE مستقیم نداشته باشد.
+- جدول `kala_kala_private.ad_moderation_events` append-only باشد؛ نقش‌های کلاینت مجوز تغییر/حذف نداشته باشند.
 - مسیر moderation باید با JWT معتبر کاربر اجرا شود؛ شناسه actor از JWT تأییدشده استخراج شود.
 - برای تصمیم انتشار، یک تابع DB محدود و `SECURITY DEFINER` با `search_path` ثابت/ایمن یا transaction واحد با RPC مجاز طراحی شود؛ همه objectها schema-qualified باشند.
 - تابع باید در یک transaction: عضویت فعال و نقش را قفل/بررسی کند، آگهی را با `FOR UPDATE` قفل کند، transition مجاز را بررسی کند، media metadata و وضعیت moderation را کنترل کند، status را تغییر دهد و audit event درج کند.
