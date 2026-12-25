@@ -89,8 +89,7 @@ export function validateMediaFiles(input) {
 
     // Some mobile browsers return an empty MIME type. In that case, the
     // allowlisted extension is a usability fallback, never server validation.
-    if (!byExtension || (mime && (!byMime || byMime.kind !== byExtension.kind
-      || !byMime.extensions.includes(extension)))) {
+    if (!byExtension || (mime && (!byMime || byMime.kind !== byExtension.kind))) {
       return invalid(byExtension ? "extension_mismatch" : "unsupported_file");
     }
   }
