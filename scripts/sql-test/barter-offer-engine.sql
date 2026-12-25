@@ -181,7 +181,7 @@ select public.submit_swap_offer(
  '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
    {"listing_id":"88888888-8888-4888-8888-888888888888","giver":"recipient"}]'::jsonb,
  null,pg_catalog.now()+interval '2 days'
-) as offer_id \\gset
+) as offer_id \gset
 select set_config('test.withdraw_offer_id', :'offer_id', false);
 reset session authorization;
 set session authorization authenticated;
@@ -218,7 +218,7 @@ select public.submit_swap_offer(
  '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
    {"listing_id":"88888888-8888-4888-8888-888888888888","giver":"recipient"}]'::jsonb,
  null,pg_catalog.now()+interval '2 days'
-) as offer_id \\gset
+) as offer_id \gset
 select set_config('test.reject_offer_id', :'offer_id', false);
 reset session authorization;
 set session authorization authenticated;
