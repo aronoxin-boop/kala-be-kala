@@ -90,3 +90,30 @@ test("rejects empty or oversized media before storing a draft", () => {
     media: [{ status: "ready", source: empty }],
   }), /Invalid local draft media file/);
 });
+
+
+test("restores only safe allowlisted fields from a locally modified record", () => {
+  const record = createLocalDraftRecord({
+    fields: {
+      title: "Draft",
+      wants: ["car", "land"],
+      cashDirection: "pay",
+      categoryAttributes: { area: 120, nested: { unsafe: true } },
+    },
+  }, 1000);
+  const tampered = {
+    ...record,
+    fields: {
+      ...record.fields,
+      accessToken: "must-not-return",
+      wants: ["car", 42, "land", "house", "phone", "extra"],
+      cashDirection: "unexpected",
+      categoryAttributes: { area: 120, nested: { unsafe: true }, extra: false },
+    },
+  };
+  const restored = restoreLocalDraftRecord(tampered, { now: 2000, FileConstructor: FakeFile });
+  assert.equal("accessToken" in restored.fields, false);
+  assert.deepEqual(restored.fields.wants, ["car", "land", "house", "phone"]);
+  assert.equal(restored.fields.cashDirection, "none");
+  assert.deepEqual(restored.fields.categoryAttributes, { area: "120", extra: "false" });
+});
