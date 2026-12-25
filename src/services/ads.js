@@ -21,6 +21,20 @@ export function createAdsService(client) {
   }
 
   return Object.freeze({
+    async listByIds(ids = []) {
+      const safeIds = Array.isArray(ids)
+        ? [...new Set(ids.map((id) => String(id).trim()).filter((id) => id.length > 0 && id.length <= 80))].slice(0, 200)
+        : [];
+      if (safeIds.length === 0) return [];
+      const { data, error } = await client
+        .from("ads")
+        .select(PUBLIC_AD_FIELDS)
+        .eq("status", "active")
+        .in("id", safeIds);
+
+      if (error) throw error;
+      return Array.isArray(data) ? data : [];
+    },
     async listActive({ limit = 60, offset = 0 } = {}) {
       const safeLimit = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 100) : 60;
       const safeOffset = Number.isSafeInteger(offset) ? Math.max(offset, 0) : 0;
