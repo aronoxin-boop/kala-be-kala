@@ -6,7 +6,7 @@ begin;
 create table if not exists kala_private.listing_contacts (
   listing_id uuid primary key references public.listings(id) on delete cascade,
   phone_e164 text not null
-    check (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+    check (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   created_at timestamptz not null default pg_catalog.now(),
   updated_at timestamptz not null default pg_catalog.now()
 );
@@ -63,7 +63,7 @@ begin
     delete from kala_private.listing_contacts c where c.listing_id=p_listing_id;
     return true;
   end if;
-  if p_phone_e164 !~ '^\\+[1-9][0-9]{7,14}$' then
+  if p_phone_e164 !~ '^\+[1-9][0-9]{7,14}$' then
     raise exception using errcode='22023',message='Phone number must be normalized to E.164';
   end if;
 
