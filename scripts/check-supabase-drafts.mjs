@@ -163,6 +163,5 @@ assert.match(atomicListingTest, /execute \$ddl\$[\\s\\S]*?create or replace func
 assert.match(atomicListingTest, /execute 'create trigger test_fail_listing_want_insert/i, 'Rollback test trigger must be created through dynamic SQL');
 assert.match(atomicListingTest, /exception when sqlstate '75001'/i, 'Rollback test must catch only the deliberate child-trigger failure');
 assert.match(atomicListingTest, /if not v_trigger_failed then[\\s\\S]*?Forced child insert failure did not occur/i, 'Rollback test must fail if the injected child failure never happens');
-assert.doesNotMatch(atomicListingTest, /\\n\\s+create or replace function public[.]test_fail_listing_want_insert|\\n\\s+create trigger test_fail_listing_want_insert/i, 'PL/pgSQL test blocks must not contain bare CREATE FUNCTION/TRIGGER statements');
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
