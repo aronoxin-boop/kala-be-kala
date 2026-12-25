@@ -573,11 +573,17 @@ end;
 $function$;
 
 alter function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) owner to postgres;
-alter function kala_private.accept_swap_offer(uuid) owner to postgres;\nalter function kala_private.complete_swap_offer(uuid) owner to postgres;\nalter function kala_private.dispute_swap_offer(uuid) owner to postgres;
+alter function kala_private.accept_swap_offer(uuid) owner to postgres;
+alter function kala_private.complete_swap_offer(uuid) owner to postgres;
+alter function kala_private.dispute_swap_offer(uuid) owner to postgres;
 revoke all on function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) from public,anon,authenticated;
-revoke all on function kala_private.accept_swap_offer(uuid) from public,anon,authenticated;\nrevoke all on function kala_private.complete_swap_offer(uuid) from public,anon,authenticated;\nrevoke all on function kala_private.dispute_swap_offer(uuid) from public,anon,authenticated;
+revoke all on function kala_private.accept_swap_offer(uuid) from public,anon,authenticated;
+revoke all on function kala_private.complete_swap_offer(uuid) from public,anon,authenticated;
+revoke all on function kala_private.dispute_swap_offer(uuid) from public,anon,authenticated;
 grant execute on function kala_private.submit_swap_offer(uuid,uuid,jsonb,jsonb,timestamptz) to authenticated;
-grant execute on function kala_private.accept_swap_offer(uuid) to authenticated;\ngrant execute on function kala_private.complete_swap_offer(uuid) to authenticated;\ngrant execute on function kala_private.dispute_swap_offer(uuid) to authenticated;
+grant execute on function kala_private.accept_swap_offer(uuid) to authenticated;
+grant execute on function kala_private.complete_swap_offer(uuid) to authenticated;
+grant execute on function kala_private.dispute_swap_offer(uuid) to authenticated;
 
 create or replace function public.submit_swap_offer(
   p_target_listing_id uuid,
