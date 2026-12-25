@@ -165,9 +165,9 @@ assert.match(atomicListingTest, /exception when sqlstate '75001'/i, 'Rollback te
 assert.match(atomicListingTest, /if not v_trigger_failed then[\s\S]*?Forced child insert failure did not occur/i, 'Rollback test must fail if the injected child failure never happens');
 
 const barterConcurrencyTest = readFileSync(new URL('scripts/sql-test/barter-offer-concurrency.sh', root), 'utf8');
-assert.match(barterConcurrencyTest, /pg_sleep\\(1[.]0\\)/i, 'Concurrency test must hold the shared listing lock long enough to overlap requests');
-assert.match(barterConcurrencyTest, /wait "\\$PID_ONE"/i, 'Concurrency test must await both independent database sessions');
-assert.match(barterConcurrencyTest, /1\\|1\\|1\\|1\\|1/, 'Concurrency test must assert exactly one offer wins the shared listing');
+assert.match(barterConcurrencyTest, /pg_sleep\(1[.]0\)/i, 'Concurrency test must hold the shared listing lock long enough to overlap requests');
+assert.match(barterConcurrencyTest, /wait "\$PID_ONE"/i, 'Concurrency test must await both independent database sessions');
+assert.match(barterConcurrencyTest, /1\|1\|1\|1\|1/, 'Concurrency test must assert exactly one offer wins the shared listing');
 assert.match(barterConcurrencyTest, /Concurrent barter acceptance passed/i, 'Concurrency test must report its success condition');
 
 console.log('Supabase draft static checks passed. These checks are textual guardrails, not SQL compilation or RLS integration tests.');
