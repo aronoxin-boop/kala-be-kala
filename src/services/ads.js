@@ -21,14 +21,15 @@ export function createAdsService(client) {
   }
 
   return Object.freeze({
-    async listActive({ limit = 60 } = {}) {
+    async listActive({ limit = 60, offset = 0 } = {}) {
       const safeLimit = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 100) : 60;
+      const safeOffset = Number.isSafeInteger(offset) ? Math.max(offset, 0) : 0;
       const { data, error } = await client
         .from("ads")
         .select(PUBLIC_AD_FIELDS)
         .eq("status", "active")
         .order("created_at", { ascending: false })
-        .limit(safeLimit);
+        .range(safeOffset, safeOffset + safeLimit - 1);
 
       if (error) throw error;
       return Array.isArray(data) ? data : [];
