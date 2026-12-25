@@ -56,3 +56,13 @@ test("valid results expose an immutable empty error list", () => {
   assert.deepEqual(result.errors, []);
   assert.equal(Object.isFrozen(result.errors), true);
 });
+
+test("accepts only filename extensions compatible with the declared media type", () => {
+  assert.equal(validateMediaFiles([file("image/jpeg", 1024, "PHOTO.JPEG")]).valid, true);
+  assert.equal(validateMediaFiles([file("image/png", 1024, "photo.png")]).valid, true);
+  assert.equal(validateMediaFiles([file("video/webm", 1024, "clip.webm")]).valid, true);
+  const mismatch = validateMediaFiles([file("image/jpeg", 1024, "photo.png")]);
+  assert.equal(mismatch.code, "extension_mismatch");
+  assert.match(mismatch.errors[0], /پسوند نام یکی از فایل‌ها/);
+  assert.equal(validateMediaFiles([file("video/mp4", 1024, "clip.exe")]).code, "extension_mismatch");
+});
