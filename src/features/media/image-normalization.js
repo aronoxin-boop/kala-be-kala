@@ -1,6 +1,6 @@
 const CANONICAL_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const CONVERTIBLE_IMAGE_EXTENSIONS = new Set([
-  "heic", "heif", "avif", "dng", "tif", "tiff",
+const SUPPORTED_IMAGE_EXTENSIONS = new Set([
+  "jpg", "jpeg", "png", "webp", "heic", "heif", "avif", "dng", "tif", "tiff",
 ]);
 const MAX_INPUT_BYTES = 50 * 1024 * 1024;
 const MAX_OUTPUT_DIMENSION = 3000;
@@ -41,8 +41,9 @@ async function canvasToBlob(canvas, type, quality) {
 }
 
 /**
- * Converts non-web-native still images to a browser-friendly derivative.
- * This is a compatibility/UX transform, not a security boundary: the server
+ * Re-encodes every still image to a browser-friendly derivative. Re-encoding
+ * strips source metadata (including common EXIF GPS fields) and bounds output
+ * dimensions. This is a compatibility/UX transform, not a security boundary: the server
  * must still verify the uploaded derivative's bytes, dimensions and ownership.
  * Browser-native decoders vary; unsupported source formats fail closed.
  */
@@ -64,14 +65,7 @@ export async function normalizeImageForUpload(file, options = {}) {
   const extension = extensionOf(file);
   const inputType = String(file.type ?? "").toLowerCase();
 
-  if (CANONICAL_IMAGE_TYPES.has(inputType) &&
-      (inputType !== "image/jpeg" || ["jpg", "jpeg"].includes(extension)) &&
-      (inputType !== "image/png" || extension === "png") &&
-      (inputType !== "image/webp" || extension === "webp")) {
-    return Object.freeze({ file, converted: false, sourceName: file.name ?? "" });
-  }
-
-  if (!CONVERTIBLE_IMAGE_EXTENSIONS.has(extension)) {
+  if (!SUPPORTED_IMAGE_EXTENSIONS.has(extension)) {
     throw new Error("unsupported_image_format");
   }
   if (typeof createImageBitmapImpl !== "function") {
@@ -119,6 +113,13 @@ export async function normalizeImageForUpload(file, options = {}) {
     try {
       blob = await canvasToBlob(canvas, preferredType, quality);
     } catch {
+      // JPEG has no alpha channel. Flatten transparent pixels onto white
+      // before retrying so transparent PNG/WebP inputs do not become black.
+      if (typeof context.fillRect === "function") {
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, width, height);
+        context.drawImage(bitmap, 0, 0, width, height);
+      }
       blob = await canvasToBlob(canvas, "image/jpeg", quality);
     }
 
