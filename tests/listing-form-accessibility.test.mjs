@@ -24,3 +24,10 @@ test("clearing the listing form resets stale accessibility errors and announceme
   assert.match(html, /field=>\{field\.setCustomValidity\(''\);field\.removeAttribute\('aria-invalid'\);\}/);
   assert.match(html, /msg\.setAttribute\('role','status'\);msg\.setAttribute\('aria-live','polite'\);msg\.textContent='فرم پاک شد/);
 });
+
+
+test("each submit clears stale field errors and announces serialization failures", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /form\.querySelectorAll\('input,select,textarea'\)\.forEach\(field=>\{field\.setCustomValidity\(''\);field\.removeAttribute\('aria-invalid'\);\}\);\s*let input;/);
+  assert.match(html, /catch\(error\)\s*\{[\s\S]*?message\.setAttribute\('role','alert'\);message\.setAttribute\('aria-live','assertive'\);message\.textContent='فرم کامل بارگذاری نشده/);
+});
