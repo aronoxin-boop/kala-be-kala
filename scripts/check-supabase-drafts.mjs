@@ -296,7 +296,7 @@ assert.match(contentReports, /create or replace function kala_private[.]get_mode
 assert.match(contentReports, /create or replace function kala_private[.]resolve_content_report/i, 'Moderator actions must be server controlled');
 assert.match(contentReports, /'hide_listing','hide_message','restrict_chat'/i, 'Moderation must support hiding listings/messages and restricting chat');
 assert.match(contentReports, /create trigger enforce_chat_restriction_before_message/i, 'Chat restrictions must be enforced at the database insert boundary');
-assert.match(contentReports, /A report alone must not automatically hide a listing/i, 'SQL test must prevent automatic punishment on a single report');
+assert.match(contentReportTest, /A report alone must not automatically hide a listing/i, 'SQL test must prevent automatic punishment on a single report');
 assert.match(contentReportTest, /Non-member unexpectedly reported a private chat message/i, 'SQL test must enforce conversation membership for message reports');
 assert.match(contentReportTest, /Hiding the message destroyed its private evidence snapshot/i, 'SQL test must preserve original message evidence after hiding');
 assert.match(contentReportTest, /Restricted user unexpectedly sent a message/i, 'SQL test must enforce moderator chat restrictions');
