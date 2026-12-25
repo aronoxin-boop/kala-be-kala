@@ -209,6 +209,7 @@ assert.match(barterOfferTest, /Unrelated user can read an offer/i, 'SQL test mus
 
 assert.match(barterOffers, /create or replace function kala_private[.]reject_swap_offer/i, 'Recipient-side rejection must be implemented');
 assert.match(barterOffers, /create or replace function kala_private[.]withdraw_swap_offer/i, 'Current-version creator withdrawal must be implemented');
+assert.match(barterOffers, /create or replace function kala_private[.]expire_swap_offer/i, 'Participants must be able to close stale offers as expired');
 assert.match(barterOffers, /create or replace function kala_private[.]cancel_swap_offer/i, 'Accepted trade cancellation must require bilateral confirmation');
 assert.match(barterOffers, /get diagnostics v_inserted = row_count/i, 'Repeated cancellation confirmations must be idempotent');
 assert.match(barterOffers, /swap_cancellations_party_read/i, 'Cancellation confirmations must be party-readable only');
@@ -224,4 +225,5 @@ assert.match(barterOfferTest, /Bilateral cancellation must close the offer and r
 assert.match(barterOfferTest, /Bilateral cancellation must restore eligible listings/i, 'SQL test must verify listing restoration after mutual cancellation');
 assert.match(barterOfferTest, /Repeated cancellation clicks must not duplicate audit events/i, 'SQL test must verify idempotent cancellation retries');
 assert.match(barterOfferTest, /Unrelated user can read cancellation confirmations/i, 'SQL test must verify cancellation privacy');
+assert.match(barterOfferTest, /Expired offer must close exactly once/i, 'SQL test must verify lazy expiry and idempotency');
 
