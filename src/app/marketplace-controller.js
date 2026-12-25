@@ -98,6 +98,7 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
   let hasMore = true;
   let loadingMore = false;
   let loadingSaved = false;
+  let savedRefreshPending = false;
   let lastLoadFailed = false;
 
   const updateSavedButton = () => {
@@ -130,18 +131,28 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
   };
 
   async function refreshSavedAds() {
-    if (disposed || loadingSaved) return;
+    if (disposed) return;
+    if (loadingSaved) {
+      savedRefreshPending = true;
+      return;
+    }
     loadingSaved = true;
     updateLoadMore();
-    const ids = savedStore.list();
     try {
-      const activeSavedAds = await adsService.listByIds(ids);
-      if (disposed) return;
-      const adsById = new Map(activeSavedAds.map((ad) => [String(ad.id), ad]));
-      savedAds = ids.map((id) => adsById.get(String(id))).filter(Boolean);
-      savedStore.retain(savedAds.map((ad) => ad.id));
-      updateSavedButton();
-      render();
+      do {
+        savedRefreshPending = false;
+        const ids = savedStore.list();
+        const activeSavedAds = await adsService.listByIds(ids);
+        if (disposed) return;
+        // A tab/storage event may change the saved IDs while this request is in flight.
+        // Never overwrite that newer state with a response for the older ID snapshot.
+        if (savedRefreshPending) continue;
+        const adsById = new Map(activeSavedAds.map((ad) => [String(ad.id), ad]));
+        savedAds = ids.map((id) => adsById.get(String(id))).filter(Boolean);
+        savedStore.retain(savedAds.map((ad) => ad.id));
+        updateSavedButton();
+        render();
+      } while (savedRefreshPending && !disposed);
     } catch {
       if (!disposed) {
         elements.list.replaceChildren();
@@ -150,6 +161,7 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
     } finally {
       loadingSaved = false;
       updateLoadMore();
+      if (savedRefreshPending && !disposed) void refreshSavedAds();
     }
   }
 
