@@ -29,7 +29,7 @@ function categoryMatches(adCategory, selectedCategory) {
   return adValue === selectedCategory || adValue === selectedSlug;
 }
 
-function renderCards(container, ads, query, category, province, city, hasMore, savedStore, savedOnly) {
+function renderCards(container, ads, query, category, province, city, hasMore, savedStore, savedOnly, onToggleSaved) {
   const normalizedQuery = normalizeSearchText(query);
   const normalizedProvince = normalizeSearchText(province).replace(/\s/g, "");
   const normalizedCity = normalizeSearchText(city).replace(/\s/g, "");
@@ -108,6 +108,13 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
     elements.savedButton.setAttribute("aria-pressed", String(savedOnly));
   };
 
+  const handleToggleSaved = (id) => {
+    savedStore.toggle(String(id));
+    if (savedOnly) savedAds = savedAds.filter((ad) => String(ad.id) !== String(id) || savedStore.has(id));
+    updateSavedButton();
+    render();
+  };
+
   const render = () => renderCards(
     elements.list,
     savedOnly ? savedAds : ads,
@@ -118,6 +125,7 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
     savedOnly ? false : hasMore,
     savedStore,
     savedOnly,
+    handleToggleSaved,
   );
 
   const updateLoadMore = () => {
@@ -131,15 +139,6 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
   const onSearchButton = () => render();
   const onLoadMore = () => { void loadMore(); };
   const onSavedButton = () => { void toggleSavedView(); };
-  const onListClick = (event) => {
-    const button = event.target.closest?.("[data-save-ad]");
-    if (!button || !elements.list.contains(button)) return;
-    const id = button.dataset.saveAd;
-    savedStore.toggle(id);
-    if (savedOnly) savedAds = savedAds.filter((ad) => String(ad.id) !== id || savedStore.has(id));
-    updateSavedButton();
-    render();
-  };
   const onCategory = (event) => {
     const button = event.target.closest?.("[data-category]");
     if (!button || !elements.categories.contains(button)) return;
@@ -212,7 +211,6 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
   elements.categories.addEventListener("click", onCategory);
   elements.loadMore?.addEventListener("click", onLoadMore);
   elements.savedButton?.addEventListener("click", onSavedButton);
-  elements.list.addEventListener("click", onListClick);
   updateSavedButton();
 
   return Object.freeze({
@@ -236,7 +234,6 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
       elements.categories.removeEventListener("click", onCategory);
       elements.loadMore?.removeEventListener("click", onLoadMore);
       elements.savedButton?.removeEventListener("click", onSavedButton);
-      elements.list.removeEventListener("click", onListClick);
       elements.list.replaceChildren();
     },
   });
