@@ -77,6 +77,8 @@ assert.match(mediaValidation, /MAX_MEDIA_FILES\s*=\s*8/, 'The media validator mu
 assert.match(mediaValidation, /MAX_MEDIA_FILE_BYTES\s*=\s*50 \* 1024 \* 1024/, 'The media validator must cap each file at 50 MiB');
 assert.match(mediaValidation, /file\.size\s*<=\s*0/, 'The media validator must reject empty files');
 assert.match(html, /URL\.revokeObjectURL/, 'Temporary media URLs must be released');
+assert.match(html, /addEventListener\('pagehide',\(\)=>\{revokeMediaUrls\(\);\}\)/, 'Preview object URLs must be released on pagehide');
+assert.match(html, /addEventListener\('pageshow',event=>\{if\(event\.persisted\)renderMediaQueue\(\);\}\)/, 'Previews must be rebuilt when restored from the back-forward cache');
 assert.match(html, /reportValidity\(\)/, 'Native form validation must run before preview');
 assert.match(html, /form\.querySelectorAll\('input,select,textarea'\)\.forEach\(field=>\{field\.setCustomValidity\(''\);field\.removeAttribute\('aria-invalid'\);\}\)/, 'Reset must clear stale custom and accessibility validation errors');
 assert.match(html, /textContent\s*=/, 'User-facing status/content should use safe text assignment');
