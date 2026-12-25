@@ -145,10 +145,10 @@ begin
   if not exists(select 1 from public.profiles p where p.id=v_reporter) then
     raise exception using errcode='28000',message='A complete account profile is required';
   end if;
-  if p_target_kind not in ('listing','message') or p_target_id is null then
+  if p_target_kind is null or p_target_kind not in ('listing','message') or p_target_id is null then
     raise exception using errcode='22023',message='Invalid report target';
   end if;
-  if p_reason_code not in (
+  if p_reason_code is null or p_reason_code not in (
     'sexualized_listing','sexual_solicitation','fetish_or_sexualized_exchange',
     'unwanted_sexual_message','explicit_or_nudity','harassment_or_pressure',
     'threat_or_blackmail','minor_safety','spam_or_scam','other'
@@ -344,7 +344,7 @@ begin
      or not kala_private.is_enabled_moderator() then
     raise exception using errcode='42501',message='Moderator access required';
   end if;
-  if p_action not in ('dismiss','hide_listing','hide_message','restrict_chat') then
+  if p_action is null or p_action not in ('dismiss','hide_listing','hide_message','restrict_chat') then
     raise exception using errcode='22023',message='Invalid moderation action';
   end if;
   if p_note is not null and char_length(btrim(p_note))>1000 then
