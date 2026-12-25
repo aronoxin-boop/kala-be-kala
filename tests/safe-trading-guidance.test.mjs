@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 test('homepage exposes a readable safe-trading guide', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(html, /راهنمای معامله امن/);
-  assert.match(html, /رسید تصویری/);
+  assert.match(html, /تصویر رسید/);
   assert.match(html, /رمز یک‌بارمصرف/);
   assert.match(html, /لینک‌های ناشناس/);
   assert.match(html, /مکان عمومی و امن/);
