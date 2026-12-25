@@ -52,6 +52,9 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
     });
   });
   const fields = payload.fields;
+  const categoryAttributes = fields.categoryAttributes && typeof fields.categoryAttributes === "object" && !Array.isArray(fields.categoryAttributes)
+    ? fields.categoryAttributes
+    : {};
   return Object.freeze({
     version: 1,
     savedAt: now,
@@ -64,7 +67,7 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
       offeredItem: String(fields.offeredItem ?? ""),
       wants: Object.freeze(Array.from(fields.wants ?? [], value => String(value))),
       description: String(fields.description ?? ""),
-      categoryAttributes: Object.freeze({ ...(fields.categoryAttributes ?? {}) }),
+      categoryAttributes: Object.freeze({ ...categoryAttributes }),
       cashDirection: String(fields.cashDirection ?? "none"),
       cashAmount: fields.cashAmount == null ? null : String(fields.cashAmount),
     }),
@@ -80,13 +83,18 @@ export function restoreLocalDraftRecord(record, options = {}) {
     || !record.fields || typeof record.fields !== "object"
     || !Array.isArray(record.media) || record.media.length > 8) return null;
   try {
-    const media = Array.from(record.media ?? [], entry => Object.freeze({
+    const media = Array.from(record.media, entry => {
+      if (!entry || !ALLOWED_STATUSES.has(entry.status) || !Number.isSafeInteger(entry.id)) {
+        throw new TypeError("Invalid local draft media entry.");
+      }
+      return Object.freeze({
       id: entry.id,
       status: entry.status,
       source: restoreFile(entry.source, FileConstructor),
       preparedFile: entry.prepared ? restoreFile(entry.prepared, FileConstructor) : null,
       cancelled: false,
-    }));
+    });
+    });
     return Object.freeze({
       savedAt: record.savedAt,
       fields: record.fields,
