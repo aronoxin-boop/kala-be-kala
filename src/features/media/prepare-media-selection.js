@@ -14,11 +14,16 @@ export async function prepareMediaSelection(files, options = {}) {
   for (const sourceFile of Array.from(files ?? [])) {
     const kind = getMediaKind(sourceFile);
     if (kind === "video") {
-      prepared.push(sourceFile);
+      const extension = String(sourceFile?.name ?? "").split(".").pop()?.toLowerCase();
+      const mime = String(sourceFile?.type ?? "").toLowerCase();
+      const canonicalVideo = (extension === "mp4" && mime === "video/mp4")
+        || (extension === "webm" && mime === "video/webm");
+      if (canonicalVideo) prepared.push(sourceFile);
       statuses.push(Object.freeze({
         sourceName: sourceFile.name ?? "",
-        status: "video_ready",
+        status: canonicalVideo ? "video_ready" : "conversion_required",
         file: sourceFile,
+        reason: canonicalVideo ? null : "video_transcode_required",
       }));
       continue;
     }
@@ -54,6 +59,6 @@ export async function prepareMediaSelection(files, options = {}) {
   return Object.freeze({
     files: Object.freeze(prepared),
     statuses: Object.freeze(statuses),
-    ready: statuses.every((item) => item.status !== "unsupported"),
+    ready: statuses.every((item) => item.status === "ready" || item.status === "converted" || item.status === "video_ready"),
   });
 }
