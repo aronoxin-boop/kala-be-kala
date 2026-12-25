@@ -142,10 +142,10 @@ reset session authorization;
 do $$
 declare n integer; body text; priority text;
 begin
-  select count(*),max(context_snapshot->>'message_body'),max(priority)
+  select count(*),max(r.context_snapshot->>'message_body'),max(r.priority)
     into n,body,priority
-  from kala_private.content_reports
-  where id=current_setting('test.message_report_id')::uuid;
+  from kala_private.content_reports r
+  where r.id=current_setting('test.message_report_id')::uuid;
   if n<>1 or body<>'متن پیام آزمایشی که برای گزارش محتوای نامناسب ثبت می‌شود' or priority<>'high' then
     raise exception 'Message report did not preserve the exact message context privately';
   end if;
