@@ -98,3 +98,13 @@ test("a storage clear event refreshes subscribers", () => {
   events.dispatch("storage", { key: null });
   assert.deepEqual(changes, [["old"]]);
 });
+
+
+test("does not notify subscribers when the saved identifier list is unchanged", () => {
+  const store = createSavedAdsStore(memoryStorage());
+  const changes = [];
+  store.subscribe((ids) => changes.push(ids));
+  store.toggle("same");
+  store.retain(["same"]);
+  assert.deepEqual(changes, [["same"]]);
+});
