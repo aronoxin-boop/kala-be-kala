@@ -11,6 +11,8 @@ const localDraftStore = readFileSync(new URL('src/features/listings/local-draft-
 const mediaPreparationErrors = readFileSync(new URL('src/features/media/preparation-errors.js', root), 'utf8');
 const serialMediaQueue = readFileSync(new URL('src/features/media/serial-task-queue.js', root), 'utf8');
 const imageNormalization = readFileSync(new URL('src/features/media/image-normalization.js', root), 'utf8');
+const mediaSignatureInspection = readFileSync(new URL('src/features/media/inspect-media-signature.js', root), 'utf8');
+const mediaPreparation = readFileSync(new URL('src/features/media/prepare-media-selection.js', root), 'utf8');
 
 assert.match(html, /<!doctype html>/i, 'HTML5 doctype is required');
 assert.match(html, /<html[^>]*lang="fa"[^>]*dir="rtl"/i, 'The document must be Persian RTL');
@@ -82,6 +84,9 @@ assert.match(imageNormalization, /canvas\.height\s*=\s*0/, 'Image canvas dimensi
 assert.match(imageNormalization, /bitmap\?\.close/, 'Decoded source bitmaps must be closed during cleanup');
 assert.match(html, /video\.pause\(\);video\.removeAttribute\('src'\);video\.load\(\)/, 'Video preview elements must release playback resources before their object URLs are revoked');
 assert.match(html, /querySelectorAll\('img'\)\.forEach\(image=>image\.removeAttribute\('src'\)\)/, 'Image preview elements must release their source before object URL revocation');
+assert.match(mediaSignatureInspection, /file\.slice\(0, 64\)\.arrayBuffer\(\)/, 'Media signature inspection must read only a bounded header');
+assert.match(mediaSignatureInspection, /media_signature_mismatch/, 'Mismatched media signatures must fail closed');
+assert.match(mediaPreparation, /inspectMediaSignature\(sourceFile\)/, 'Browser File media must pass through signature inspection before preparation');
 assert.match(html, /URL\.revokeObjectURL/, 'Temporary media URLs must be released');
 assert.match(html, /addEventListener\('pagehide',\(\)=>\{revokeMediaUrls\(\);\}\)/, 'Preview object URLs must be released on pagehide');
 assert.match(html, /addEventListener\('pageshow',event=>\{if\(event\.persisted\)renderMediaQueue\(\);\}\)/, 'Previews must be rebuilt when restored from the back-forward cache');
