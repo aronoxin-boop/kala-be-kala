@@ -249,8 +249,9 @@ export function createLocalDraftStore(options = {}) {
   return Object.freeze({
     available: true,
     async save(payload) {
+      const key = getStorageKey();
       const record = createLocalDraftRecord(payload, now());
-      await transact(indexedDBRef, "readwrite", store => store.put(record, getStorageKey()));
+      await transact(indexedDBRef, "readwrite", store => store.put(record, key));
       return Object.freeze({ savedAt: record.savedAt, expiresAt: record.expiresAt });
     },
     async load() {
