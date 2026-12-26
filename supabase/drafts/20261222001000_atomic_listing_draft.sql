@@ -41,6 +41,14 @@ revoke insert (listing_id, category_id, want_type, description, priority)
 revoke insert (listing_id, direction, amount_minor, currency_code)
   on public.listing_cash_terms from authenticated;
 
+-- Replace only the draft RPCs in dependency order so the validator return type
+-- and function signature can evolve safely in disposable/local environments.
+drop function if exists public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb,smallint);
+drop function if exists public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb);
+drop function if exists kala_private.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb,smallint);
+drop function if exists kala_private.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb);
+drop function if exists kala_private.validate_listing_category_attributes(text,jsonb);
+
 -- Server-side category attribute schema. Client validation is only a convenience;
 -- this function is the authoritative allowlist/type/range/enum boundary.
 create or replace function kala_private.validate_listing_category_attributes(
