@@ -302,17 +302,23 @@ export function createLocalDraftStore(options = {}) {
       async clear() { return false; },
     });
   }
-  const clearKey = async key => {
+  let writeQueue = Promise.resolve();
+  const enqueueWrite = operation => {
+    const result = writeQueue.then(operation, operation);
+    writeQueue = result.catch(() => {});
+    return result;
+  };
+  const clearKey = key => enqueueWrite(async () => {
     await transact(indexedDBRef, "readwrite", store => store.delete(key));
     return true;
-  };
+  });
   const clear = async () => clearKey(getStorageKey());
   return Object.freeze({
     available: true,
     async save(payload) {
       const key = getStorageKey();
       const record = createLocalDraftRecord(payload, now());
-      await transact(indexedDBRef, "readwrite", store => store.put(record, key));
+      await enqueueWrite(() => transact(indexedDBRef, "readwrite", store => store.put(record, key)));
       return Object.freeze({ savedAt: record.savedAt, expiresAt: record.expiresAt });
     },
     async load() {
@@ -321,10 +327,10 @@ export function createLocalDraftStore(options = {}) {
       if (!record && key === getLocalDraftStorageKey("device")) {
         const legacyRecord = await transact(indexedDBRef, "readonly", store => store.get(ACTIVE_DRAFT_KEY));
         if (legacyRecord) {
-          await transact(indexedDBRef, "readwrite", store => {
+          await enqueueWrite(() => transact(indexedDBRef, "readwrite", store => {
             store.put(legacyRecord, key);
             store.delete(ACTIVE_DRAFT_KEY);
-          });
+          }));
           record = legacyRecord;
         }
       }
