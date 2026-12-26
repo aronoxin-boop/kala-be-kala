@@ -159,6 +159,12 @@ assert.match(atomicListingRpc, /p_cash_amount_minor bigint/i, 'RPC cash amount m
 assert.match(atomicListingRpc, /validate_listing_category_attributes/i, 'Category attributes must be validated by the database RPC');
 assert.match(atomicListingRpc, /p_category_attributes jsonb/i, 'Category attributes must be passed as JSONB');
 assert.match(atomicListingRpc, /category_attributes/i, 'Category attributes must be persisted on listings');
+assert.match(atomicListingRpc, /category_attributes_version smallint not null default 1/i, 'Listing category attributes must persist a schema version');
+assert.match(atomicListingRpc, /p_category_attributes_version smallint default 1/i, 'The atomic RPC must accept an explicit category attribute version');
+assert.match(atomicListingRpc, /Unsupported category attributes version/i, 'The RPC must reject unknown category attribute versions');
+assert.match(atomicListingRpc, /returns jsonb[\s\S]*?v_normalized jsonb/i, 'Server validation must return normalized category attributes');
+assert.match(atomicListingTest, /Unsupported category attribute version unexpectedly accepted/i, 'SQL tests must reject unknown category attribute versions');
+assert.match(atomicListingTest, /Category attributes version was not persisted/i, 'SQL tests must verify category attribute version persistence');
 assert.match(atomicListingTest, /User B can read A private draft/i, 'Atomic listing tests must cover cross-user isolation');
 assert.match(atomicListingTest, /partial parent listing/i, 'Atomic listing tests must verify rollback after child failure');
 assert.match(atomicListingTest, /direct listing INSERT path/i, 'Atomic listing tests must verify direct INSERT revocation');
