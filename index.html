@@ -254,6 +254,7 @@ textarea {
     const enqueueMediaPreparation=createSerialTaskQueue();
     let localDraftScope="pending";
     let localDraftScopeReady=false;
+    let localDraftScopeVersion=0;
     let localDraftUiReady=false;
     const localDraftStore=createLocalDraftStore({scope:()=>localDraftScope});
     let draftSaveTimer=null;
@@ -367,16 +368,19 @@ textarea {
       });
       stopWatchingAuth=watchAuthSession(authService,state=>{
         if(state.status==='loading'){
+          localDraftScopeVersion++;
           localDraftScope='pending';localDraftScopeReady=false;
           if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
           accountStatus.textContent='وضعیت حساب: در حال بررسی…';
         }
         else if(state.status==='error'){
+          localDraftScopeVersion++;
           localDraftScope='pending';localDraftScopeReady=false;
           if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
           accountStatus.textContent='وضعیت حساب فعلاً قابل دریافت نیست.';
         }
         else if(state.user) {
+          localDraftScopeVersion++;
           localDraftScope=state.user.id;
           localDraftScopeReady=true;
           if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
@@ -386,6 +390,7 @@ textarea {
           signOutButton.hidden=false;
           profileBootstrap.start(state.user);
         } else {
+          localDraftScopeVersion++;
           localDraftScope='anonymous';
           localDraftScopeReady=true;
           if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
@@ -570,6 +575,7 @@ textarea {
         localDraftStatus.textContent='ذخیره محلی در این مرورگر پشتیبانی نمی‌شود.';
         return false;
       }
+      const scopeVersion=localDraftScopeVersion;
       try{
         const payload=collectLocalDraftPayload();
         const fields=payload.fields;
@@ -580,6 +586,7 @@ textarea {
           return true;
         }
         await localDraftStore.save(payload);
+        if(scopeVersion!==localDraftScopeVersion)return true;
         updateLocalDraftControls(true);
         localDraftStatus.textContent='پیش‌نویس و فایل‌های انتخابی روی همین دستگاه ذخیره شد؛ اعتبار آن تا ۷ روز است.';
         return true;
@@ -605,11 +612,14 @@ textarea {
         localDraftStatus.textContent='این مرورگر از ذخیره محلی پیش‌نویس پشتیبانی نمی‌کند.';
         return;
       }
+      const scopeVersion=localDraftScopeVersion;
       try{
         const draft=await localDraftStore.load();
+        if(scopeVersion!==localDraftScopeVersion)return;
         updateLocalDraftControls(Boolean(draft));
         if(draft)localDraftStatus.textContent='یک پیش‌نویس محلی پیدا شد؛ برای بازگرداندن آن دکمه بازیابی را بزن.';
       }catch{
+        if(scopeVersion!==localDraftScopeVersion)return;
         localDraftStatus.textContent='دسترسی به پیش‌نویس محلی ممکن نیست؛ تنظیمات ذخیره‌سازی مرورگر را بررسی کن.';
       }
     }
@@ -618,9 +628,11 @@ textarea {
         localDraftStatus.textContent='تا زمان مشخص‌شدن وضعیت حساب، بازیابی پیش‌نویس ممکن نیست.';
         return;
       }
+      const scopeVersion=localDraftScopeVersion;
       let draft;
       try{draft=await localDraftStore.load();}
-      catch{localDraftStatus.textContent='بازیابی پیش‌نویس انجام نشد؛ دوباره تلاش کن.';return;}
+      catch{if(scopeVersion===localDraftScopeVersion)localDraftStatus.textContent='بازیابی پیش‌نویس انجام نشد؛ دوباره تلاش کن.';return;}
+      if(scopeVersion!==localDraftScopeVersion)return;
       if(!draft){updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس معتبری برای بازیابی پیدا نشد.';return;}
       isRestoringLocalDraft=true;
       try{
@@ -663,7 +675,8 @@ textarea {
     restoreLocalDraftBtn.addEventListener('click',restoreLocalDraft);
     deleteLocalDraftBtn.addEventListener('click',async()=>{
       if(!localDraftScopeReady){localDraftStatus.textContent='تا زمان مشخص‌شدن وضعیت حساب، حذف پیش‌نویس ممکن نیست.';return;}
-      try{await localDraftStore.clear();updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس ذخیره‌شده از این دستگاه حذف شد.';}
+      const scopeVersion=localDraftScopeVersion;
+      try{await localDraftStore.clear();if(scopeVersion!==localDraftScopeVersion)return;updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس ذخیره‌شده از این دستگاه حذف شد.';}
       catch{localDraftStatus.textContent='حذف پیش‌نویس انجام نشد؛ دوباره تلاش کن.';}
     });
     autoSaveLocalDraft.addEventListener('change',()=>{
