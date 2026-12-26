@@ -126,6 +126,8 @@ declare
   v_before integer;
   v_after integer;
   v_trigger_failed boolean := false;
+  v_trimmed_listing_id uuid;
+  v_trimmed_make text;
 begin
   select count(*) into v_before from public.listings;
 
@@ -225,6 +227,18 @@ begin
     raise exception 'Unknown select option unexpectedly accepted';
   exception when invalid_parameter_value then null;
   end;
+
+  -- Text values are canonicalized at the server boundary before persistence.
+  v_trimmed_listing_id := public.create_listing_draft(
+    'خودرو برای معاوضه','vehicles','خوزستان','اهواز',
+    'خودرو سالم','',array['زمین'],'none',null,
+    '{"make":"  Peugeot  "}'::jsonb,1
+  );
+  select category_attributes ->> 'make' into v_trimmed_make
+  from public.listings where id = v_trimmed_listing_id;
+  if v_trimmed_make <> 'Peugeot' then
+    raise exception 'Category attribute text was not normalized before persistence';
+  end if;
 
   -- Unknown schema versions are rejected by the server.
   begin
