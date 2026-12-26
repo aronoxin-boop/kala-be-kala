@@ -91,7 +91,7 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
 }
 
 function restoreDraftFields(fields) {
-  const text = value => typeof value === "string" ? value : "";
+  const text = (value, maxLength) => typeof value === "string" ? value.slice(0, maxLength) : "";
   const wants = Array.isArray(fields.wants)
     ? fields.wants.slice(0, 5).filter(value => typeof value === "string")
     : [];
@@ -104,16 +104,16 @@ function restoreDraftFields(fields) {
     }
   }
   return Object.freeze({
-    title: text(fields.title),
-    category: text(fields.category),
-    province: text(fields.province),
-    city: text(fields.city),
-    offeredItem: text(fields.offeredItem),
+    title: text(fields.title, 100),
+    category: text(fields.category, 80),
+    province: text(fields.province, 60),
+    city: text(fields.city, 60),
+    offeredItem: text(fields.offeredItem, 160),
     wants: Object.freeze(wants),
-    description: text(fields.description),
+    description: text(fields.description, 3000),
     categoryAttributes: Object.freeze(categoryAttributes),
     cashDirection: ["none", "pay", "receive"].includes(fields.cashDirection) ? fields.cashDirection : "none",
-    cashAmount: fields.cashAmount == null ? null : text(fields.cashAmount),
+    cashAmount: fields.cashAmount == null ? null : text(fields.cashAmount, 40),
   });
 }
 
@@ -252,7 +252,18 @@ export function createLocalDraftStore(options = {}) {
       return Object.freeze({ savedAt: record.savedAt, expiresAt: record.expiresAt });
     },
     async load() {
-      const record = await transact(indexedDBRef, "readonly", store => store.get(getStorageKey()));
+      const key = getStorageKey();
+      let record = await transact(indexedDBRef, "readonly", store => store.get(key));
+      if (!record && key === getLocalDraftStorageKey("device")) {
+        const legacyRecord = await transact(indexedDBRef, "readonly", store => store.get(ACTIVE_DRAFT_KEY));
+        if (legacyRecord) {
+          await transact(indexedDBRef, "readwrite", store => {
+            store.put(legacyRecord, key);
+            store.delete(ACTIVE_DRAFT_KEY);
+          });
+          record = legacyRecord;
+        }
+      }
       if (!record) return null;
       const restored = restoreLocalDraftRecord(record, { now: now(), FileConstructor });
       if (!restored) {
