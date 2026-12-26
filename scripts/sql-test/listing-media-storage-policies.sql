@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 
 -- RLS behavior for private UUID listing-media Storage objects.
--- Run after listing-media-schema.sql and 20261223000400_listing_media_storage_policies.sql.
+-- Run after listing-media-schema.sql, 20261223000200 reservations, and 20261223000400 Storage policies.
 
 grant select, insert, delete on storage.objects to authenticated;
 
@@ -12,8 +12,16 @@ values (
  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 );
 
+-- Seed reservation records through the trusted server role.
+set role service_role;
+select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888.jpg','image/jpeg',1024);
+select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.jpg','image/jpeg',1024);
+select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.jpg','image/jpeg',1024);
+update kala_private.listing_media_upload_reservations set expires_at=pg_catalog.clock_timestamp()-interval '1 second' where storage_path='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.jpg';
+reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 
 DO $$
 DECLARE
@@ -26,6 +34,28 @@ BEGIN
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888.jpg',
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   );
+  v_failed := false;
+  BEGIN
+    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  IF NOT v_failed THEN RAISE EXCEPTION 'Owner A unexpectedly uploaded without a reservation'; END IF;
+
+  v_failed := false;
+  BEGIN
+    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  IF NOT v_failed THEN RAISE EXCEPTION 'Owner A unexpectedly used an expired media reservation'; END IF;
+
+  PERFORM set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":true}',false);
+  v_failed := false;
+  BEGIN
+    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  IF NOT v_failed THEN RAISE EXCEPTION 'Anonymous Auth unexpectedly uploaded reserved media'; END IF;
+  PERFORM set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 
   BEGIN
     INSERT INTO storage.objects(bucket_id, name, owner_id)
