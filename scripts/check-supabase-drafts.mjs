@@ -166,6 +166,12 @@ assert.match(atomicListingTest, /Unknown category attribute unexpectedly accepte
 assert.match(atomicListingTest, /Text value for numeric attribute unexpectedly accepted/i, 'SQL tests must reject incorrect attribute JSON types');
 assert.match(atomicListingTest, /Out-of-range year unexpectedly accepted/i, 'SQL tests must enforce numeric attribute bounds');
 assert.match(atomicListingTest, /Unknown select option unexpectedly accepted/i, 'SQL tests must enforce select option allowlists');
+assert.match(atomicListingTest, /authenticated cannot execute the listing draft RPC/i, 'SQL tests must verify the authenticated RPC grant using the full JSONB signature');
+assert.match(atomicListingTest, /authenticated can directly mutate category attributes/i, 'SQL tests must prevent direct client mutation of category attributes');
+assert.match(atomicListingTest, /JSON null category attribute unexpectedly accepted/i, 'SQL tests must reject JSON null attribute values');
+assert.match(atomicListingTest, /Boolean category attribute unexpectedly accepted/i, 'SQL tests must reject boolean attribute values');
+assert.match(atomicListingTest, /Array category attributes unexpectedly accepted/i, 'SQL tests must reject non-object attribute payloads');
+assert.match(atomicListingTest, /Blank category attribute unexpectedly accepted/i, 'SQL tests must reject blank text attribute values');
 assert.match(atomicListingTest, /execute \$ddl\$[\s\S]*?create or replace function public[.]test_fail_listing_want_insert/i, 'Rollback test trigger function must be created through dynamic SQL inside the DO block');
 assert.match(atomicListingTest, /execute 'create trigger test_fail_listing_want_insert/i, 'Rollback test trigger must be created through dynamic SQL');
 assert.match(atomicListingTest, /exception when sqlstate '75001'/i, 'Rollback test must catch only the deliberate child-trigger failure');
