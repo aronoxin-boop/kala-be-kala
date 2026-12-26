@@ -3,6 +3,7 @@ import {
   initializeImageMagick,
   MagickColor,
   MagickFormat,
+  ResourceLimits,
 } from "npm:@imagemagick/magick-wasm@0.0.47";
 
 const PACKAGE_SPECIFIER = "npm:@imagemagick/magick-wasm@0.0.47";
@@ -10,6 +11,16 @@ const wasmBytes = await Deno.readFile(
   new URL("magick.wasm", import.meta.resolve(PACKAGE_SPECIFIER)),
 );
 await initializeImageMagick(wasmBytes);
+
+// ImageMagick-level limits are applied before any untrusted bytes are decoded.
+// They supplement (not replace) the Edge worker's own CPU and memory limits.
+ResourceLimits.width = 4096n;
+ResourceLimits.height = 4096n;
+ResourceLimits.listLength = 1n;
+ResourceLimits.maxProfileSize = 1_048_576n;
+ResourceLimits.memory = 96n * 1024n * 1024n;
+ResourceLimits.maxMemoryRequest = 96n * 1024n * 1024n;
+ResourceLimits.time = 2n;
 
 // Conservative experiment limits only; these are not production-approved limits.
 export const MAX_INPUT_BYTES = 4 * 1024 * 1024;
