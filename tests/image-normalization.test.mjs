@@ -74,21 +74,35 @@ test("normalizes HEIC into a resized WebP derivative and closes the decoder", as
   assert.equal(closed, true);
 });
 
-test("falls back to JPEG when the browser cannot encode WebP", async () => {
+test("falls back to JPEG and composites transparency onto a cleared white canvas", async () => {
+  const operations = [];
   const result = await normalizeImageForUpload(makeFile("raw.avif", "image/avif"), {
     createImageBitmapImpl: async () => ({ width: 100, height: 50, close() {} }),
     createCanvasImpl: () => {
       let calls = 0;
-      return makeCanvas(async ({ type }) => {
-        calls += 1;
-        if (calls === 1) throw new Error("webp unavailable");
-        return new Blob(["jpeg-data"], { type });
-      }, []);
+      return {
+        width: 100,
+        height: 50,
+        getContext() {
+          return {
+            drawImage: () => operations.push("draw"),
+            clearRect: () => operations.push("clear"),
+            fillRect: () => operations.push("white"),
+            set fillStyle(value) { operations.push(value); },
+          };
+        },
+        convertToBlob: async ({ type }) => {
+          calls += 1;
+          if (calls === 1) throw new Error("webp unavailable");
+          return new Blob(["jpeg-data"], { type });
+        },
+      };
     },
     FileImpl: FakeFile,
   });
   assert.equal(result.file.name, "raw.jpg");
   assert.equal(result.file.type, "image/jpeg");
+  assert.deepEqual(operations, ["draw", "clear", "#ffffff", "white", "draw"]);
 });
 
 test("fails closed when the browser cannot decode an input format", async () => {
