@@ -17,7 +17,7 @@ set role service_role;
 select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888.jpg','image/jpeg',1024);
 select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.jpg','image/jpeg',1024);
 select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.jpg','image/jpeg',1024);
-update kala_private.listing_media_upload_reservations set expires_at=pg_catalog.clock_timestamp()-interval '1 second' where storage_path='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.jpg';
+update kala_private.listing_media_upload_reservations set created_at=pg_catalog.clock_timestamp()-interval '30 minutes', expires_at=pg_catalog.clock_timestamp()-interval '15 minutes' where storage_path='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.jpg';
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
