@@ -422,11 +422,14 @@ textarea {
     function releaseStaleMediaPreviews(){
       mediaPreviewUrlStore.releaseStale(mediaQueue);
     }
-    function revokeMediaUrls(){
+    function detachMediaPreviewElements(){
       mediaPreview.querySelectorAll('video').forEach(video=>{
         try{video.pause();video.removeAttribute('src');video.load();}catch{}
       });
       mediaPreview.querySelectorAll('img').forEach(image=>image.removeAttribute('src'));
+    }
+    function revokeMediaUrls(){
+      detachMediaPreviewElements();
       mediaPreviewUrlStore.releaseAll();
     }
     function setMediaValidity(){
@@ -437,6 +440,7 @@ textarea {
       else mediaField.removeAttribute('aria-invalid');
     }
     function renderMediaQueue(){
+      detachMediaPreviewElements();
       releaseStaleMediaPreviews();
       mediaPreview.replaceChildren();
       mediaPreview.setAttribute('role','status');
