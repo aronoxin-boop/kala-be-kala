@@ -26,7 +26,7 @@ function makeForm(files = []) {
   };
 }
 
-function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111" }, ui, mediaService: suppliedMediaService } = {}) {
+function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111", is_anonymous: false }, ui, mediaService: suppliedMediaService } = {}) {
   const calls = [];
   const states = [];
   const client = {
