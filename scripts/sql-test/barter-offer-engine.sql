@@ -55,7 +55,7 @@ end $$;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
-do $
+do $$
 begin
   begin
     perform public.submit_swap_offer(
@@ -68,7 +68,7 @@ begin
     raise exception 'Cash terms without payer_side were unexpectedly accepted';
   exception when sqlstate '22023' then null;
   end;
-end $;
+end $$;
 
 -- A creates a two-sided offer with explicit cash direction.
 select public.submit_swap_offer(
@@ -186,14 +186,14 @@ where offer_id=current_setting('test.offer_id')::uuid
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
-do $
+do $$
 begin
   begin
     perform public.complete_swap_offer(current_setting('test.offer_id')::uuid);
     raise exception 'Completion unexpectedly succeeded with a missing active listing lock';
   exception when sqlstate '23514' then null;
   end;
-end $;
+end $$;
 reset session authorization;
 insert into kala_private.swap_offer_listing_locks(listing_id,offer_id,version_id)
 select '44444444-4444-4444-8444-444444444444'::uuid,
