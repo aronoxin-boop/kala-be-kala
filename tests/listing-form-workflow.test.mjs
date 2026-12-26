@@ -26,7 +26,7 @@ function makeForm() {
   };
 }
 
-function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111" } } = {}) {
+function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111" }, ui } = {}) {
   const calls = [];
   const states = [];
   const client = {
@@ -52,6 +52,7 @@ function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111" 
     client,
     mediaService,
     onState: state => states.push(state),
+    ...ui,
   });
   return { workflow, calls, states };
 }
@@ -110,4 +111,44 @@ test("requires media service methods before creating a workflow", () => {
     mediaService: {},
     onState() {},
   }), /media service/);
+});
+
+
+test("renders workflow states through injected UI nodes", async () => {
+  const submitButton = {
+    disabled: false,
+    setAttribute(name, value) { this[name] = value; },
+  };
+  const statusElement = {
+    textContent: "",
+    setAttribute(name, value) { this[name] = value; },
+  };
+  const retryButton = {
+    hidden: true,
+    disabled: true,
+  };
+  const { workflow, states } = makeDependencies({
+    ui: { submitButton, statusElement, retryButton },
+  });
+
+  const result = await workflow.submit(makeForm());
+
+  assert.equal(result.submitted, true);
+  assert.equal(submitButton.disabled, true);
+  assert.equal(statusElement.textContent, "پیش‌نویس و رسانه‌ها ذخیره شدند؛ آگهی هنوز منتشر نشده است.");
+  assert.equal(statusElement.role, "status");
+  assert.equal(retryButton.hidden, true);
+  assert.equal(states.at(-1).status, "saved");
+});
+
+test("requires a state callback when no UI nodes are injected", () => {
+  const client = {
+    auth: {},
+    rpc() {},
+  };
+  const mediaService = {
+    uploadForDraft() {},
+    getDraftMediaProgress() {},
+  };
+  assert.throws(() => createListingFormWorkflow({ client, mediaService }), /callback or injected UI/);
 });
