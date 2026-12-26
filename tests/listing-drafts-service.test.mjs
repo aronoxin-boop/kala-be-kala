@@ -13,6 +13,7 @@ const valid = {
   cashDirection: "receive",
   cashAmount: 25000000,
   files: [],
+  categoryAttributes: { device_type: "laptop" },
 };
 
 function fakeClient({ user = { id: "user-1" }, rpcResult = { data: "draft-1", error: null } } = {}) {
@@ -36,6 +37,8 @@ test("creates a draft through exactly one atomic RPC", async () => {
   assert.equal(calls[1][2].p_cash_direction, "owner_receives");
   assert.equal(calls[1][2].p_cash_amount_minor, 250000000);
   assert.equal(calls[1][2].p_category_slug, "digital");
+  assert.deepEqual(calls[1][2].p_category_attributes, { device_type: "laptop" });
+  assert.equal(calls[1][2].p_category_attributes_version, 1);
   assert.equal("p_owner_id" in calls[1][2], false);
   assert.equal("p_status" in calls[1][2], false);
 });
