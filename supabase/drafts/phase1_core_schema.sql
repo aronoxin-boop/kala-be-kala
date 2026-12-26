@@ -50,6 +50,8 @@ create table if not exists public.listings (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references public.profiles(id) on delete restrict,
   category_id bigint not null references public.categories(id) on delete restrict,
+  category_attributes jsonb not null default '{}'::jsonb
+    check (pg_catalog.jsonb_typeof(category_attributes) = 'object'),
   title text not null check (char_length(btrim(title)) between 5 and 100),
   offered_item text not null check (char_length(btrim(offered_item)) between 2 and 160),
   description text not null check (char_length(description) <= 3000),
