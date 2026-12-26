@@ -162,6 +162,30 @@ begin
  if s<>'accepted' then raise exception 'One completion confirmation must not close the trade'; end if;
 end $$;
 
+-- Simulate an invariant breach: completion must refuse to proceed with a missing lock.
+reset session authorization;
+delete from kala_private.swap_offer_listing_locks
+where offer_id=current_setting('test.offer_id')::uuid
+  and listing_id='44444444-4444-4444-8444-444444444444';
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
+do $
+begin
+  begin
+    perform public.complete_swap_offer(current_setting('test.offer_id')::uuid);
+    raise exception 'Completion unexpectedly succeeded with a missing active listing lock';
+  exception when sqlstate '23514' then null;
+  end;
+end $;
+reset session authorization;
+insert into kala_private.swap_offer_listing_locks(listing_id,offer_id,version_id)
+select '44444444-4444-4444-8444-444444444444'::uuid,
+       o.id,v.id
+from public.swap_offers o
+join public.swap_offer_versions v on v.offer_id=o.id and v.version_no=2
+where o.id=current_setting('test.offer_id')::uuid;
+
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
