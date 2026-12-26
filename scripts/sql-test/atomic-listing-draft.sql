@@ -42,7 +42,8 @@ select public.create_listing_draft(
   'توضیحات تکمیلی درباره موقعیت و شرایط زمین.',
   array['خودرو سواری','تجهیزات کشاورزی'],
   'owner_receives',
-  250000000
+  250000000,
+  '{"property_type":"farm","land_area_m2":10000}'::jsonb
 ) as a_listing_id \gset
 select set_config('test.a_listing_id', :'a_listing_id', false);
 
@@ -53,8 +54,9 @@ declare
   v_status text;
   v_offered text;
   v_cash bigint;
+  v_attributes jsonb;
 begin
-  select owner_id, status, offered_item into v_owner, v_status, v_offered
+  select owner_id, status, offered_item, category_attributes into v_owner, v_status, v_offered, v_attributes
   from public.listings where id = current_setting('test.a_listing_id')::uuid;
   if v_owner <> 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
      or v_status <> 'draft'
@@ -67,6 +69,9 @@ begin
   select amount_minor into v_cash from public.listing_cash_terms
   where listing_id = current_setting('test.a_listing_id')::uuid and direction='owner_receives';
   if v_cash <> 250000000 then raise exception 'Cash terms were not persisted'; end if;
+  if v_attributes <> '{"property_type":"farm","land_area_m2":10000}'::jsonb then
+    raise exception 'Category attributes were not persisted';
+  end if;
 end $$;
 
 -- Direct INSERT is blocked even for the owner.
