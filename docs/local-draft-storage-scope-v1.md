@@ -10,6 +10,7 @@
 - Only allowlisted fields are saved; authentication/session fields are not persisted.
 - Media filenames, MIME labels, modification timestamps, declared byte sizes, and stored Blob sizes are checked again during restore; a size mismatch invalidates the draft rather than restoring a misleading file.
 - Restored media IDs must be positive and unique. Media entries remain capped at eight files and 50 MiB per source/prepared file.
+- Combined source plus prepared media stored in one draft is capped at 240 MiB to reduce browser-quota exhaustion risk; each individual file remains capped at 50 MiB.
 - The record expiry is checked against its save timestamp as well as the current time, so a locally modified record cannot extend its lifetime beyond the seven-day policy.
 
 ## Integration status and limitation
@@ -20,4 +21,4 @@ The local draft remains browser-local IndexedDB data, is not encrypted by this f
 
 ## Verification
 
-Tests in `tests/local-draft-store.test.mjs` cover scope-key separation, invalid scope rejection, field-size/count bounds, dynamic scope changes, a session switch while an asynchronous save is pending, and rejection of tampered media metadata/IDs. They are authored but must pass the repository CI before being treated as verified. No live Supabase, public deployment, or `main` branch change was made.
+Tests in `tests/local-draft-store.test.mjs` cover scope-key separation, invalid scope rejection, field-size/count bounds, dynamic scope changes, a session switch while an asynchronous save is pending, rejection of tampered media metadata/IDs and expiry, and the combined source/prepared-media storage cap. They are authored but must pass the repository CI before being treated as verified. No live Supabase, public deployment, or `main` branch change was made.
