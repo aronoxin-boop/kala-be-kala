@@ -288,7 +288,6 @@ assert.match(barterOffers, /unique \(version_id, listing_id\)/i, 'A listing may 
 assert.match(barterOffers, /target listing must remain on recipient side/i, 'Target listing must remain on recipient side');
 assert.match(barterOffers, /Both sides must contribute at least one listing/i, 'Both parties must contribute assets');
 assert.match(barterOffers, /coalesce\(p_cash->>'payer_side',''\) not in \('proposer','recipient'\)/i, 'Cash terms must reject a missing payer side under SQL NULL semantics');
-assert.match(barterOfferTest, /Cash terms without payer_side were unexpectedly accepted/i, 'SQL test must reject cash terms with a missing payer side');
 assert.match(barterOffers, /swap_offer_acceptances[\s\S]*?primary key \(version_id, user_id\)/i, 'Acceptance must be unique per party and version');
 assert.match(barterOffers, /insert into kala_private[.]swap_offer_listing_locks/i, 'Final acceptance must reserve all listings atomically');
 assert.match(barterOffers, /update public[.]listings set status='reserved'/i, 'Final acceptance must reserve source listings');
@@ -299,6 +298,7 @@ assert.doesNotMatch(barterOffers, /grant (insert|update|delete|all) on table pub
 assert.equal((barterOffers.match(/^commit;$/gim) ?? []).length, 1, 'Barter offer draft must contain one transaction commit');
 
 const barterOfferTest = readFileSync(new URL('scripts/sql-test/barter-offer-engine.sql', root), 'utf8');
+assert.match(barterOfferTest, /Cash terms without payer_side were unexpectedly accepted/i, 'SQL test must reject cash terms with a missing payer side');
 assert.match(barterOffers, /swap_offer_completions/i, 'Bilateral completion confirmations must be persisted');
 assert.match(barterOffers, /create policy swap_completions_party_read/i, 'Completion confirmations must be party-readable only');
 assert.match(barterOffers, /grant select \(version_id, user_id, confirmed_at\)[\s\S]*on public[.]swap_offer_completions to authenticated/i, 'Participants must be able to read bilateral completion confirmations');
