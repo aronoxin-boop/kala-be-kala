@@ -2,67 +2,60 @@
 
 Date: 2026-12-26
 Branch: `architecture/blueprint-v1`
-Status: implementation contract; no live deployment or Supabase mutation.
+Status: implementation contract and source review; no live deployment or Supabase mutation.
 
-## Current frontend state (verified)
+## Current frontend state (verified at branch head a8a1c880)
 
-The current `index.html` form is preview-only:
-- It validates and serializes the listing form.
-- It prepares media in the browser and keeps prepared files in an in-memory queue.
-- It displays the explicit message that prepared files are not uploaded to the server.
-- On submit it builds a preview and says the information has not been saved or published.
+The currently served `index.html` form remains preview-only:
+- It validates and serializes listing fields.
+- It prepares media in the browser and maintains a local in-memory queue.
+- It may persist a local-only draft in IndexedDB.
+- On submit it renders a local preview and explicitly states that data has not been saved or published.
+- It does not instantiate the authenticated listing workflow or upload media to the server.
 
-There is no listing-create service in `src/services` in the reviewed branch, and the submit handler does not call a listing insert, upload reservation, Storage upload, or media finalization function. Therefore, the existing Edge Functions must not be wired to the form in isolation: the listing parent row and its draft ownership lifecycle must exist first.
+## Existing client-side workflow modules (implemented, not connected to the served form)
+
+The repository now contains the following tested building blocks:
+- `src/services/listing-drafts.js`: creates an unpublished UUID listing draft through one atomic RPC; verifies a permanent authenticated user; rejects media in the draft payload.
+- `src/services/listing-media.js`: reservation → private Storage upload → server finalization, owner-scoped draft progress, signed delivery URL requests, and authenticated deletion.
+- `src/app/listing-submission-controller.js`: creates one draft, uploads media only after receiving its server-generated UUID, supports partial-failure retry and draft progress recovery.
+- `src/app/listing-form-submission.js`: serializes the form and forwards it to the submission controller.
+- `src/app/listing-form-workflow.js`: dependency-injected composition root for Auth, draft creation, media service, controller, and accessible UI state handling.
+- `src/app/listing-workflow-view.js` and `src/app/listing-workflow-state-handler.js`: safe fixed-message presentation, accessible busy/error states, and retry UI.
+- Unit and mocked integration tests cover the service/controller composition, validation, permanent-auth requirement, draft RPC payload, media retry, and workflow UI.
+
+These tests use mocked Supabase clients. They do not prove that the real Supabase project has the required schema, RPC, RLS policies, private bucket, secrets, or deployed Edge Function versions.
 
 ## Supported server contract
 
-The reviewed server-side listing media flow uses:
+The reviewed listing-media flow expects:
 - Private Storage bucket: `listing-media`.
-- Edge Function: `reserve-listing-media-upload`.
-- Storage object upload under the server-returned path.
-- Edge Function: `finalize-listing-media`.
-- A draft parent row in `listings` owned by the authenticated user.
+- Edge Functions: `reserve-listing-media-upload`, `finalize-listing-media`, `get-listing-media-urls`, and `delete-listing-media`.
+- A draft parent row in `listings`, owned by the authenticated user.
 - Media metadata rows in `listing_media`, with server-controlled status and sort order.
 
-The server allowlist is deliberately limited to:
-- Images: `image/jpeg`, `image/png`, `image/webp`.
-- Videos: `video/mp4`, `video/webm`.
-- Maximum 50 MiB per file; maximum 8 media entries per listing; aggregate quota is enforced by reservation RPCs.
+Canonical server upload types are JPEG, PNG, WebP, MP4, and WebM. Maximum 50 MiB per file and 8 media entries per listing. The browser's broader source-format recognition is not an upload promise: HEIC/HEIF, AVIF, TIFF, DNG, MOV, M4V, and 3GP must be normalized to an accepted format or rejected before upload. Do not rename an unsupported video container to MP4.
 
-The browser's broader signature recognition is not an upload promise. Formats such as HEIC/HEIF, AVIF, TIFF, DNG, MOV, M4V, and 3GP must be converted to a supported format or rejected before upload. Do not silently pass a format that the server rejects.
+## Required sequence when staging is authorized
 
-## Required frontend sequence
+1. Authenticate and verify a permanent user with `auth.getUser()`.
+2. Create an unpublished draft using the atomic RPC; never accept owner identity from the browser.
+3. Reserve each media item using the server-generated listing UUID.
+4. Upload to the private bucket using the exact server-returned path and `upsert: false`.
+5. Finalize each item; a Storage upload without successful finalization is not ready media.
+6. Reconcile per-file state and allow safe retry without creating a duplicate draft.
+7. Keep the listing unpublished until a separate server-authorized publication/moderation action atomically verifies ownership, draft state, and media readiness.
+8. Deliver public media only through the approved delivery function and short-lived signed URLs.
 
-1. **Authenticate.** Obtain the current Supabase session. If no valid user session exists, stop before creating a draft or reserving storage. The browser must never send a client-chosen owner UUID.
-2. **Create or reuse a draft listing.** Persist validated listing fields in a draft row. Obtain its canonical UUID from the database response. The database must derive `owner_id` from the authenticated identity or enforce it with RLS; never trust an owner ID from the form.
-3. **Reserve each media item.** Call `reserve-listing-media-upload` with the draft listing UUID and the prepared file's declared MIME type and byte size. The Edge Function validates the JWT and derives the owner and storage path. Do not construct storage paths in the browser.
-4. **Upload to private Storage.** Use the authenticated Supabase client and the exact returned path in `listing-media`. Do not use a public bucket, a service-role key, an arbitrary path, or client overwrite/upsert. Keep the reservation response and upload result associated with the same queue item.
-5. **Finalize each item.** Call `finalize-listing-media` with listing UUID, exact returned path, and stable sort order. The server independently checks owner, draft state, path, object existence, byte size, MIME metadata, and file header before creating ready metadata.
-6. **Reconcile state.** Mark the queue item uploaded only after finalization returns success. A successful Storage upload without successful finalization is an orphan/pending item, not a ready media item. Show a safe retry/removal action and let the cleanup worker reconcile abandoned reservations.
-7. **Publish only when ready.** Keep the listing in draft state until all intended media items are finalized and all listing fields pass validation. Publish through a separate authenticated server/database operation that rechecks ownership, draft status, moderation requirements, and media readiness atomically.
-8. **Deliver media.** Read media only through the approved delivery function and short-lived signed URLs after the listing becomes publicly visible. Never render a raw Storage path as a public URL.
+## Release blockers
 
-## Failure and retry rules
+1. Re-check the target Supabase project's actual Auth provider, allowed origins, schema/RPC definitions, RLS, private bucket, MIME/size limits, and deployed Edge Function versions. Existing audit notes are historical and must not be treated as live verification.
+2. Run the migrations and end-to-end checks in an isolated staging Supabase project. Draft SQL in this repository is not proof of installation.
+3. Complete the media quarantine/sanitization policy. The current finalizer's signature preflight does not constitute full decode, malware scanning, or video transcoding.
+4. Add browser-level tests for sign-in/out during upload, refresh/recovery, cancellation, duplicate submit, partial upload failure, cross-account isolation, signed URL access, and publication races.
+5. Connect the served HTML form only after staging acceptance. Preserve the current local preview and never claim that a draft is published.
+6. Request explicit approval before applying migrations, configuring buckets/secrets, deploying Edge Functions, or enabling writes against the production project.
 
-- A reservation failure must not trigger a Storage upload.
-- A Storage upload failure leaves the item retryable only if the reservation remains valid; otherwise obtain a fresh reservation.
-- A finalization failure must never be shown as success. Do not blindly upload again to the same path or use upsert; inspect/reconcile the reservation and object state first.
-- If the user removes a queued item, prevent any later async completion from re-adding it to the UI.
-- If the user abandons the draft, keep it private and let a server-owned cleanup/expiry process remove unused objects and reservations.
-- Use bounded concurrency (prefer the existing serial media task queue initially) and surface per-file outcomes. Do not upload all eight large files concurrently by default.
-- Never put access tokens, signed URLs, private object paths, or raw server errors in local draft persistence or analytics.
-- Do not persist a "published" state in browser storage; reload canonical state from the server.
+## Explicit non-claims
 
-## Required implementation prerequisites
-
-Before wiring the form submit:
-- Implement and test a `listings` draft-creation service and its RLS/SQL contract.
-- Verify that the exact reservation and finalization Edge Function names, request fields, response shapes, and Storage policies agree across the client, functions, and SQL drafts.
-- Add a dedicated media upload service with injected Supabase client and deterministic tests for reservation, upload, finalization, cancellation, retry, and partial failure.
-- Add integration tests for user A versus user B, expired reservations, quota races, duplicate finalize, missing object, MIME mismatch, and publish-with-pending-media.
-- Add a publish operation that atomically verifies all media metadata is ready.
-- Align browser format preparation with the server allowlist and test real File/Blob inputs.
-
-## Release boundary
-
-This document does not claim that listing creation, upload, finalization, or publishing currently works end-to-end. The current UI remains a local preview workflow until the prerequisites above are implemented and tested. No production Supabase state was read or changed as part of this repository review.
+No live listing was created, no media was uploaded to Supabase, no live Storage bucket or deployed Edge Function was verified, no listing was published, and no browser/device end-to-end test was run as part of this source review. The currently served HTML form remains preview-only.
