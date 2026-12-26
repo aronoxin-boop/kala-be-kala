@@ -10,6 +10,7 @@ function element() {
     textContent: "",
     attributes,
     setAttribute(name, value) { attributes[name] = value; },
+    addEventListener(name, callback) { this[`on${name}`] = callback; },
   };
 }
 
@@ -20,6 +21,7 @@ test("renders each controller state and forwards only the safe view model", () =
   const observed = [];
   const handle = createListingWorkflowStateHandler({
     submitButton, statusElement, retryButton,
+    onRetry() {},
     onState: view => observed.push(view),
   });
 
@@ -55,6 +57,7 @@ test("retry control is exposed only for partial media failure", () => {
     submitButton: element(),
     statusElement: element(),
     retryButton,
+    onRetry() {},
   });
 
   handle({ status: "media-pending", uploadedCount: 1, remainingCount: 2 });
@@ -71,4 +74,27 @@ test("requires injected UI nodes and validates observer", () => {
   assert.throws(() => createListingWorkflowStateHandler({
     submitButton: element(), statusElement: element(), onState: true,
   }), /function/);
+});
+
+
+test("retry button invokes the injected retry action", async () => {
+  let retries = 0;
+  const retryButton = element();
+  createListingWorkflowStateHandler({
+    submitButton: element(),
+    statusElement: element(),
+    retryButton,
+    onRetry() { retries += 1; },
+  });
+  retryButton.onclick();
+  await Promise.resolve();
+  assert.equal(retries, 1);
+});
+
+test("does not expose a retry button without a retry action", () => {
+  assert.throws(() => createListingWorkflowStateHandler({
+    submitButton: element(),
+    statusElement: element(),
+    retryButton: element(),
+  }), /retry callback/);
 });
