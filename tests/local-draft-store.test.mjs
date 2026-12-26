@@ -6,6 +6,7 @@ import {
   restoreLocalDraftRecord,
   restoreLocalDraftMediaQueue,
   LOCAL_DRAFT_TTL_MS,
+  LOCAL_DRAFT_MAX_TOTAL_BYTES,
   getLocalDraftStorageKey,
 } from "../src/features/listings/local-draft-store.js";
 
@@ -146,6 +147,33 @@ test("normalizes interrupted media processing and never marks missing prepared f
   ]), /Invalid local draft media queue item/);
 });
 
+
+
+test("enforces a combined source and prepared-media storage limit", () => {
+  const sizedFile = size => ({
+    name: "large.bin",
+    type: "application/octet-stream",
+    lastModified: 1,
+    size,
+    slice: () => ({ size }),
+  });
+  const oversized = sizedFile(50 * 1024 * 1024);
+  const items = Array.from({ length: 3 }, (_, index) => ({
+    id: index + 1,
+    status: "ready",
+    source: oversized,
+    preparedFile: oversized,
+  }));
+  assert.equal(LOCAL_DRAFT_MAX_TOTAL_BYTES, 240 * 1024 * 1024);
+  assert.throws(() => createLocalDraftRecord({
+    fields: {},
+    media: items,
+  }), /total storage limit/);
+  assert.throws(() => restoreLocalDraftMediaQueue(items.map(item => ({
+    ...item,
+    source: oversized,
+  }))), /total storage limit/);
+});
 
 test("local draft storage keys are isolated by validated account scope", () => {
   assert.equal(getLocalDraftStorageKey("anonymous"), "active:anonymous");
