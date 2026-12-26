@@ -13,6 +13,9 @@ on:
       - 'tests/listing-submission-integration.test.mjs'
       - 'src/services/listing-drafts.js'
       - 'tests/listing-media-service.test.mjs'
+      - 'scripts/check-supabase-drafts.mjs'
+      - 'scripts/sql-test/**'
+      - 'supabase/drafts/**'
       - 'tests/**'
       - 'supabase/functions/finalize-ad-media/**'
       - 'supabase/functions/finalize-listing-media/**'
@@ -36,6 +39,9 @@ on:
       - 'tests/listing-submission-integration.test.mjs'
       - 'src/services/listing-drafts.js'
       - 'tests/listing-media-service.test.mjs'
+      - 'scripts/check-supabase-drafts.mjs'
+      - 'scripts/sql-test/**'
+      - 'supabase/drafts/**'
       - 'tests/**'
       - 'supabase/functions/finalize-ad-media/**'
       - 'supabase/functions/finalize-listing-media/**'
@@ -60,6 +66,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check media Edge Functions
         run: deno check supabase/functions/finalize-ad-media/index.ts supabase/functions/finalize-listing-media/index.ts supabase/functions/get-listing-media-urls/index.ts supabase/functions/delete-listing-media/index.ts supabase/functions/cleanup-listing-media-orphans/index.ts supabase/functions/reserve-ad-media-upload/index.ts supabase/functions/reserve-listing-media-upload/index.ts supabase/functions/get-ad-media-urls/index.ts supabase/functions/delete-ad-media/index.ts supabase/functions/cleanup-ad-media-orphans/index.ts
+      - name: Check Supabase SQL draft contracts
+        run: node scripts/check-supabase-drafts.mjs
       - name: Run JavaScript service tests
         run: npm test
       - name: Run media validation, reservation and delivery tests
