@@ -36,7 +36,7 @@
 ## ۳. تصمیم v1
 
 برای نسخه اول، **JSONB محدودشده و نسخه‌بندی‌شده روی public.listings** انتخاب می‌شود؛ با این شروط:
-1. ستون `category_attributes jsonb not null default '{}'` و ستون `category_attributes_version smallint not null default 1`.
+1. ستون `category_attributes jsonb not null default '{}'` و ستون `category_attributes_version smallint not null default 1`؛ مقدار نسخه باید مثبت باشد و RPC فعلاً فقط نسخه 1 را می‌پذیرد.
 2. یک CHECK ساده و قطعی تضمین کند مقدار top-level حتماً JSON object باشد، نه array/string/number/null.
 3. فقط RPC اتمیک مجاز به نوشتن باشد؛ مجوز مستقیم client برای این ستون داده نشود.
 4. RPC سمت سرور category slug، کلیدهای مجاز، نوع مقدار، طول رشته، min/max عدد و مقادیر enum را با همان کاتالوگ نسخه‌بندی‌شده اعتبارسنجی کند.
@@ -56,11 +56,11 @@
 
 ## ۵. قرارداد RPC موردنیاز
 
-تابع draft اتمیک فعلی باید یک پارامتر `p_category_attributes jsonb` دریافت کند و در یک تراکنش:
+تابع draft اتمیک فعلی باید پارامترهای `p_category_attributes jsonb` و `p_category_attributes_version smallint` را دریافت کند و در یک تراکنش:
 1. کاربر احراز هویت‌شده را از `auth.uid()` بگیرد؛
 2. دسته فعال را resolve کند؛
-3. JSON object و نسخه را اعتبارسنجی کند؛
-4. کلیدها و مقادیر را بر اساس slug و کاتالوگ مجاز بررسی کند؛
+3. JSON object و نسخه را اعتبارسنجی کند و فقط نسخه پشتیبانی‌شده 1 را بپذیرد؛
+4. کلیدها و مقادیر را بر اساس slug و کاتالوگ مجاز بررسی و متن‌ها را در مرز سرور trim و نرمال‌سازی کند؛
 5. listing draft، wants، cash terms و category attributes را اتمیک ذخیره کند؛
 6. فقط UUID پیش‌نویس را برگرداند.
 
