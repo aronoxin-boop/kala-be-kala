@@ -46,6 +46,7 @@ OFFER_IDS=$("${DB[@]}" -qAt <<SQL
 \set QUIET 1
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','$A_USER',false) as jwt \gset
+select set_config('request.jwt.claims','{"sub":"$A_USER","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
  '$TARGET',null,
  '[{"listing_id":"$ASSET_ONE","giver":"proposer"},{"listing_id":"$TARGET","giver":"recipient"}]'::jsonb,
@@ -71,6 +72,7 @@ fi
 "${DB[@]}" <<SQL
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','$A_USER',false);
+select set_config('request.jwt.claims','{"sub":"$A_USER","role":"authenticated","is_anonymous":false}',false);
 select public.accept_swap_offer('$OFFER_ONE'::uuid);
 select public.accept_swap_offer('$OFFER_TWO'::uuid);
 reset session authorization;
@@ -80,6 +82,7 @@ SQL
 "${DB[@]}" >/tmp/barter-race-one.log 2>&1 <<SQL &
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','$B_USER',false);
+select set_config('request.jwt.claims','{"sub":"$B_USER","role":"authenticated","is_anonymous":false}',false);
 select public.accept_swap_offer('$OFFER_ONE'::uuid);
 SQL
 PID_ONE=$!
@@ -87,6 +90,7 @@ sleep 0.15
 "${DB[@]}" >/tmp/barter-race-two.log 2>&1 <<SQL &
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','$B_USER',false);
+select set_config('request.jwt.claims','{"sub":"$B_USER","role":"authenticated","is_anonymous":false}',false);
 select public.accept_swap_offer('$OFFER_TWO'::uuid);
 SQL
 PID_TWO=$!
