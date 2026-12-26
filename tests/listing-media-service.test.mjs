@@ -7,7 +7,7 @@ const listingId = "22222222-2222-4222-8222-222222222222";
 const reservationId = "33333333-3333-4333-8333-333333333333";
 const fileId = "44444444-4444-4444-8444-444444444444";
 const mediaId = "55555555-5555-4555-8555-555555555555";
-const file = (type = "image/jpeg") => new Blob(["1234567890"], { type });
+const file = (type = "image/jpeg") => new File(["1234567890"], "photo.jpg", { type });
 
 function makeClient({ reserve, upload, finalize, delivery, remove, user = { id: userId, is_anonymous: false }, listing = { id: listingId, owner_id: userId, status: "draft", deleted_at: null, expires_at: null }, media = [] } = {}) {
   const calls = [];
