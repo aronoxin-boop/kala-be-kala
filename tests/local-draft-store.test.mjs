@@ -5,6 +5,7 @@ import {
   restoreLocalDraftRecord,
   restoreLocalDraftMediaQueue,
   LOCAL_DRAFT_TTL_MS,
+  getLocalDraftStorageKey,
 } from "../src/features/listings/local-draft-store.js";
 
 class FakeFile extends Blob {
@@ -142,4 +143,41 @@ test("normalizes interrupted media processing and never marks missing prepared f
     { id: 7, source, status: "queued" },
     { id: 7, source, status: "queued" },
   ]), /Invalid local draft media queue item/);
+});
+
+
+test("local draft storage keys are isolated by validated account scope", () => {
+  assert.equal(getLocalDraftStorageKey("anonymous"), "active:anonymous");
+  assert.equal(getLocalDraftStorageKey("user-123"), "active:user-123");
+  assert.notEqual(getLocalDraftStorageKey("user-123"), getLocalDraftStorageKey("user-456"));
+  assert.throws(() => getLocalDraftStorageKey("../shared"), /valid local draft storage scope/);
+  assert.throws(() => getLocalDraftStorageKey(""), /valid local draft storage scope/);
+});
+
+test("bounds locally saved text and category attributes before persistence", () => {
+  const record = createLocalDraftRecord({
+    fields: {
+      title: "t".repeat(150),
+      category: "c".repeat(100),
+      province: "p".repeat(100),
+      city: "x".repeat(100),
+      offeredItem: "o".repeat(200),
+      wants: Array.from({ length: 8 }, () => "w".repeat(200)),
+      description: "d".repeat(4000),
+      categoryAttributes: Object.fromEntries(
+        Array.from({ length: 45 }, (_, index) => [`field_${index}`, "a".repeat(200)]),
+      ),
+    },
+  }, 1000);
+
+  assert.equal(record.fields.title.length, 100);
+  assert.equal(record.fields.category.length, 80);
+  assert.equal(record.fields.province.length, 60);
+  assert.equal(record.fields.city.length, 60);
+  assert.equal(record.fields.offeredItem.length, 160);
+  assert.equal(record.fields.wants.length, 5);
+  assert.equal(record.fields.wants[0].length, 160);
+  assert.equal(record.fields.description.length, 3000);
+  assert.equal(Object.keys(record.fields.categoryAttributes).length, 40);
+  assert.equal(record.fields.categoryAttributes.field_0.length, 160);
 });
