@@ -54,6 +54,7 @@ end $$;
 -- A creates a two-sided offer with explicit cash direction.
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
  '55555555-5555-4555-8555-555555555555',
  null,
@@ -86,6 +87,7 @@ end $$;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
 
 -- B counteroffers with an additional asset; version 1 remains immutable.
 select public.submit_swap_offer(
@@ -112,6 +114,7 @@ end $$;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.accept_swap_offer(current_setting('test.offer_id')::uuid) as first_accept;
 reset session authorization;
 do $$
@@ -127,6 +130,7 @@ end $$;
 -- B's acceptance completes the agreement and atomically reserves all three assets.
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
 select public.accept_swap_offer(current_setting('test.offer_id')::uuid) as second_accept;
 reset session authorization;
 do $$
@@ -148,6 +152,7 @@ end $$;
 -- Completion requires both independent confirmations; only the second closes it.
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.complete_swap_offer(current_setting('test.offer_id')::uuid);
 reset session authorization;
 do $$
@@ -159,6 +164,7 @@ end $$;
 
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
 select public.complete_swap_offer(current_setting('test.offer_id')::uuid);
 reset session authorization;
 do $$
@@ -185,6 +191,7 @@ end $$;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
  '88888888-8888-4888-8888-888888888888',null,
  '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
@@ -195,6 +202,7 @@ select set_config('test.withdraw_offer_id', :'offer_id', false);
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
 do $$
 begin
   begin
@@ -206,6 +214,7 @@ end $$;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.withdraw_swap_offer(current_setting('test.withdraw_offer_id')::uuid);
 reset session authorization;
 do $$
@@ -222,6 +231,7 @@ end $$;
 -- Only the non-creator party may reject the current open version.
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
  '88888888-8888-4888-8888-888888888888',null,
  '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
@@ -232,6 +242,7 @@ select set_config('test.reject_offer_id', :'offer_id', false);
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
 select public.reject_swap_offer(current_setting('test.reject_offer_id')::uuid);
 reset session authorization;
 do $$
@@ -249,6 +260,7 @@ end $$;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
  '88888888-8888-4888-8888-888888888888',null,
  '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
@@ -260,6 +272,7 @@ select public.accept_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
 select public.accept_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
@@ -280,6 +293,7 @@ begin
 end $$;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.cancel_swap_offer(current_setting('test.cancel_offer_id')::uuid);
 reset session authorization;
 do $$
@@ -302,6 +316,7 @@ end $$;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
  '88888888-8888-4888-8888-888888888888',null,
  '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
@@ -316,6 +331,7 @@ update public.swap_offer_versions set response_expires_at=pg_catalog.now()-inter
 where offer_id=current_setting('test.expire_offer_id')::uuid;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.expire_swap_offer(current_setting('test.expire_offer_id')::uuid);
 select public.expire_swap_offer(current_setting('test.expire_offer_id')::uuid);
 reset session authorization;
@@ -335,6 +351,7 @@ end $$;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+select set_config('request.jwt.claims','{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":false}',false);
 do $$
 declare n integer;
 begin
@@ -356,6 +373,7 @@ reset session authorization;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select set_config('request.jwt.claims',
  '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
@@ -368,6 +386,7 @@ select set_config('test.anonymous_offer_id', :'offer_id', false);
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+select set_config('request.jwt.claims','{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":false}',false);
 select set_config('request.jwt.claims',
  '{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":true}',false);
 do $anon$
