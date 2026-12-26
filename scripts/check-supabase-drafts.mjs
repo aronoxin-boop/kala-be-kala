@@ -367,7 +367,8 @@ assert.match(listingMediaStorage, /create or replace function kala_private[.]can
 assert.match(listingMediaStorage, /security definer[\s\S]*?set search_path = ''/i, 'The reservation helper must use a pinned empty search_path');
 assert.match(listingMediaStorage, /auth[.]jwt\(\) ->> 'is_anonymous' is distinct from 'false'/i, 'Storage upload helper must reject anonymous Auth users');
 assert.match(listingMediaStorage, /r[.]state = 'reserved'[\s\S]*?r[.]expires_at > pg_catalog[.]clock_timestamp\(\)/i, 'Storage upload helper must require an unexpired reservation');
-assert.match(listingMediaStorage, /public[.]can_upload_listing_media\(name\)/i, 'Storage INSERT policy must bind uploads to a live reservation');
+assert.match(listingMediaStorage, /kala_private[.]can_upload_listing_media\(name\)/i, 'Storage INSERT policy must bind uploads to a live reservation through the private helper');
+assert.doesNotMatch(listingMediaStorage, /public[.]can_upload_listing_media/i, 'Storage reservation helper must not be exposed in the public schema');
 assert.match(listingMediaStorage, /auth[.]jwt\(\) ->> 'is_anonymous'\) = 'false'/i, 'Storage owner reads must reject anonymous Auth sessions');
 assert.match(listingMediaStorageTest, /unexpectedly uploaded without a reservation/i, 'Storage integration test must reject uploads without reservations');
 assert.match(listingMediaStorageTest, /unexpectedly used an expired media reservation/i, 'Storage integration test must reject expired reservations');
