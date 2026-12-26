@@ -17,7 +17,7 @@ const input = {
   description: "توضیحات",
   cashDirection: "none",
   cashAmount: null,
-  files: [new Blob(["image-a"], { type: "image/jpeg" }), new Blob(["image-b"], { type: "image/jpeg" })],
+  files: [new File(["image-a"], "image-a.jpg", { type: "image/jpeg" }), new File(["image-b"], "image-b.jpg", { type: "image/jpeg" })],
 };
 
 test("creates one UUID draft then uploads media in sequence", async () => {
@@ -413,9 +413,13 @@ test("does not reset while media upload is in flight", async () => {
   });
 
   const submission = controller.submit(input);
-  while (controller.getState().savedDraftId !== draftId) {
+  for (let attempts = 0;
+    controller.getState().savedDraftId !== draftId && attempts < 100;
+    attempts += 1) {
     await new Promise(resolve => setImmediate(resolve));
   }
+  assert.equal(controller.getState().savedDraftId, draftId,
+    "submission must reach the media-upload phase before this test continues");
   assert.equal(controller.getState().pending, true);
   assert.equal(controller.reset(), false);
   assert.equal(controller.getState().savedDraftId, draftId);
