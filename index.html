@@ -248,7 +248,7 @@ textarea {
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
-    let mediaUrls=[];
+    const mediaPreviewUrls=new Map();
     let mediaQueue=[];
     let mediaQueueSequence=0;
     const enqueueMediaPreparation=createSerialTaskQueue();
@@ -415,12 +415,35 @@ textarea {
     const mediaField=document.getElementById('mediaFiles');
     const mediaPreview=document.getElementById('mediaPreview');
     const MEDIA_QUEUE_LIMIT=8;
-    function revokeMediaUrls(){
-      mediaPreview.querySelectorAll('video').forEach(video=>{
-        try{video.pause();video.removeAttribute('src');video.load();}catch{}
+    function releaseMediaPreview(id){
+      const key=String(id);
+      const record=mediaPreviewUrls.get(key);
+      if(!record)return;
+      mediaPreview.querySelectorAll('[data-media-preview-id="'+key+'"]').forEach(media=>{
+        if(media.tagName==='VIDEO'){
+          try{media.pause();media.removeAttribute('src');media.load();}catch{}
+        }else media.removeAttribute('src');
       });
-      mediaPreview.querySelectorAll('img').forEach(image=>image.removeAttribute('src'));
-      mediaUrls.forEach(URL.revokeObjectURL);mediaUrls=[];
+      URL.revokeObjectURL(record.url);
+      mediaPreviewUrls.delete(key);
+    }
+    function getMediaPreviewUrl(entry){
+      const key=String(entry.id);
+      const existing=mediaPreviewUrls.get(key);
+      if(existing?.file===entry.preparedFile)return existing.url;
+      if(existing)releaseMediaPreview(entry.id);
+      const url=URL.createObjectURL(entry.preparedFile);
+      mediaPreviewUrls.set(key,{file:entry.preparedFile,url});
+      return url;
+    }
+    function releaseStaleMediaPreviews(){
+      for(const [key,record] of mediaPreviewUrls){
+        const entry=mediaQueue.find(item=>String(item.id)===key);
+        if(!entry||entry.preparedFile!==record.file)releaseMediaPreview(key);
+      }
+    }
+    function revokeMediaUrls(){
+      for(const key of [...mediaPreviewUrls.keys()])releaseMediaPreview(key);
     }
     function setMediaValidity(){
       const pending=mediaQueue.some(item=>!item.preparedFile);
@@ -430,7 +453,7 @@ textarea {
       else mediaField.removeAttribute('aria-invalid');
     }
     function renderMediaQueue(){
-      revokeMediaUrls();
+      releaseStaleMediaPreviews();
       mediaPreview.replaceChildren();
       mediaPreview.setAttribute('role','status');
       mediaPreview.setAttribute('aria-live','polite');
@@ -440,8 +463,9 @@ textarea {
       mediaQueue.forEach((entry,index)=>{
         const item=document.createElement('div');item.className='media-item';
         if(entry.preparedFile){
-          const url=URL.createObjectURL(entry.preparedFile);mediaUrls.push(url);
+          const url=getMediaPreviewUrl(entry);
           const media=getMediaKind(entry.preparedFile)==='image'?document.createElement('img'):document.createElement('video');
+          media.dataset.mediaPreviewId=String(entry.id);
           media.src=url;
           if(media.tagName==='VIDEO'){media.controls=true;media.setAttribute('aria-label','پیش‌نمایش ویدئو: '+entry.source.name);}
           else media.alt='پیش‌نمایش تصویر: '+entry.source.name;
