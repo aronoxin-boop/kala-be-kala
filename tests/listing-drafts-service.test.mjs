@@ -15,7 +15,7 @@ const valid = {
   files: [],
 };
 
-function fakeClient({ user = { id: "user-1" }, rpcResult = { data: "draft-1", error: null } } = {}) {
+function fakeClient({ user = { id: "user-1", is_anonymous: false }, rpcResult = { data: "draft-1", error: null } } = {}) {
   const calls = [];
   return {
     calls,
@@ -46,6 +46,15 @@ test("rejects invalid input before any database call", async () => {
   const { client, calls } = fakeClient();
   await assert.rejects(() => createListingDraftService(client).createDraft({ ...valid, title: "bad" }), /معتبر نیست/);
   assert.equal(calls.length, 0);
+});
+
+test("rejects anonymous Auth user before the listing draft RPC", async () => {
+  const { client, calls } = fakeClient({ user: { id: "user-1", is_anonymous: true } });
+  await assert.rejects(
+    () => createListingDraftService(client).createDraft(valid),
+    /حساب دائمی/,
+  );
+  assert.deepEqual(calls.map(([name]) => name), ["getUser"]);
 });
 
 test("requires a verified signed-in user before RPC", async () => {
