@@ -27,6 +27,8 @@ const listingMediaDeliveryShared = readFileSync(new URL('supabase/functions/_sha
 const listingMediaDeliveryTest = readFileSync(new URL('supabase/functions/_shared/media-delivery.test.ts', root), 'utf8');
 const listingMediaReserveEdge = readFileSync(new URL('supabase/functions/reserve-listing-media-upload/index.ts', root), 'utf8');
 const listingMediaFinalizeEdge = readFileSync(new URL('supabase/functions/finalize-listing-media/index.ts', root), 'utf8');
+const listingImageSanitizer = readFileSync(new URL('supabase/functions/_shared/media-image-sanitizer.ts', root), 'utf8');
+const listingImageSanitizerTest = readFileSync(new URL('supabase/functions/_shared/media-image-sanitizer.test.ts', root), 'utf8');
 const listingMediaDeleteEdge = readFileSync(new URL('supabase/functions/delete-listing-media/index.ts', root), 'utf8');
 const listingMediaClient = readFileSync(new URL('src/services/listing-media.js', root), 'utf8');
 const listingMediaClientTest = readFileSync(new URL('tests/listing-media-service.test.mjs', root), 'utf8');
@@ -384,3 +386,10 @@ assert.match(listingDraftClientTest, /rejects anonymous Auth user before the lis
 for (const [label, edge] of [['reservation', listingMediaReserveEdge], ['finalization', listingMediaFinalizeEdge], ['deletion', listingMediaDeleteEdge]]) {
   assert.match(edge, /isPermanentAuthUser\(user\)/, `${label} endpoint must reject anonymous Auth users`);
 }
+assert.match(listingImageSanitizer, /ImageMagick[.]readCollection/i, 'Listing images must be fully decoded server-side');
+assert.match(listingImageSanitizer, /image[.]strip\(\)/i, 'Listing image sanitizer must remove metadata profiles');
+assert.match(listingImageSanitizer, /MAX_SANITIZER_DECODED_PIXELS/i, 'Listing image sanitizer must enforce decoded-pixel limits');
+assert.match(listingImageSanitizerTest, /removes a real GPS IFD/i, 'Production sanitizer tests must prove EXIF/GPS removal');
+assert.match(listingMediaFinalizeEdge, /sanitizeListingImage\(bytes\)/i, 'Listing media must be sanitized before finalization');
+assert.match(listingMediaFinalizeEdge, /video_processing_unavailable/i, 'Unprocessed video must fail closed instead of being published');
+assert.doesNotMatch(listingMediaFinalizeEdge, /inspectObjectHeader/i, 'A 16-byte header check must not be treated as media sanitization');
