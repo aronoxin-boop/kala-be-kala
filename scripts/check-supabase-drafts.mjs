@@ -162,6 +162,10 @@ assert.match(atomicListingRpc, /category_attributes/i, 'Category attributes must
 assert.match(atomicListingTest, /User B can read A private draft/i, 'Atomic listing tests must cover cross-user isolation');
 assert.match(atomicListingTest, /partial parent listing/i, 'Atomic listing tests must verify rollback after child failure');
 assert.match(atomicListingTest, /direct listing INSERT path/i, 'Atomic listing tests must verify direct INSERT revocation');
+assert.match(atomicListingTest, /Unknown category attribute unexpectedly accepted/i, 'SQL tests must reject unknown category attribute keys');
+assert.match(atomicListingTest, /Text value for numeric attribute unexpectedly accepted/i, 'SQL tests must reject incorrect attribute JSON types');
+assert.match(atomicListingTest, /Out-of-range year unexpectedly accepted/i, 'SQL tests must enforce numeric attribute bounds');
+assert.match(atomicListingTest, /Unknown select option unexpectedly accepted/i, 'SQL tests must enforce select option allowlists');
 assert.match(atomicListingTest, /execute \$ddl\$[\s\S]*?create or replace function public[.]test_fail_listing_want_insert/i, 'Rollback test trigger function must be created through dynamic SQL inside the DO block');
 assert.match(atomicListingTest, /execute 'create trigger test_fail_listing_want_insert/i, 'Rollback test trigger must be created through dynamic SQL');
 assert.match(atomicListingTest, /exception when sqlstate '75001'/i, 'Rollback test must catch only the deliberate child-trigger failure');
