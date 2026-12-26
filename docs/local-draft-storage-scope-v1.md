@@ -8,6 +8,9 @@
 - Scope strings are restricted to 1–128 ASCII letters, digits, dot, underscore, colon, and hyphen.
 - Saved listing text and category attributes are bounded before IndexedDB persistence: title 100, category 80, province/city 60, offered item 160, up to five wants of 160 each, description 3000, up to 40 primitive category attributes with keys up to 100 and values up to 160 characters.
 - Only allowlisted fields are saved; authentication/session fields are not persisted.
+- Media filenames, MIME labels, modification timestamps, declared byte sizes, and stored Blob sizes are checked again during restore; a size mismatch invalidates the draft rather than restoring a misleading file.
+- Restored media IDs must be positive and unique. Media entries remain capped at eight files and 50 MiB per source/prepared file.
+- The record expiry is checked against its save timestamp as well as the current time, so a locally modified record cannot extend its lifetime beyond the seven-day policy.
 
 ## Integration status and limitation
 
@@ -17,4 +20,4 @@ The local draft remains browser-local IndexedDB data, is not encrypted by this f
 
 ## Verification
 
-Tests in `tests/local-draft-store.test.mjs` cover scope-key separation, invalid scope rejection, field-size/count bounds, dynamic scope changes, and a session switch while an asynchronous save is pending. They are authored but must pass the repository CI before being treated as verified. No live Supabase, public deployment, or `main` branch change was made.
+Tests in `tests/local-draft-store.test.mjs` cover scope-key separation, invalid scope rejection, field-size/count bounds, dynamic scope changes, a session switch while an asynchronous save is pending, and rejection of tampered media metadata/IDs. They are authored but must pass the repository CI before being treated as verified. No live Supabase, public deployment, or `main` branch change was made.
