@@ -289,7 +289,7 @@ test("rejects duplicate or invalid media IDs in locally saved and restored recor
   }), null);
 });
 
-function makeFakeIndexedDB() {
+function makeFakeIndexedDB(options = {}) {
   const records = new Map();
   let openCount = 0;
   return {
@@ -316,7 +316,7 @@ function makeFakeIndexedDB() {
           close() {},
         };
         request.onsuccess?.();
-      });
+      }, delay);
       return request;
     },
   };
