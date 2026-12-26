@@ -10,6 +10,8 @@ alter table public.listings
   add column if not exists category_attributes_version smallint not null default 1
     check (category_attributes_version between 1 and 32767);
 
+grant select (category_attributes_version) on public.listings to anon, authenticated;
+
 alter table public.listings
   drop constraint if exists listings_title_check,
   drop constraint if exists listings_description_check,
