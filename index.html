@@ -745,7 +745,7 @@ textarea {
           document.getElementById('adFormSection').hidden=false;
           document.getElementById('draftPreview').hidden=true;
           refreshRemove();
-          localDraftStatus.textContent='پیش‌نویس و فایل‌ها بازیابی شدند؛ فایل‌های ناتمام با وضعیت ناموفق مشخص شده‌اند و می‌توانی آن‌ها را دوباره آماده‌سازی کنی.';
+          localDraftStatus.textContent='پیش‌نویس و فایل‌ها بازیابی شدند؛ برای فایل‌های ناموفق می‌توانی «تلاش مجدد» را بزنی. ویدئوهای نیازمند تبدیل تا فراهم‌شدن قابلیت تبدیل، قابل استفاده نیستند.';
         }finally{isRestoringLocalDraft=false;}
         const queued=mediaQueue.filter(item=>!item.preparedFile&&item.status==='queued');
         await Promise.all(queued.map(item=>scheduleMediaPreparation(item.id)));
