@@ -4,6 +4,7 @@ const SUPPORTED_IMAGE_EXTENSIONS = new Set([
 ]);
 const MAX_INPUT_BYTES = 50 * 1024 * 1024;
 const MAX_OUTPUT_DIMENSION = 3000;
+const MAX_DECODED_PIXELS = 16_000_000;
 const OUTPUT_QUALITY = 0.9;
 
 function extensionOf(file) {
@@ -63,8 +64,6 @@ export async function normalizeImageForUpload(file, options = {}) {
   }
 
   const extension = extensionOf(file);
-  const inputType = String(file.type ?? "").toLowerCase();
-
   if (!SUPPORTED_IMAGE_EXTENSIONS.has(extension)) {
     throw new Error("unsupported_image_format");
   }
@@ -94,7 +93,7 @@ export async function normalizeImageForUpload(file, options = {}) {
     const sourceHeight = Number(bitmap.height);
     if (!Number.isSafeInteger(sourceWidth) || !Number.isSafeInteger(sourceHeight) ||
         sourceWidth < 1 || sourceHeight < 1 ||
-        sourceWidth * sourceHeight > 50_000_000) {
+        sourceWidth * sourceHeight > MAX_DECODED_PIXELS) {
       throw new Error("image_dimensions_not_supported");
     }
 
@@ -168,6 +167,6 @@ export async function normalizeImageForUpload(file, options = {}) {
 export const IMAGE_NORMALIZATION_LIMITS = Object.freeze({
   maxInputBytes: MAX_INPUT_BYTES,
   maxOutputDimension: MAX_OUTPUT_DIMENSION,
-  maxDecodedPixels: 50_000_000,
+  maxDecodedPixels: MAX_DECODED_PIXELS,
   outputQuality: OUTPUT_QUALITY,
 });
