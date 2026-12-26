@@ -1,5 +1,6 @@
 import {
   isCanonicalListingMediaPath,
+  isPermanentAuthUser,
   isJsonContentType,
   isListingPubliclyVisible,
   MAX_MEDIA_IDS_PER_REQUEST,
@@ -14,6 +15,24 @@ function assert(condition: unknown, message: string): asserts condition {
 
 const idA = "11111111-1111-4111-8111-111111111111";
 const idB = "22222222-2222-4222-8222-222222222222";
+
+Deno.test("accepts only verified permanent Auth users for owner media actions", () => {
+  assert(isPermanentAuthUser({
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    is_anonymous: false,
+  }), "permanent Auth user should be accepted");
+  assert(!isPermanentAuthUser({
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    is_anonymous: true,
+  }), "anonymous Auth user must be rejected");
+  assert(!isPermanentAuthUser({
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  }), "missing anonymous claim must fail closed");
+  assert(!isPermanentAuthUser({
+    id: "not-a-uuid",
+    is_anonymous: false,
+  }), "malformed user identity must be rejected");
+});
 
 Deno.test("accepts one to eight unique media UUIDs and normalizes case", () => {
   const result = parseMediaDeliveryRequest({ adId: "42", mediaIds: [idA.toUpperCase()] });
