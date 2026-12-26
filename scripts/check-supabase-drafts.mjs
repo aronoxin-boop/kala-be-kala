@@ -363,7 +363,7 @@ assert.match(reportClientTest, /requires a permanent account/i, 'Client tests mu
 assert.match(reportClientTest, /fetish_or_sexualized_exchange/i, 'Client tests must cover sexualized-exchange reporting');
 assert.match(listingMediaSchema, /auth[.]jwt\(\) ->> 'is_anonymous'\) = 'false'/i, 'Owner-only media metadata reads must reject anonymous Auth users');
 assert.match(listingMediaSchemaTest, /Anonymous Auth unexpectedly read owner draft media metadata/i, 'SQL tests must reject anonymous Auth reads of owner media metadata');
-assert.match(listingMediaStorage, /create or replace function public[.]can_upload_listing_media/i, 'Storage uploads must use the reservation-checking helper');
+assert.match(listingMediaStorage, /create or replace function kala_private[.]can_upload_listing_media/i, 'Storage reservation helper must live in the non-exposed private schema');
 assert.match(listingMediaStorage, /security definer[\s\S]*?set search_path = ''/i, 'The reservation helper must use a pinned empty search_path');
 assert.match(listingMediaStorage, /auth[.]jwt\(\) ->> 'is_anonymous' is distinct from 'false'/i, 'Storage upload helper must reject anonymous Auth users');
 assert.match(listingMediaStorage, /r[.]state = 'reserved'[\s\S]*?r[.]expires_at > pg_catalog[.]clock_timestamp\(\)/i, 'Storage upload helper must require an unexpired reservation');
