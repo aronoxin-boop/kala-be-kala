@@ -695,54 +695,63 @@ textarea {
         localDraftStatus.textContent='دسترسی به پیش‌نویس محلی ممکن نیست؛ تنظیمات ذخیره‌سازی مرورگر را بررسی کن.';
       }
     }
+    let localDraftRestoreInProgress=false;
     async function restoreLocalDraft(){
-      if(!localDraftScopeReady){
-        localDraftStatus.textContent='تا زمان مشخص‌شدن وضعیت حساب، بازیابی پیش‌نویس ممکن نیست.';
-        return;
-      }
-      const scopeVersion=localDraftScopeVersion;
-      let draft;
-      try{draft=await localDraftStore.load();}
-      catch{if(scopeVersion===localDraftScopeVersion)localDraftStatus.textContent='بازیابی پیش‌نویس انجام نشد؛ دوباره تلاش کن.';return;}
-      if(scopeVersion!==localDraftScopeVersion)return;
-      if(!draft){updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس معتبری برای بازیابی پیدا نشد.';return;}
-      isRestoringLocalDraft=true;
+      if(localDraftRestoreInProgress)return;
+      localDraftRestoreInProgress=true;
+      restoreLocalDraftBtn.disabled=true;
       try{
-        const fields=draft.fields;
-        for(const [id,value] of Object.entries({
-          adTitle:fields.title,adCategory:fields.category,adProvince:fields.province,
-          adCity:fields.city,adOffered:fields.offeredItem,adDescription:fields.description,
-          cashDirection:fields.cashDirection,cashAmount:fields.cashAmount??''
-        })){
-          const control=document.getElementById(id);if(control)control.value=value??'';
+        if(!localDraftScopeReady){
+          localDraftStatus.textContent='تا زمان مشخص‌شدن وضعیت حساب، بازیابی پیش‌نویس ممکن نیست.';
+          return;
         }
-        document.getElementById('adCategory').dispatchEvent(new Event('change',{bubbles:true}));
-        for(const [key,value] of Object.entries(fields.categoryAttributes??{})){
-          const control=adForm.querySelector('[data-category-attribute="'+key+'"]');
-          if(control)control.value=value;
-        }
-        while(wantedList.children.length>1)wantedList.lastElementChild.remove();
-        const wants=Array.from(fields.wants??[]);
-        const firstWant=wantedList.querySelector('.wanted-input');
-        firstWant.value=wants[0]??'';
-        for(const value of wants.slice(1)){
-          document.getElementById('addWantBtn').click();
-          wantedList.lastElementChild.querySelector('.wanted-input').value=value;
-        }
-        document.getElementById('cashDirection').dispatchEvent(new Event('change',{bubbles:true}));
-        mediaQueue.forEach(item=>{item.cancelled=true;});
-        mediaQueue=restoreLocalDraftMediaQueue(draft.media);
-        mediaQueueSequence=Math.max(mediaQueueSequence,...mediaQueue.map(item=>item.id),0);
-        renderMediaQueue();
-        document.getElementById('adFormSection').hidden=false;
-        document.getElementById('draftPreview').hidden=true;
-        refreshRemove();
-        localDraftStatus.textContent='پیش‌نویس و فایل‌ها بازیابی شدند؛ فایل‌های ناتمام با وضعیت ناموفق مشخص شده‌اند و می‌توانی آن‌ها را دوباره آماده‌سازی کنی.';
-      }finally{isRestoringLocalDraft=false;}
-      const queued=mediaQueue.filter(item=>!item.preparedFile&&item.status==='queued');
-      await Promise.all(queued.map(item=>scheduleMediaPreparation(item.id)));
-      if(scopeVersion!==localDraftScopeVersion)return;
-      document.getElementById('adFormSection').scrollIntoView({behavior:'smooth',block:'start'});
+        const scopeVersion=localDraftScopeVersion;
+        let draft;
+        try{draft=await localDraftStore.load();}
+        catch{if(scopeVersion===localDraftScopeVersion)localDraftStatus.textContent='بازیابی پیش‌نویس انجام نشد؛ دوباره تلاش کن.';return;}
+        if(scopeVersion!==localDraftScopeVersion)return;
+        if(!draft){updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس معتبری برای بازیابی پیدا نشد.';return;}
+        isRestoringLocalDraft=true;
+        try{
+          const fields=draft.fields;
+          for(const [id,value] of Object.entries({
+            adTitle:fields.title,adCategory:fields.category,adProvince:fields.province,
+            adCity:fields.city,adOffered:fields.offeredItem,adDescription:fields.description,
+            cashDirection:fields.cashDirection,cashAmount:fields.cashAmount??''
+          })){
+            const control=document.getElementById(id);if(control)control.value=value??'';
+          }
+          document.getElementById('adCategory').dispatchEvent(new Event('change',{bubbles:true}));
+          for(const [key,value] of Object.entries(fields.categoryAttributes??{})){
+            const control=adForm.querySelector('[data-category-attribute="'+key+'"]');
+            if(control)control.value=value;
+          }
+          while(wantedList.children.length>1)wantedList.lastElementChild.remove();
+          const wants=Array.from(fields.wants??[]);
+          const firstWant=wantedList.querySelector('.wanted-input');
+          firstWant.value=wants[0]??'';
+          for(const value of wants.slice(1)){
+            document.getElementById('addWantBtn').click();
+            wantedList.lastElementChild.querySelector('.wanted-input').value=value;
+          }
+          document.getElementById('cashDirection').dispatchEvent(new Event('change',{bubbles:true}));
+          mediaQueue.forEach(item=>{item.cancelled=true;});
+          mediaQueue=restoreLocalDraftMediaQueue(draft.media);
+          mediaQueueSequence=Math.max(mediaQueueSequence,...mediaQueue.map(item=>item.id),0);
+          renderMediaQueue();
+          document.getElementById('adFormSection').hidden=false;
+          document.getElementById('draftPreview').hidden=true;
+          refreshRemove();
+          localDraftStatus.textContent='پیش‌نویس و فایل‌ها بازیابی شدند؛ فایل‌های ناتمام با وضعیت ناموفق مشخص شده‌اند و می‌توانی آن‌ها را دوباره آماده‌سازی کنی.';
+        }finally{isRestoringLocalDraft=false;}
+        const queued=mediaQueue.filter(item=>!item.preparedFile&&item.status==='queued');
+        await Promise.all(queued.map(item=>scheduleMediaPreparation(item.id)));
+        if(scopeVersion!==localDraftScopeVersion)return;
+        document.getElementById('adFormSection').scrollIntoView({behavior:'smooth',block:'start'});
+      }finally{
+        localDraftRestoreInProgress=false;
+        restoreLocalDraftBtn.disabled=false;
+      }
     }
     document.getElementById('saveLocalDraftBtn').addEventListener('click',saveLocalDraft);
     restoreLocalDraftBtn.addEventListener('click',restoreLocalDraft);
