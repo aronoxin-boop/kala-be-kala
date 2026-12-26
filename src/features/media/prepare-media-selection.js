@@ -16,7 +16,18 @@ export async function prepareMediaSelection(files, options = {}) {
     // Real browser File/Blob objects expose slice(); tiny plain-object test
     // doubles intentionally bypass byte inspection.
     if (typeof sourceFile?.slice === "function") {
-      const signature = await inspectMediaSignature(sourceFile);
+      let signature;
+      try {
+        signature = await inspectMediaSignature(sourceFile);
+      } catch {
+        statuses.push(Object.freeze({
+          sourceName: sourceFile.name ?? "",
+          status: "unsupported",
+          file: null,
+          reason: "media_signature_inspection_failed",
+        }));
+        continue;
+      }
       if (!signature.valid) {
         statuses.push(Object.freeze({
           sourceName: sourceFile.name ?? "",
