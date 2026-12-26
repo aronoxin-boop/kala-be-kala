@@ -44,6 +44,7 @@ end $$;
 -- User A creates one complete draft through a single RPC.
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.create_listing_draft(
   'زمین کشاورزی برای معاوضه',
   'real-estate',
@@ -109,6 +110,7 @@ end $$;
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
 do $$
 declare n integer;
 begin
@@ -120,6 +122,7 @@ end $$;
 -- Return to postgres for controlled invalid-input and rollback cases.
 reset session authorization;
 select set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
+select set_config('request.jwt.claims','{"sub":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","role":"authenticated","is_anonymous":false}',false);
 
 do $$
 declare
@@ -141,6 +144,7 @@ begin
   exception when foreign_key_violation then null;
   end;
   perform set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":false}',false);
 
   -- Zero and six wants are rejected server-side.
   begin
@@ -405,4 +409,17 @@ begin
   end if;
 end $$;
 
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":true}',false);
+DO $
+BEGIN
+  BEGIN
+    PERFORM public.create_listing_draft(
+      'عنوان معتبر آگهی','other','خوزستان','اهواز',
+      'دارایی معتبر','',array['کالا'],'none',null
+    );
+    RAISE EXCEPTION 'Anonymous Auth unexpectedly created a listing draft';
+  EXCEPTION WHEN SQLSTATE '28000' THEN NULL;
+  END;
+END $;
 select 'Atomic listing draft RPC tests passed.' as result;
