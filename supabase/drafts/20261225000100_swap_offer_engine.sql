@@ -396,7 +396,7 @@ begin
   if p_cash is not null and p_cash <> 'null'::jsonb then
     if pg_catalog.jsonb_typeof(p_cash)<>'object'
        or coalesce(p_cash->>'payer_side','') not in ('proposer','recipient')
-       or pg_catalog.substring(coalesce(p_cash->>'amount_minor','') from '^[1-9][0-9]{0,17}') is distinct from (p_cash->>'amount_minor') then
+       or pg_catalog.substring(coalesce(p_cash->>'amount_minor','') from '^[1-9][0-9]{0,17}') is distinct from coalesce(p_cash->>'amount_minor','') then
       raise exception using errcode = '22023', message = 'Invalid cash terms';
     end if;
     v_amount := (p_cash->>'amount_minor')::bigint;
