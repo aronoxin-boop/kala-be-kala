@@ -288,7 +288,7 @@ begin
     end if;
     select l.owner_id,l.status,l.published_at,l.expires_at,l.deleted_at
       into v_target_owner,v_target_status,v_target_published,v_target_expires,v_target_deleted
-    from public.listings l where l.id=p_target_listing_id for update;
+    from public.listings l where l.id=p_target_listing_id;
     if not found or v_target_owner=v_user or v_target_status<>'active'
        or v_target_published is null or v_target_deleted is not null
        or (v_target_expires is not null and v_target_expires<=pg_catalog.now()) then
