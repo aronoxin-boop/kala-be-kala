@@ -48,7 +48,7 @@ $$;
 
 -- The helper checks a live owner-bound reservation without exposing reservation
 -- rows to the caller. It is intentionally narrow and has a pinned empty path.
-create or replace function public.can_upload_listing_media(p_storage_path text)
+create or replace function kala_private.can_upload_listing_media(p_storage_path text)
 returns boolean
 language plpgsql
 security definer
@@ -89,9 +89,10 @@ begin
 end
 $function$;
 
-revoke all on function public.can_upload_listing_media(text)
+revoke all on function kala_private.can_upload_listing_media(text)
   from public, anon, authenticated;
-grant execute on function public.can_upload_listing_media(text)
+grant usage on schema kala_private to authenticated;
+grant execute on function kala_private.can_upload_listing_media(text)
   to authenticated;
 
 -- Only authenticated, permanent users with a matching reservation can upload.
@@ -104,7 +105,7 @@ with check (
   bucket_id = 'listing-media'
   and owner_id = (select auth.uid()::text)
   and (select auth.jwt() ->> 'is_anonymous') = 'false'
-  and public.can_upload_listing_media(name)
+  and kala_private.can_upload_listing_media(name)
   and coalesce(pg_catalog.array_length(storage.foldername(name), 1), 0) = 2
   and (storage.foldername(name))[1] = (select auth.uid()::text)
   and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
