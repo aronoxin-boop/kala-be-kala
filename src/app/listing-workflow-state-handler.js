@@ -27,7 +27,7 @@ export function createListingWorkflowStateHandler({
     }
     retryButton.addEventListener("click", () => {
       try {
-        Promise.resolve(onRetry()).catch(() => {});
+        return Promise.resolve(onRetry()).catch(() => {});
       } catch {
         // Retry failures are reported through the workflow state callback.
       }
