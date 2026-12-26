@@ -18,9 +18,18 @@ on conflict (id) do nothing;
 do $$
 begin
   if has_function_privilege('anon',
-    'public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint)',
+    'public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb)',
     'EXECUTE') then
     raise exception 'anon can execute the listing draft RPC';
+  end if;
+  if not has_function_privilege('authenticated',
+    'public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb)',
+    'EXECUTE') then
+    raise exception 'authenticated cannot execute the listing draft RPC';
+  end if;
+  if has_column_privilege('authenticated','public.listings','category_attributes','INSERT')
+     or has_column_privilege('authenticated','public.listings','category_attributes','UPDATE') then
+    raise exception 'authenticated can directly mutate category attributes';
   end if;
   if has_table_privilege('authenticated','public.listings','INSERT')
      or has_column_privilege('authenticated','public.listings','title','INSERT')
@@ -207,6 +216,44 @@ begin
       '{"gearbox":"telepathic"}'::jsonb
     );
     raise exception 'Unknown select option unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- JSONB attribute validation must reject nulls, booleans, arrays and blank text.
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"year":null}'::jsonb
+    );
+    raise exception 'JSON null category attribute unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"year":true}'::jsonb
+    );
+    raise exception 'Boolean category attribute unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '[]'::jsonb
+    );
+    raise exception 'Array category attributes unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"make":"   "}'::jsonb
+    );
+    raise exception 'Blank category attribute unexpectedly accepted';
   exception when invalid_parameter_value then null;
   end;
 
