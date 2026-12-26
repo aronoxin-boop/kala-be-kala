@@ -143,6 +143,29 @@ Deno.test("decodes, normalizes and re-encodes a valid image", () => {
   });
 });
 
+Deno.test("preserves PNG and WebP formats while re-encoding", () => {
+  for (const format of [MagickFormat.Png, MagickFormat.WebP]) {
+    const fixture = ImageMagick.read(
+      new MagickColor("#336699"),
+      32,
+      24,
+      (image) => {
+        image.format = format;
+        return image.write((bytes) => bytes);
+      },
+    );
+    const output = sanitizeListingImage(fixture);
+    ImageMagick.read(output, (image) => {
+      if (image.format !== format) {
+        throw new Error("sanitizer changed the Storage extension's media format");
+      }
+      if (image.width !== 32 || image.height !== 24) {
+        throw new Error("image dimensions changed unexpectedly");
+      }
+    });
+  }
+});
+
 Deno.test("applies EXIF orientation before writing normalized pixels", () => {
   const fixture = ImageMagick.read(
     new MagickColor("#336699"),
