@@ -376,3 +376,30 @@ test("accepts the exact 120 MiB source-media quota in local drafts", () => {
   assert.equal(record.media.length, 3);
   assert.equal(restoreLocalDraftMediaQueue(media).length, 3);
 });
+
+
+test("rejects a locally modified stored draft above the source-media quota", () => {
+  const size = 50 * 1024 * 1024;
+  const record = {
+    version: 1,
+    savedAt: 1000,
+    expiresAt: 1000 + LOCAL_DRAFT_TTL_MS,
+    fields: {},
+    media: Array.from({ length: 3 }, (_, index) => ({
+      id: index + 1,
+      status: "queued",
+      source: {
+        name: `photo-${index}.jpg`,
+        type: "image/jpeg",
+        lastModified: 1,
+        size,
+        blob: { size },
+      },
+      prepared: null,
+    })),
+  };
+  assert.equal(restoreLocalDraftRecord(record, {
+    now: 2000,
+    FileConstructor: FakeFile,
+  }), null);
+});
