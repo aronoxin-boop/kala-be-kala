@@ -26,6 +26,7 @@ const listingMediaDeliveryTest = readFileSync(new URL('supabase/functions/_share
 const listingMediaReserveEdge = readFileSync(new URL('supabase/functions/reserve-listing-media-upload/index.ts', root), 'utf8');
 const listingMediaFinalizeEdge = readFileSync(new URL('supabase/functions/finalize-listing-media/index.ts', root), 'utf8');
 const listingMediaDeleteEdge = readFileSync(new URL('supabase/functions/delete-listing-media/index.ts', root), 'utf8');
+const sqlDraftWorkflow = readFileSync(new URL('.github/workflows/sql-draft-compile.yml', root), 'utf8');
 
 assert.match(db, /revoke all privileges on table public[.]ads from public, anon, authenticated/i, 'All legacy ads table ACLs, including TRUNCATE, must be revoked before narrow grants');
 assert.match(db, /revoke all privileges \([\s\S]*?\)\s*on table public[.]ads from public, anon, authenticated/i, 'Legacy ads column ACLs must also be revoked');
@@ -180,6 +181,11 @@ for (const slug of ['real-estate','vehicles','digital','home-appliances','agricu
 assert.match(atomicListingRpc, /drop function if exists public[.]create_listing_draft/i, 'The draft RPC replacement must drop dependent wrappers before changing signatures');
 assert.match(atomicListingRpc, /drop function if exists kala_private[.]validate_listing_category_attributes/i, 'The validator return type must be safely replaceable in isolated environments');
 assert.match(atomicListingTest, /User B can read A private draft/i, 'Atomic listing tests must cover cross-user isolation');
+assert.match(atomicListingRpc, /auth[.]jwt\(\) ->> 'is_anonymous' is distinct from 'false'/i, 'Listing draft RPC must reject anonymous Auth users');
+assert.match(atomicListingTest, /Anonymous Auth unexpectedly created a listing draft/i, 'SQL tests must reject anonymous Auth listing creation');
+assert.match(atomicListingTest, /\"is_anonymous\":true/i, 'Listing SQL tests must model an anonymous Auth JWT explicitly');
+assert.equal((atomicListingTest.match(/\"is_anonymous\":false/g) ?? []).length, 4, 'Each normal listing SQL test session must set permanent-account JWT claims');
+assert.ok(sqlDraftWorkflow.indexOf('Compile UUID listing media reservations and finalization') < sqlDraftWorkflow.indexOf('Compile private UUID listing media Storage policies'), 'Storage policy compilation must follow creation of the reservation table');
 assert.match(atomicListingTest, /partial parent listing/i, 'Atomic listing tests must verify rollback after child failure');
 assert.match(atomicListingTest, /direct listing INSERT path/i, 'Atomic listing tests must verify direct INSERT revocation');
 assert.match(atomicListingTest, /Unknown category attribute unexpectedly accepted/i, 'SQL tests must reject unknown category attribute keys');
