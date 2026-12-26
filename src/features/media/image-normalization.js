@@ -115,11 +115,14 @@ export async function normalizeImageForUpload(file, options = {}) {
     } catch {
       // JPEG has no alpha channel. Flatten transparent pixels onto white
       // before retrying so transparent PNG/WebP inputs do not become black.
-      if (typeof context.fillRect === "function") {
-        context.fillStyle = "#ffffff";
-        context.fillRect(0, 0, width, height);
-        context.drawImage(bitmap, 0, 0, width, height);
+      if (typeof context.clearRect !== "function" ||
+          typeof context.fillRect !== "function") {
+        throw new Error("image_canvas_unavailable");
       }
+      context.clearRect(0, 0, width, height);
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, width, height);
+      context.drawImage(bitmap, 0, 0, width, height);
       blob = await canvasToBlob(canvas, "image/jpeg", quality);
     }
 
