@@ -37,6 +37,116 @@ revoke insert (listing_id, category_id, want_type, description, priority)
 revoke insert (listing_id, direction, amount_minor, currency_code)
   on public.listing_cash_terms from authenticated;
 
+-- Server-side category attribute schema. Client validation is only a convenience;
+-- this function is the authoritative allowlist/type/range/enum boundary.
+create or replace function kala_private.validate_listing_category_attributes(
+  p_category_slug text,
+  p_attributes jsonb
+)
+returns void
+language plpgsql
+immutable
+set search_path = pg_catalog
+as $function$
+declare
+  v_schema jsonb;
+  v_key text;
+  v_value jsonb;
+  v_rule jsonb;
+  v_text text;
+  v_number numeric;
+begin
+  if p_attributes is null or jsonb_typeof(p_attributes) <> 'object'
+     or jsonb_object_length(p_attributes) > 12 then
+    raise exception using errcode = '22023', message = 'Invalid category attributes object';
+  end if;
+
+  v_schema := case p_category_slug
+    when 'real-estate' then '{
+      "property_type":{"type":"select","options":["land","apartment","house","shop","farm","other"]},
+      "area_m2":{"type":"number","min":0,"max":1000000},
+      "land_area_m2":{"type":"number","min":0,"max":100000000},
+      "bedrooms":{"type":"number","min":0,"max":100},
+      "deed_status":{"type":"select","options":["six_dang","single_page","endowment","contract","other"]},
+      "property_condition":{"type":"select","options":["new","used","needs_repair"]}
+    }'::jsonb
+    when 'vehicles' then '{
+      "make":{"type":"text","maxLength":60},"model":{"type":"text","maxLength":80},
+      "year":{"type":"number","min":1300,"max":1600},
+      "mileage_km":{"type":"number","min":0,"max":10000000},
+      "body_condition":{"type":"select","options":["clean","painted","partial_damage","unknown"]},
+      "gearbox":{"type":"select","options":["manual","automatic","other"]},
+      "fuel_type":{"type":"select","options":["petrol","diesel","hybrid","electric","other"]}
+    }'::jsonb
+    when 'digital' then '{
+      "device_type":{"type":"select","options":["mobile","laptop","tablet","console","camera","other"]},
+      "brand":{"type":"text","maxLength":60},"model":{"type":"text","maxLength":80},
+      "storage_gb":{"type":"number","min":0,"max":100000},
+      "device_condition":{"type":"select","options":["new","like_new","used","repair_needed"]},
+      "warranty":{"type":"select","options":["active","expired","none"]}
+    }'::jsonb
+    when 'home-appliances' then '{
+      "appliance_type":{"type":"text","maxLength":80},"brand":{"type":"text","maxLength":60},
+      "model":{"type":"text","maxLength":80},"age_years":{"type":"number","min":0,"max":100},
+      "condition":{"type":"select","options":["new","like_new","used","repair_needed"]},
+      "warranty":{"type":"select","options":["active","expired","none"]}
+    }'::jsonb
+    when 'agriculture-industry' then '{
+      "equipment_type":{"type":"text","maxLength":100},"brand":{"type":"text","maxLength":60},
+      "model":{"type":"text","maxLength":80},"manufacture_year":{"type":"number","min":1300,"max":1600},
+      "capacity":{"type":"text","maxLength":80},"power_kw":{"type":"number","min":0,"max":100000},
+      "condition":{"type":"select","options":["new","working","needs_repair"]}
+    }'::jsonb
+    when 'business' then '{
+      "business_type":{"type":"text","maxLength":100},"activity_years":{"type":"number","min":0,"max":200},
+      "area_m2":{"type":"number","min":0,"max":1000000},
+      "ownership_type":{"type":"select","options":["owned","rented","partnership","other"]},
+      "license_status":{"type":"select","options":["valid","pending","not_required","unknown"]}
+    }'::jsonb
+    when 'other' then '{
+      "item_type":{"type":"text","maxLength":100},"brand":{"type":"text","maxLength":60},
+      "model":{"type":"text","maxLength":80},
+      "condition":{"type":"select","options":["new","like_new","used","needs_repair","not_applicable"]}
+    }'::jsonb
+    else null
+  end;
+  if v_schema is null then
+    raise exception using errcode = '22023', message = 'Unknown category attribute schema';
+  end if;
+
+  for v_key, v_value in select key, value from jsonb_each(p_attributes) loop
+    v_rule := v_schema -> v_key;
+    if v_rule is null or jsonb_typeof(v_value) not in ('string','number') then
+      raise exception using errcode = '22023', message = 'Unknown or malformed category attribute';
+    end if;
+    if v_rule ->> 'type' = 'number' then
+      if jsonb_typeof(v_value) <> 'number' then
+        raise exception using errcode = '22023', message = 'Category attribute must be numeric';
+      end if;
+      v_number := (v_value #>> '{}')::numeric;
+      if v_number <> trunc(v_number) or v_number < (v_rule ->> 'min')::numeric
+         or v_number > (v_rule ->> 'max')::numeric then
+        raise exception using errcode = '22023', message = 'Category attribute is outside allowed range';
+      end if;
+    else
+      if jsonb_typeof(v_value) <> 'string' then
+        raise exception using errcode = '22023', message = 'Category attribute must be text';
+      end if;
+      v_text := v_value #>> '{}';
+      if char_length(v_text) = 0 or char_length(v_text) > coalesce((v_rule ->> 'maxLength')::integer, 120) then
+        raise exception using errcode = '22023', message = 'Category attribute text length is invalid';
+      end if;
+      if v_rule ->> 'type' = 'select'
+         and not ((v_rule -> 'options') @> to_jsonb(v_text)) then
+        raise exception using errcode = '22023', message = 'Category attribute option is invalid';
+      end if;
+    end if;
+  end loop;
+end;
+$function$;
+revoke all on function kala_private.validate_listing_category_attributes(text,jsonb)
+  from public, anon, authenticated;
+
 create or replace function kala_private.create_listing_draft(
   p_title text,
   p_category_slug text,
@@ -46,7 +156,8 @@ create or replace function kala_private.create_listing_draft(
   p_description text,
   p_wants text[],
   p_cash_direction text,
-  p_cash_amount_minor bigint
+  p_cash_amount_minor bigint,
+  p_category_attributes jsonb default '{}'::jsonb
 )
 returns uuid
 language plpgsql
@@ -99,6 +210,8 @@ begin
     raise exception using errcode = '22023', message = 'Unknown or inactive category';
   end if;
 
+  perform kala_private.validate_listing_category_attributes(p_category_slug, coalesce(p_category_attributes, '{}'::jsonb));
+
   if p_cash_direction is null or p_cash_direction not in ('none', 'owner_pays', 'owner_receives') then
     raise exception using errcode = '22023', message = 'Invalid cash direction';
   end if;
@@ -109,10 +222,10 @@ begin
   end if;
 
   insert into public.listings (
-    owner_id, category_id, title, offered_item, description,
+    owner_id, category_id, category_attributes, title, offered_item, description,
     province_name, city_name, status, published_at, deleted_at
   ) values (
-    v_user_id, v_category_id, btrim(p_title), btrim(p_offered_item),
+    v_user_id, v_category_id, coalesce(p_category_attributes, '{}'::jsonb), btrim(p_title), btrim(p_offered_item),
     p_description, btrim(p_province), btrim(p_city), 'draft', null, null
   )
   returning id into v_listing_id;
@@ -136,15 +249,15 @@ end;
 $function$;
 
 alter function kala_private.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint
+  text, text, text, text, text, text, text[], text, bigint, jsonb
 ) owner to postgres;
 
 revoke all on function kala_private.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint
+  text, text, text, text, text, text, text[], text, bigint, jsonb
 ) from public, anon, authenticated;
 grant usage on schema kala_private to authenticated;
 grant execute on function kala_private.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint
+  text, text, text, text, text, text, text[], text, bigint, jsonb
 ) to authenticated;
 
 -- PostgREST-facing wrapper. It has no elevated privileges of its own.
@@ -157,7 +270,8 @@ create or replace function public.create_listing_draft(
   p_description text,
   p_wants text[],
   p_cash_direction text,
-  p_cash_amount_minor bigint
+  p_cash_amount_minor bigint,
+  p_category_attributes jsonb default '{}'::jsonb
 )
 returns uuid
 language sql
@@ -166,15 +280,15 @@ set search_path = ''
 as $function$
   select kala_private.create_listing_draft(
     p_title, p_category_slug, p_province, p_city, p_offered_item,
-    p_description, p_wants, p_cash_direction, p_cash_amount_minor
+    p_description, p_wants, p_cash_direction, p_cash_amount_minor, p_category_attributes
   );
 $function$;
 
 revoke all on function public.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint
+  text, text, text, text, text, text, text[], text, bigint, jsonb
 ) from public, anon, authenticated;
 grant execute on function public.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint
+  text, text, text, text, text, text, text[], text, bigint, jsonb
 ) to authenticated;
 
 commit;
