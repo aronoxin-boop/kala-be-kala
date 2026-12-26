@@ -167,6 +167,8 @@ assert.match(atomicListingTest, /Unsupported category attribute version unexpect
 assert.match(atomicListingTest, /Category attributes version was not persisted/i, 'SQL tests must verify category attribute version persistence');
 assert.match(atomicListingRpc, /grant select \(category_attributes_version\) on public[.]listings to anon, authenticated/i, 'Clients may read but not mutate the category schema version');
 assert.match(atomicListingTest, /Category attribute text was not normalized before persistence/i, 'SQL tests must verify server-side text normalization');
+assert.match(atomicListingRpc, /drop function if exists public[.]create_listing_draft/i, 'The draft RPC replacement must drop dependent wrappers before changing signatures');
+assert.match(atomicListingRpc, /drop function if exists kala_private[.]validate_listing_category_attributes/i, 'The validator return type must be safely replaceable in isolated environments');
 assert.match(atomicListingTest, /User B can read A private draft/i, 'Atomic listing tests must cover cross-user isolation');
 assert.match(atomicListingTest, /partial parent listing/i, 'Atomic listing tests must verify rollback after child failure');
 assert.match(atomicListingTest, /direct listing INSERT path/i, 'Atomic listing tests must verify direct INSERT revocation');
