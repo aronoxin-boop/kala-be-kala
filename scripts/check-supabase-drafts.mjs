@@ -310,6 +310,9 @@ assert.match(barterOfferTest, /Expired offer must close exactly once/i, 'SQL tes
 assert.equal((barterOffers.match(/if v_user is null or auth[.]jwt\(\) ->> 'is_anonymous' is distinct from 'false' then/gi) ?? []).length, 8, 'Every barter RPC must reject anonymous Auth users');
 assert.match(barterOfferTest, /Anonymous Auth unexpectedly accepted a barter offer/i, 'SQL test must reject anonymous Auth acceptance');
 assert.match(barterOfferTest, /Anonymous Auth unexpectedly created a barter offer/i, 'SQL test must reject anonymous Auth offer creation');
+assert.match(barterOfferTest, /\"is_anonymous\":true/i, 'SQL tests must model an anonymous Auth JWT explicitly');
+assert.equal((barterOfferTest.match(/request[.]jwt[.]claim[.]sub/g) ?? []).length, (barterOfferTest.match(/\"is_anonymous\":false/g) ?? []).length, 'Each normal barter test session must set permanent-account JWT claims');
+assert.equal((barterConcurrencyTest.match(/request[.]jwt[.]claim[.]sub/g) ?? []).length, (barterConcurrencyTest.match(/\"is_anonymous\":false/g) ?? []).length, 'Each concurrent barter test session must set permanent-account JWT claims');
 
 
 
