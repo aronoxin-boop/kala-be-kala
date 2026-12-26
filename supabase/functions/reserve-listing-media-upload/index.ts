@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
-import { isJsonContentType, parseAllowedOrigins } from "../_shared/media-delivery.ts";
+import { isJsonContentType, isPermanentAuthUser, parseAllowedOrigins } from "../_shared/media-delivery.ts";
 import { parseListingMediaReservationInput } from "../_shared/media-reservation.ts";
 
 const MAX_BODY_BYTES = 4096;
@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: authData, error: authError } = await authClient.auth.getUser(bearer[1]);
     const user = authData?.user;
-    if (authError || !user?.id) {
+    if (authError || !isPermanentAuthUser(user)) {
       return json(401, { error: "unauthorized" }, origin, allowedOrigins);
     }
 
