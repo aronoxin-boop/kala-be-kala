@@ -35,12 +35,19 @@ export function createListingFormWorkflow({
     throw new TypeError("Submit button and status element must be provided together.");
   }
 
+  let controller;
   const stateHandler = hasUi
-    ? createListingWorkflowStateHandler({ submitButton, statusElement, retryButton, onState })
+    ? createListingWorkflowStateHandler({
+      submitButton,
+      statusElement,
+      retryButton,
+      onRetry: retryButton ? () => controller?.retryMedia() : undefined,
+      onState,
+    })
     : onState;
   const authService = createAuthService(client, { redirectTo });
   const listingService = createListingDraftService(client);
-  const controller = createListingSubmissionController({
+  controller = createListingSubmissionController({
     listingService,
     mediaService,
     onState: stateHandler,
