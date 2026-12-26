@@ -116,6 +116,22 @@ test("rejects excessive decoded pixel dimensions and still releases bitmap", asy
   assert.equal(closed, true);
 });
 
+test("rejects images above the decoded pixel budget and releases the bitmap", async () => {
+  let closed = false;
+  await assert.rejects(
+    normalizeImageForUpload(makeFile(), {
+      createImageBitmapImpl: async () => ({
+        width: 4000,
+        height: 4001,
+        close() { closed = true; },
+      }),
+      FileImpl: FakeFile,
+    }),
+    /image_dimensions_not_supported/,
+  );
+  assert.equal(closed, true);
+});
+
 test("does not treat videos or unknown extensions as still images", async () => {
   await assert.rejects(
     normalizeImageForUpload(makeFile("clip.mov", "video/quicktime")),
@@ -129,6 +145,6 @@ test("does not treat videos or unknown extensions as still images", async () => 
 
 test("publishes conservative normalization limits", () => {
   assert.equal(IMAGE_NORMALIZATION_LIMITS.maxOutputDimension, 3000);
-  assert.equal(IMAGE_NORMALIZATION_LIMITS.maxDecodedPixels, 50_000_000);
+  assert.equal(IMAGE_NORMALIZATION_LIMITS.maxDecodedPixels, 16_000_000);
   assert.equal(IMAGE_NORMALIZATION_LIMITS.maxInputBytes, 50 * 1024 * 1024);
 });
