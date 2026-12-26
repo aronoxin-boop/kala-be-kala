@@ -302,10 +302,10 @@ as $function$
 $function$;
 
 revoke all on function public.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint, jsonb
+  text, text, text, text, text, text, text[], text, bigint, jsonb, smallint
 ) from public, anon, authenticated;
 grant execute on function public.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint, jsonb
+  text, text, text, text, text, text, text[], text, bigint, jsonb, smallint
 ) to authenticated;
 
 commit;
