@@ -78,7 +78,7 @@ const input = {
   description: "توضیحات تکمیلی",
   cashDirection: "none",
   cashAmount: null,
-  files: [new Blob(["1234567890"], { type: "image/jpeg" })],
+  files: [new File(["1234567890"], "photo.jpg", { type: "image/jpeg" })],
 };
 
 test("real listing and media services orchestrate draft -> reserve -> private upload -> finalize", async () => {
