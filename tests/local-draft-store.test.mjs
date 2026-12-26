@@ -403,3 +403,44 @@ test("rejects a locally modified stored draft above the source-media quota", () 
     FileConstructor: FakeFile,
   }), null);
 });
+
+
+test("pending loads stay bound to the account scope captured when the operation starts", async () => {
+  let activeScope = "user-a";
+  const store = createLocalDraftStore({
+    indexedDBRef: makeFakeIndexedDB(),
+    FileConstructor: FakeFile,
+    now: () => 3000,
+    scope: () => activeScope,
+  });
+  await store.save({ fields: { title: "پیش‌نویس الف" } });
+  activeScope = "user-b";
+  await store.save({ fields: { title: "پیش‌نویس ب" } });
+
+  activeScope = "user-a";
+  const pendingLoad = store.load();
+  activeScope = "user-b";
+  assert.equal((await pendingLoad).fields.title, "پیش‌نویس الف");
+  assert.equal((await store.load()).fields.title, "پیش‌نویس ب");
+});
+
+test("pending clears cannot delete another account draft after a scope switch", async () => {
+  let activeScope = "user-a";
+  const store = createLocalDraftStore({
+    indexedDBRef: makeFakeIndexedDB(),
+    FileConstructor: FakeFile,
+    now: () => 4000,
+    scope: () => activeScope,
+  });
+  await store.save({ fields: { title: "پیش‌نویس الف" } });
+  activeScope = "user-b";
+  await store.save({ fields: { title: "پیش‌نویس ب" } });
+
+  activeScope = "user-a";
+  const pendingClear = store.clear();
+  activeScope = "user-b";
+  await pendingClear;
+  assert.equal((await store.load()).fields.title, "پیش‌نویس ب");
+  activeScope = "user-a";
+  assert.equal(await store.load(), null);
+});
