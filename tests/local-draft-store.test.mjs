@@ -242,7 +242,11 @@ test("local draft store resolves the active account scope for each operation", a
     scope: () => activeScope,
   });
 
-  await store.save({ fields: { title: "پیش‌نویس حساب اول" } });
+  const pendingSave = store.save({ fields: { title: "پیش‌نویس حساب اول" } });
+  activeScope = "user-b";
+  await pendingSave;
+  activeScope = "user-a";
+  assert.equal((await store.load()).fields.title, "پیش‌نویس حساب اول");
   activeScope = "user-b";
   await store.save({ fields: { title: "پیش‌نویس حساب دوم" } });
 
