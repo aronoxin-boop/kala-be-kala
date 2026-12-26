@@ -255,7 +255,7 @@ declare
   v_payer uuid;
   v_payee uuid;
 begin
-  if v_user is null then
+  if v_user is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
     raise exception using errcode = '28000', message = 'Authentication required';
   end if;
   if p_items is null or pg_catalog.jsonb_typeof(p_items) <> 'array'
@@ -437,7 +437,7 @@ declare
   v_deleted timestamptz;
   v_accept_count integer;
 begin
-  if v_user is null then
+  if v_user is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
     raise exception using errcode='28000',message='Authentication required';
   end if;
   select o.proposer_id,o.recipient_id,o.status,o.current_version_no,o.expires_at
@@ -520,7 +520,7 @@ declare
   v_creator uuid;
   v_version_expiry timestamptz;
 begin
-  if v_user is null then
+  if v_user is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
     raise exception using errcode='28000',message='Authentication required';
   end if;
   select o.proposer_id,o.recipient_id,o.status,o.current_version_no,o.expires_at,
@@ -558,7 +558,7 @@ declare
   v_creator uuid;
   v_version_expiry timestamptz;
 begin
-  if v_user is null then
+  if v_user is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
     raise exception using errcode='28000',message='Authentication required';
   end if;
   select o.status,o.expires_at,v.id,v.created_by,v.response_expires_at
@@ -597,7 +597,7 @@ declare
   v_offer_expiry timestamptz;
   v_version_expiry timestamptz;
 begin
-  if v_user is null then
+  if v_user is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
     raise exception using errcode='28000',message='Authentication required';
   end if;
   select o.proposer_id,o.recipient_id,o.status,o.expires_at,
@@ -648,7 +648,7 @@ declare
   v_lock_count integer;
   v_inserted integer;
 begin
-  if v_user is null then
+  if v_user is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
     raise exception using errcode='28000',message='Authentication required';
   end if;
   select o.proposer_id,o.recipient_id,o.status,o.current_version_no,v.id
@@ -727,7 +727,7 @@ declare
   v_count integer;
   v_listing_id uuid;
 begin
-  if v_user is null then
+  if v_user is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
     raise exception using errcode='28000',message='Authentication required';
   end if;
   select o.proposer_id,o.recipient_id,o.status,o.current_version_no
@@ -783,7 +783,7 @@ declare
   v_status text;
   v_version_id uuid;
 begin
-  if v_user is null then
+  if v_user is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
     raise exception using errcode='28000',message='Authentication required';
   end if;
   select o.proposer_id,o.recipient_id,o.status,v.id
