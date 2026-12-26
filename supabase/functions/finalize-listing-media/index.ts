@@ -1,10 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
-import { readExactBytes, validateListingMediaObject } from "../_shared/media-validation.ts";
+import { MAX_MEDIA_BYTES, validateListingMediaObject } from "../_shared/media-validation.ts";
+import { MAX_SANITIZER_INPUT_BYTES, sanitizeListingImage } from "../_shared/media-image-sanitizer.ts";
 import { isJsonContentType, isPermanentAuthUser, parseAllowedOrigins } from "../_shared/media-delivery.ts";
 
 const BUCKET = "listing-media";
-const SIGNED_URL_TTL_SECONDS = 60;
-const HEADER_RANGE_END = 15;
 const MAX_BODY_BYTES = 4096;
 
 function responseHeaders(origin: string | null, allowedOrigins: Set<string>): Headers {
@@ -131,60 +130,48 @@ function getProjectKeys() {
   return { publishable, secret };
 }
 
-async function inspectObjectHeader(
-  admin: unknown,
+async function processUploadedImage(
+  admin: ReturnType<typeof createClient>,
   storagePath: string,
-): Promise<{ contentType: string; byteSize: number; headerBytes: Uint8Array } | null> {
-  const storage = (admin as {
-    storage: {
-      from: (bucket: string) => {
-        createSignedUrl: (
-          path: string,
-          expiresIn: number,
-        ) => Promise<{ data: unknown; error: unknown }>;
-      };
-    };
-  }).storage;
+  userId: string,
+  listingId: string,
+): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  const storage = admin.storage.from(BUCKET);
+  const { data: blob, error } = await storage.download(storagePath);
+  if (error || !(blob instanceof Blob) || blob.size < 1 ||
+      blob.size > MAX_MEDIA_BYTES || blob.size > MAX_SANITIZER_INPUT_BYTES) {
+    return null;
+  }
 
-  const { data, error } = await storage
-    .from(BUCKET)
-    .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
-  const signedUrl = (data as { signedUrl?: unknown } | null)?.signedUrl;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const contentType = (blob.type || "").split(";")[0].trim().toLowerCase();
+  const validation = validateListingMediaObject({
+    storagePath,
+    authenticatedUserId: userId,
+    listingId,
+    declaredContentType: contentType,
+    byteSize: bytes.byteLength,
+    headerBytes: bytes.subarray(0, 16),
+  });
+  if (!validation.ok || !validation.contentType.startsWith("image/")) return null;
 
-  if (error || typeof signedUrl !== "string") return null;
-
-  let response: Response;
   try {
-    response = await fetch(signedUrl, {
-      method: "GET",
-      headers: { Range: `bytes=0-${HEADER_RANGE_END}` },
-      signal: AbortSignal.timeout(10_000),
-      redirect: "follow",
-    });
+    const sanitized = sanitizeListingImage(bytes);
+    return { bytes: sanitized, contentType: validation.contentType };
   } catch {
     return null;
   }
+}
 
-  if (response.status !== 206) {
-    try { await response.body?.cancel(); } catch { /* no-op */ }
-    return null;
+async function removeUntrustedObject(
+  admin: ReturnType<typeof createClient>,
+  storagePath: string,
+): Promise<void> {
+  try {
+    await admin.storage.from(BUCKET).remove([storagePath]);
+  } catch {
+    // The object remains private and is eligible for the orphan cleanup job.
   }
-
-  const contentRange = response.headers.get("content-range") ?? "";
-  const match = /^bytes 0-15\/([1-9][0-9]*)$/.exec(contentRange);
-  if (!match) {
-    try { await response.body?.cancel(); } catch { /* no-op */ }
-    return null;
-  }
-
-  const byteSize = Number(match[1]);
-  const contentType = (response.headers.get("content-type") ?? "")
-    .split(";")[0].trim().toLowerCase();
-
-  const headerBytes = await readExactBytes(response.body, HEADER_RANGE_END + 1);
-  if (!headerBytes) return null;
-
-  return { contentType, byteSize, headerBytes };
 }
 
 Deno.serve(async (req: Request) => {
@@ -276,18 +263,33 @@ Deno.serve(async (req: Request) => {
       return json(422, { error: "media_invalid_or_unavailable" }, origin, allowedOrigins);
     }
 
-    const inspected = await inspectObjectHeader(admin, input.storagePath);
-    if (!inspected) return json(422, { error: "media_invalid_or_unavailable" }, origin, allowedOrigins);
+    const extension = input.storagePath.split(".").pop()?.toLowerCase();
+    if (extension === "mp4" || extension === "webm") {
+      await removeUntrustedObject(admin, input.storagePath);
+      return json(415, { error: "video_processing_unavailable" }, origin, allowedOrigins);
+    }
 
-    const validation = validateListingMediaObject({
-      storagePath: input.storagePath,
-      authenticatedUserId: user.id,
-      listingId: input.listingId,
-      declaredContentType: inspected.contentType,
-      byteSize: inspected.byteSize,
-      headerBytes: inspected.headerBytes,
-    });
-    if (!validation.ok) return json(422, { error: "media_invalid_or_unavailable" }, origin, allowedOrigins);
+    const processed = await processUploadedImage(
+      admin,
+      input.storagePath,
+      user.id,
+      input.listingId,
+    );
+    if (!processed) {
+      await removeUntrustedObject(admin, input.storagePath);
+      return json(422, { error: "media_invalid_or_unavailable" }, origin, allowedOrigins);
+    }
+
+    // Replace the private raw upload with a fully decoded, metadata-stripped
+    // image before the database marks it finalized or delivery can sign it.
+    const { error: replaceError } = await admin.storage.from(BUCKET).upload(
+      input.storagePath,
+      processed.bytes,
+      { contentType: processed.contentType, upsert: true, cacheControl: "31536000" },
+    );
+    if (replaceError) {
+      return json(503, { error: "media_processing_unavailable" }, origin, allowedOrigins);
+    }
 
     const { data: mediaId, error: finalizeError } = await admin.rpc(
       "finalize_listing_media",
@@ -295,8 +297,8 @@ Deno.serve(async (req: Request) => {
         p_owner_id: user.id,
         p_listing_id: input.listingId,
         p_storage_path: input.storagePath,
-        p_mime_type: validation.contentType,
-        p_byte_size: inspected.byteSize,
+        p_mime_type: processed.contentType,
+        p_byte_size: processed.bytes.byteLength,
         p_sort_order: input.sortOrder,
       },
     );
