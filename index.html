@@ -238,6 +238,7 @@ textarea {
     import { prepareMediaSelection } from './src/features/media/prepare-media-selection.js';
     import { getMediaPreparationErrorMessage } from './src/features/media/preparation-errors.js';
     import { createSerialTaskQueue } from './src/features/media/serial-task-queue.js';
+    import { createMediaPreviewUrlStore } from './src/features/media/media-preview-url-store.js';
     import { serializeListingForm } from './src/app/listing-form-adapter.js';
     import { mountCategoryAttributeFields } from './src/app/category-attribute-form.js';
     import { getCategoryAttributes, getCategorySlug } from './src/features/listings/category-attributes.js';
@@ -248,7 +249,7 @@ textarea {
     const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
-    const mediaPreviewUrls=new Map();
+    const mediaPreviewUrlStore=createMediaPreviewUrlStore();
     let mediaQueue=[];
     let mediaQueueSequence=0;
     const enqueueMediaPreparation=createSerialTaskQueue();
@@ -415,35 +416,18 @@ textarea {
     const mediaField=document.getElementById('mediaFiles');
     const mediaPreview=document.getElementById('mediaPreview');
     const MEDIA_QUEUE_LIMIT=8;
-    function releaseMediaPreview(id){
-      const key=String(id);
-      const record=mediaPreviewUrls.get(key);
-      if(!record)return;
-      mediaPreview.querySelectorAll('[data-media-preview-id="'+key+'"]').forEach(media=>{
-        if(media.tagName==='VIDEO'){
-          try{media.pause();media.removeAttribute('src');media.load();}catch{}
-        }else media.removeAttribute('src');
-      });
-      URL.revokeObjectURL(record.url);
-      mediaPreviewUrls.delete(key);
-    }
     function getMediaPreviewUrl(entry){
-      const key=String(entry.id);
-      const existing=mediaPreviewUrls.get(key);
-      if(existing?.file===entry.preparedFile)return existing.url;
-      if(existing)releaseMediaPreview(entry.id);
-      const url=URL.createObjectURL(entry.preparedFile);
-      mediaPreviewUrls.set(key,{file:entry.preparedFile,url});
-      return url;
+      return mediaPreviewUrlStore.get(entry.id,entry.preparedFile);
     }
     function releaseStaleMediaPreviews(){
-      for(const [key,record] of mediaPreviewUrls){
-        const entry=mediaQueue.find(item=>String(item.id)===key);
-        if(!entry||entry.preparedFile!==record.file)releaseMediaPreview(key);
-      }
+      mediaPreviewUrlStore.releaseStale(mediaQueue);
     }
     function revokeMediaUrls(){
-      for(const key of [...mediaPreviewUrls.keys()])releaseMediaPreview(key);
+      mediaPreview.querySelectorAll('video').forEach(video=>{
+        try{video.pause();video.removeAttribute('src');video.load();}catch{}
+      });
+      mediaPreview.querySelectorAll('img').forEach(image=>image.removeAttribute('src'));
+      mediaPreviewUrlStore.releaseAll();
     }
     function setMediaValidity(){
       const pending=mediaQueue.some(item=>!item.preparedFile);
