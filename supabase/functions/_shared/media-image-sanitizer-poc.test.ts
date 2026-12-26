@@ -5,6 +5,7 @@ import {
   Orientation,
 } from "npm:@imagemagick/magick-wasm@0.0.47";
 import {
+  createMetadataFixture,
   MAX_INPUT_BYTES,
   sanitizeImage,
 } from "./media-image-sanitizer-poc.ts";
