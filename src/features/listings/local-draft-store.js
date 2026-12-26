@@ -326,14 +326,34 @@ export function createLocalDraftStore(options = {}) {
       return enqueueWrite(async () => {
         let record = await transact(indexedDBRef, "readonly", store => store.get(key));
         if (!record && key === getLocalDraftStorageKey("device")) {
-          const legacyRecord = await transact(indexedDBRef, "readonly", store => store.get(ACTIVE_DRAFT_KEY));
-          if (legacyRecord) {
-            await transact(indexedDBRef, "readwrite", store => {
-              store.put(legacyRecord, key);
+          const migratedRecord = await transact(indexedDBRef, "readwrite", store => {
+            const targetRequest = store.get(key);
+            const legacyRequest = store.get(ACTIVE_DRAFT_KEY);
+            const result = { result: null };
+            let targetReady = false;
+            let legacyReady = false;
+            const migrateIfReady = () => {
+              if (!targetReady || !legacyReady) return;
+              if (targetRequest.result) {
+                result.result = targetRequest.result;
+                return;
+              }
+              if (!legacyRequest.result) return;
+              result.result = legacyRequest.result;
+              store.put(legacyRequest.result, key);
               store.delete(ACTIVE_DRAFT_KEY);
-            });
-            record = legacyRecord;
-          }
+            };
+            targetRequest.onsuccess = () => {
+              targetReady = true;
+              migrateIfReady();
+            };
+            legacyRequest.onsuccess = () => {
+              legacyReady = true;
+              migrateIfReady();
+            };
+            return result;
+          });
+          if (migratedRecord) record = migratedRecord;
         }
         if (!record) return null;
         const restored = restoreLocalDraftRecord(record, { now: now(), FileConstructor });
