@@ -32,7 +32,7 @@ The follow-up review found that the UUID listing Storage INSERT policy checked o
 - a matching reservation in `reserved` state that has not expired;
 - a still-owned, non-deleted draft listing.
 
-The same review found that anonymous Auth sessions were not explicitly rejected by the UUID listing draft creation RPC or the listing media reserve/finalize/delete Edge Functions. These paths now require a verified permanent Auth user; owner-only listing media metadata reads and Storage owner reads also reject anonymous Auth sessions.
+The same review found that anonymous Auth sessions were not explicitly rejected by the UUID listing draft creation RPC or the listing media reserve/finalize/delete Edge Functions. These paths now require a verified permanent Auth user; owner-only listing media metadata reads and Storage owner reads also reject anonymous Auth sessions. The browser listing-draft and listing-media services now fail fast for anonymous sessions as well, while the database and Edge Function checks remain authoritative.
 
 Disposable SQL coverage now includes unreserved uploads, expired reservations, anonymous Auth uploads despite a valid reservation, anonymous reads of draft media metadata, and anonymous listing-draft creation. The SQL compilation workflow was reordered so the reservation table exists before the Storage policy migration and its integration test run.
 
