@@ -13,7 +13,6 @@ const valid = {
   cashDirection: "receive",
   cashAmount: 25000000,
   files: [],
-  categoryAttributes: { device_type: "laptop" },
 };
 
 function fakeClient({ user = { id: "user-1" }, rpcResult = { data: "draft-1", error: null } } = {}) {
@@ -30,7 +29,7 @@ function fakeClient({ user = { id: "user-1" }, rpcResult = { data: "draft-1", er
 
 test("creates a draft through exactly one atomic RPC", async () => {
   const { client, calls } = fakeClient();
-  const result = await createListingDraftService(client).createDraft(valid);
+  const result = await createListingDraftService(client).createDraft({ ...valid, categoryAttributes: { device_type: "laptop" } });
   assert.equal(result, "draft-1");
   assert.equal(calls.length, 2);
   assert.equal(calls[1][1], "create_listing_draft");
@@ -88,6 +87,7 @@ test("maps every supported Persian category to its stable database slug", async 
     await createListingDraftService(client).createDraft({
       ...valid,
       category,
+      categoryAttributes: {},
       cashDirection: "none",
       cashAmount: null,
     });
