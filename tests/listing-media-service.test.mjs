@@ -78,6 +78,14 @@ test("rejects unauthenticated user before reservation", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("rejects anonymous Auth user before reading or deleting draft media", async () => {
+  const { client, calls } = makeClient({ user: { id: userId, is_anonymous: true } });
+  const service = createListingMediaService(client);
+  await assert.rejects(service.getDraftMediaProgress({ listingId }), /حساب دائمی/);
+  await assert.rejects(service.deleteFromDraft({ mediaId }), /حساب دائمی/);
+  assert.equal(calls.length, 0);
+});
+
 test("rejects numeric or malformed listing IDs and unsupported files", async () => {
   const { client, calls } = makeClient();
   const service = createListingMediaService(client);
