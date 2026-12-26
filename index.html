@@ -531,7 +531,6 @@ textarea {
       }
       renderMediaQueue();
       if(rejected.length)addText(mediaPreview,'p','media-preview-fallback',rejected.join(' '));
-      const added=mediaQueue.filter(item=>item.status==='queued');
       await Promise.all(accepted.map(file=>{
         const item=mediaQueue.find(candidate=>candidate.source===file);
         return item?scheduleMediaPreparation(item.id):Promise.resolve();
