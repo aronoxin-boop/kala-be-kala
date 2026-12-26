@@ -343,3 +343,36 @@ test("local draft store resolves the active account scope for each operation", a
   activeScope = "user-a";
   assert.equal((await store.load()).fields.title, "پیش‌نویس حساب اول");
 });
+
+
+test("enforces the listing source-media quota when saving and restoring a queue", () => {
+  const sizedFile = (name, size) => ({
+    name, type: "image/jpeg", lastModified: 1, size,
+    slice: () => ({ size }),
+  });
+  const oversizedQueue = Array.from({ length: 3 }, (_, index) => ({
+    id: index + 1,
+    status: "queued",
+    source: sizedFile(`photo-${index}.jpg`, 50 * 1024 * 1024),
+    preparedFile: null,
+  }));
+  assert.throws(() => createLocalDraftRecord({
+    fields: {}, media: oversizedQueue,
+  }), /source media exceeds the listing media limit/);
+  assert.throws(() => restoreLocalDraftMediaQueue(oversizedQueue), /source media exceeds the listing media limit/);
+});
+
+test("accepts the exact 120 MiB source-media quota in local drafts", () => {
+  const sizedFile = (name, size) => ({
+    name, type: "image/jpeg", lastModified: 1, size,
+    slice: () => ({ size }),
+  });
+  const media = [50, 50, 20].map((mb, index) => ({
+    id: index + 1,
+    status: "queued",
+    source: sizedFile(`photo-${index}.jpg`, mb * 1024 * 1024),
+  }));
+  const record = createLocalDraftRecord({ fields: {}, media }, 1000);
+  assert.equal(record.media.length, 3);
+  assert.equal(restoreLocalDraftMediaQueue(media).length, 3);
+});
