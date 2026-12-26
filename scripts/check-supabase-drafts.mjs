@@ -185,7 +185,7 @@ assert.match(atomicListingTest, /JSON null category attribute unexpectedly accep
 assert.match(atomicListingTest, /Boolean category attribute unexpectedly accepted/i, 'SQL tests must reject boolean attribute values');
 assert.match(atomicListingTest, /Array category attributes unexpectedly accepted/i, 'SQL tests must reject non-object attribute payloads');
 assert.match(atomicListingTest, /Blank category attribute unexpectedly accepted/i, 'SQL tests must reject blank text attribute values');
-assert.match(atomicListingTest, /Unknown category attribute unexpectedly accepted/i, 'SQL tests must reject unknown attribute keys at the category boundary');
+assert.match(atomicListingTest, /\\"make\\":\\"Toyota\\",\\"unexpected\\":\\"value\\"/i, 'SQL tests must cover an unknown key alongside an otherwise valid vehicle attribute');
 assert.match(atomicListingTest, /Unknown enum option unexpectedly accepted/i, 'SQL tests must reject unsupported enum values');
 assert.match(atomicListingTest, /Fractional integer attribute unexpectedly accepted/i, 'SQL tests must reject fractional values for integer attributes');
 assert.match(atomicListingTest, /Oversized category attribute object unexpectedly accepted/i, 'SQL tests must enforce the category attribute key-count limit');
