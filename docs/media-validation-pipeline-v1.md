@@ -48,6 +48,20 @@ Supabase documents WebAssembly support in Edge Functions and provides an ImageMa
 
 This is a candidate, not yet approved for production processing. Supabase's hosted Edge Function limits currently document 256 MB maximum memory and 2 seconds of CPU time per worker. ImageMagick may exceed those constraints for large or adversarial inputs. Before choosing limits or wiring this into finalization, benchmark representative JPEG/PNG/WebP files and worst-case dimensions in the actual Edge runtime. Set compressed-byte, decoded-pixel, frame-count and output-byte caps from measured safety margins, not from compressed file size alone.
 
+### Isolated ImageMagick WASM experiment (not production)
+
+An isolated proof-of-concept now exists in:
+- `supabase/functions/_shared/media-image-sanitizer-poc.ts`
+- `supabase/functions/_shared/media-image-sanitizer-poc.test.ts`
+
+It pins `@imagemagick/magick-wasm@0.0.47`, initializes the WASM binary, accepts only JPEG/PNG/WebP input, requests a full image collection decode, rejects multi-frame input, applies EXIF orientation, strips profiles/comments, and re-encodes to WebP. ImageMagick resource ceilings are set before decode: width/height 4096, image list length 1, profile size 1 MiB, pixel-cache memory 96 MiB and processing time 2 seconds. Additional experiment-only limits are 4 MiB compressed input, 4 million decoded pixels, 2048-pixel longest edge and 2 MiB output.
+
+The prototype has four Deno tests for successful decode/re-encode, profile/comment stripping, malformed/truncated bytes and the compressed-input cap. The test fixture injects an opaque EXIF-named profile and a comment; it is **not yet a real camera JPEG containing GPS IFD coordinates**. Therefore the tests must not be reported as proof that GPS tags are removed from real camera files. A real GPS-bearing fixture, ICC color-management validation, orientation fixtures, multi-frame fixtures and resource benchmarks remain required.
+
+The experiment is deliberately not imported by any production Edge Function. It is not connected to upload, finalization or delivery. The Supabase image-manipulation guide warns that hosted Edge Functions may hit resource limits for complex processing or images above 5 MB; its general worker limit also documents 256 MB memory and 2 seconds CPU. Consequently these conservative prototype limits are test inputs, not evidence that the Edge runtime can safely process the maximum case. Measure in CI and, before production, in an isolated runtime with realistic adversarial files. If the measured envelope is too narrow, move image processing to a controlled worker rather than increasing limits blindly.
+
+Current execution status at commit `6eb1c542efba1a88e5f6c44a306d5a59cc38b225`: the Media validation unit-test workflow is queued; no successful Deno test or resource benchmark is claimed.
+
 ## 4. Video processing
 
 A 16-byte MP4/WebM signature is not video validation. It does not establish a valid container, safe streams, supported codecs, duration, dimensions, frame rate or successful decode.
