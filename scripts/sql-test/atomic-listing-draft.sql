@@ -28,7 +28,9 @@ begin
     raise exception 'authenticated cannot execute the listing draft RPC';
   end if;
   if has_column_privilege('authenticated','public.listings','category_attributes','INSERT')
-     or has_column_privilege('authenticated','public.listings','category_attributes','UPDATE') then
+     or has_column_privilege('authenticated','public.listings','category_attributes','UPDATE')
+     or has_column_privilege('authenticated','public.listings','category_attributes_version','INSERT')
+     or has_column_privilege('authenticated','public.listings','category_attributes_version','UPDATE') then
     raise exception 'authenticated can directly mutate category attributes';
   end if;
   if has_table_privilege('authenticated','public.listings','INSERT')
