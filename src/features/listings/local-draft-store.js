@@ -21,18 +21,28 @@ function copyMetadata(file) {
     || file.size <= 0 || file.size > 50 * 1024 * 1024) {
     throw new TypeError("Invalid local draft media file.");
   }
+  const name = String(file.name ?? "media").slice(0, 255);
+  const type = String(file.type ?? "").slice(0, 128);
+  const lastModified = Number.isSafeInteger(file.lastModified) && file.lastModified >= 0
+    ? file.lastModified
+    : 0;
   return Object.freeze({
-    name: String(file.name ?? "media"),
-    type: String(file.type ?? ""),
-    lastModified: Number.isFinite(file.lastModified) ? file.lastModified : 0,
+    name,
+    type,
+    lastModified,
     size: file.size,
-    blob: file.slice(0, file.size, file.type || "application/octet-stream"),
+    blob: file.slice(0, file.size, type || "application/octet-stream"),
   });
 }
 
 function restoreFile(record, FileConstructor) {
-  if (!record || !record.blob || typeof record.blob.size !== "number"
-    || record.blob.size <= 0 || record.blob.size > 50 * 1024 * 1024) {
+  if (!record || typeof record.name !== "string" || record.name.length > 255
+    || typeof record.type !== "string" || record.type.length > 128
+    || !Number.isSafeInteger(record.lastModified) || record.lastModified < 0
+    || !Number.isSafeInteger(record.size) || record.size <= 0
+    || record.size > 50 * 1024 * 1024
+    || !record.blob || !Number.isSafeInteger(record.blob.size)
+    || record.blob.size !== record.size) {
     throw new TypeError("Invalid local draft media record.");
   }
   return new FileConstructor([record.blob], record.name, {
@@ -47,12 +57,16 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
   }
   const media = Array.from(payload.media ?? []);
   if (media.length > 8) throw new RangeError("A local draft can contain at most eight media files.");
+  const mediaIds = new Set();
   const safeMedia = media.map((entry, index) => {
     if (!entry || !ALLOWED_STATUSES.has(entry.status)) {
       throw new TypeError("Invalid local draft media status.");
     }
+    const id = Number.isSafeInteger(entry.id) && entry.id > 0 ? entry.id : index + 1;
+    if (mediaIds.has(id)) throw new TypeError("Duplicate local draft media id.");
+    mediaIds.add(id);
     return Object.freeze({
-      id: Number.isSafeInteger(entry.id) ? entry.id : index + 1,
+      id,
       status: entry.status,
       source: copyMetadata(entry.source),
       prepared: entry.preparedFile ? copyMetadata(entry.preparedFile) : null,
@@ -126,7 +140,12 @@ export function restoreLocalDraftMediaQueue(media) {
   return Object.freeze(media.map((item, index) => {
     if (!item || !ALLOWED_STATUSES.has(item.status) || !Number.isSafeInteger(item.id)
       || item.id <= 0 || ids.has(item.id)
-      || !item.source || !Number.isSafeInteger(item.source.size) || item.source.size <= 0) {
+      || !item.source || typeof item.source.slice !== "function"
+      || !Number.isSafeInteger(item.source.size) || item.source.size <= 0
+      || item.source.size > 50 * 1024 * 1024
+      || (item.preparedFile && (typeof item.preparedFile.slice !== "function"
+        || !Number.isSafeInteger(item.preparedFile.size) || item.preparedFile.size <= 0
+        || item.preparedFile.size > 50 * 1024 * 1024))) {
       throw new TypeError("Invalid local draft media queue item.");
     }
     ids.add(item.id);
@@ -149,15 +168,19 @@ export function restoreLocalDraftMediaQueue(media) {
 export function restoreLocalDraftRecord(record, options = {}) {
   const now = options.now ?? Date.now();
   const FileConstructor = options.FileConstructor ?? globalThis.File;
-  if (!record || record.version !== 1 || !Number.isFinite(record.expiresAt)
-    || record.expiresAt <= now || !FileConstructor
-    || !record.fields || typeof record.fields !== "object"
+  if (!record || record.version !== 1 || !Number.isFinite(record.savedAt)
+    || !Number.isFinite(record.expiresAt) || record.expiresAt <= now
+    || record.expiresAt > record.savedAt + LOCAL_DRAFT_TTL_MS
+    || !FileConstructor || !record.fields || typeof record.fields !== "object"
     || !Array.isArray(record.media) || record.media.length > 8) return null;
   try {
+    const ids = new Set();
     const media = Array.from(record.media, entry => {
-      if (!entry || !ALLOWED_STATUSES.has(entry.status) || !Number.isSafeInteger(entry.id)) {
+      if (!entry || !ALLOWED_STATUSES.has(entry.status)
+        || !Number.isSafeInteger(entry.id) || entry.id <= 0 || ids.has(entry.id)) {
         throw new TypeError("Invalid local draft media entry.");
       }
+      ids.add(entry.id);
       return Object.freeze({
       id: entry.id,
       status: entry.status,
