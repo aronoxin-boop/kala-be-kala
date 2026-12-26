@@ -293,6 +293,7 @@ function makeFakeIndexedDB(options = {}) {
   const records = new Map();
   let openCount = 0;
   return {
+    records,
     open() {
       const request = {};
       const currentOpen = ++openCount;
@@ -335,6 +336,27 @@ test("serializes concurrent writes so the newest requested draft wins", async ()
   ]);
 
   assert.equal((await store.load()).fields.title, "آخرین نسخه");
+});
+
+test("serializes legacy migration ahead of a newer save", async () => {
+  const indexedDBRef = makeFakeIndexedDB({
+    openDelay: count => count === 1 ? 25 : 0,
+  });
+  const legacyRecord = createLocalDraftRecord({
+    fields: { title: "پیش‌نویس قدیمی" },
+  }, 1000);
+  indexedDBRef.records.set("active", legacyRecord);
+  const store = createLocalDraftStore({
+    indexedDBRef,
+    FileConstructor: FakeFile,
+    now: () => 5000,
+  });
+
+  const pendingLoad = store.load();
+  const pendingSave = store.save({ fields: { title: "پیش‌نویس جدید" } });
+  assert.equal((await pendingLoad).fields.title, "پیش‌نویس قدیمی");
+  await pendingSave;
+  assert.equal((await store.load()).fields.title, "پیش‌نویس جدید");
 });
 
 test("local draft store resolves the active account scope for each operation", async () => {
