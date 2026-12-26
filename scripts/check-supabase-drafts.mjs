@@ -300,6 +300,7 @@ assert.equal((barterOffers.match(/^commit;$/gim) ?? []).length, 1, 'Barter offer
 
 const barterOfferTest = readFileSync(new URL('scripts/sql-test/barter-offer-engine.sql', root), 'utf8');
 assert.match(barterOfferTest, /Cash terms without payer_side were unexpectedly accepted/i, 'SQL test must reject cash terms with a missing payer side');
+assert.match(barterOfferTest, /Cash terms without an amount were unexpectedly accepted/i, 'SQL test must reject cash terms with a missing amount');
 assert.match(barterOffers, /swap_offer_completions/i, 'Bilateral completion confirmations must be persisted');
 assert.match(barterOffers, /create policy swap_completions_party_read/i, 'Completion confirmations must be party-readable only');
 assert.match(barterOffers, /grant select \(version_id, user_id, confirmed_at\)[\s\S]*on public[.]swap_offer_completions to authenticated/i, 'Participants must be able to read bilateral completion confirmations');
