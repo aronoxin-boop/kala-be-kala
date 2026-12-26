@@ -46,6 +46,7 @@ test("creates a draft through exactly one atomic RPC for the verified user", asy
   assert.equal(calls.rpc[0].args.p_category_slug, "real-estate");
   assert.equal(calls.rpc[0].args.p_cash_direction, "owner_pays");
   assert.equal(calls.rpc[0].args.p_cash_amount_minor, 1_250_000);
+  assert.deepEqual(calls.rpc[0].args.p_category_attributes, {});
   assert.deepEqual(calls.rpc[0].args.p_wants, draft.wants);
   assert.equal("owner_id" in calls.rpc[0].args, false);
   assert.equal("status" in calls.rpc[0].args, false);
@@ -123,16 +124,13 @@ test("fails closed when media files are supplied outside the coordinated upload 
   assert.equal(calls.rpc.length, 0);
 });
 
-test("fails closed instead of silently dropping category-specific attributes", async () => {
+test("sends validated category-specific attributes through the atomic RPC", async () => {
   const { client, calls } = makeClient();
-  await assert.rejects(
-    createListingDraftService(client).createDraft({
-      ...draft,
-      category: "خودرو",
-      categoryAttributes: { make: "پژو", year: 1398 },
-    }),
-    /ذخیره مشخصات اختصاصی دسته‌بندی هنوز در مسیر امن پایگاه داده فعال نشده است/,
-  );
-  assert.equal(calls.auth, 0);
-  assert.equal(calls.rpc.length, 0);
+  await createListingDraftService(client).createDraft({
+    ...draft,
+    category: "خودرو",
+    categoryAttributes: { make: "پژو", year: 1398 },
+  });
+  assert.equal(calls.rpc.length, 1);
+  assert.deepEqual(calls.rpc[0].args.p_category_attributes, { make: "پژو", year: 1398 });
 });
