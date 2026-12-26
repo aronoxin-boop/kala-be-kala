@@ -2,7 +2,7 @@
 
 Status date: 2026-12-27  
 Target branch: `architecture/blueprint-v1`  
-Reviewed branch head: `21c796c9d2795ad395aed75095210e3a0b11a5c6`  
+Reviewed branch head: `0a1e4f250b494911ad571835bb7d79df22364233`  
 Production/main reference: `main` at `b612a59ebc4bd84303ced7e6ced7a7cc6e37f641`
 
 ## Release decision
@@ -16,7 +16,9 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Area | Observed state | Beta status |
 |---|---|---|
 | Homepage and discovery | Persian RTL page, categories, province/city filters, saved-ad UI and marketplace loader exist. | Needs browser/device acceptance |
-| Account access | Supabase client is initialized, but provider/redirect configuration is intentionally disabled and sign-in button remains disabled. | BLOCKED |
+| Account access | Supabase client is initialized with PKCE, persisted sessions and automatic refresh, but provider/redirect configuration is intentionally disabled, `redirectTo` is not supplied and sign-in button remains disabled. | BLOCKED |
+| Staging project | Separate `kala-be-kala-beta` project exists (`yugxzcfimqkoneqdxvil`, `eu-central-1`, Free plan, `ACTIVE_HEALTHY`), but currently has no public tables, migrations or Edge Functions. Auth provider configuration could not be verified with the available read-only project tools. | BLOCKED |
+| Environment separation | `index.html` still hardcodes the production project URL and publishable key. A staging build/configuration boundary is required before any browser integration test. | BLOCKED |
 | Listing form | Validation, category attributes, media selection/preparation, local preview and optional IndexedDB draft are wired. Submit only creates a local preview; it does not persist or publish a listing. | BLOCKED |
 | Listing draft backend | Atomic draft RPC and service exist in branch drafts/code, but the served page does not instantiate the submission workflow. | BLOCKED |
 | Listing media | Reservation/upload/finalization/delivery/deletion components and tests exist, but the live form is not connected. Live Storage bucket and Edge Function deployment are unverified. | BLOCKED |
@@ -24,13 +26,13 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Conversations | Access/service drafts and tests exist; real Auth/RLS/Realtime integration is not verified for the target environment. | BLOCKED |
 | Reporting/moderation | Drafts and design exist; live roles, queues, admin bootstrap and real project policies are not deployed/verified. | BLOCKED |
 | Security | Many static and disposable-PostgreSQL tests are authored. They do not prove the live Supabase project's grants, RLS, Storage, Auth or Edge Functions. | BLOCKED |
-| CI | Latest static run `52012343904` and SQL run `52012332326` remain queued with no runner/job steps. | BLOCKED |
+| CI | Latest static run `52012906839` remains queued. At inspection, GitHub reported 314 queued runs and 20 in-progress runs repo-wide; sample static/media runs had been in the `npm test` step for hours. Job-log retrieval returned 404, so the exact hanging test is not yet identified. | BLOCKED |
 | Production isolation | No live Supabase migrations/settings or main-branch deployment were changed during this review. | PRESERVED |
 
 ## Hard blockers before inviting testers
 
-1. **Staging environment:** provision or identify a separate Supabase staging project. Record project URL, Auth configuration, schema revision, Storage buckets, Edge Function versions, allowed origins and backup/restore procedure. Do not use production for first integration tests.
-2. **Auth:** select and configure one usable sign-in method, exact Site URL and redirect allowlist, then verify callback, session persistence, sign-out and account switching using real test accounts.
+1. **Staging environment:** a separate Free Supabase project `kala-be-kala-beta` has been identified and is healthy, but is empty (no tables, migrations or Edge Functions). Record its project URL, Auth configuration, schema revision, Storage buckets, Edge Function versions, allowed origins and backup/restore procedure. Keep all staging work isolated; do not use production for first integration tests.
+2. **Environment split + Auth:** remove the hardcoded production endpoint from the staging build path and require an explicit environment config so a missing staging config fails closed rather than falling back to production. Then select and configure one usable sign-in method, exact Site URL and redirect allowlist, and verify callback, session persistence, sign-out and account switching using real test accounts.
 3. **Listing persistence:** connect the served form to the atomic draft workflow. A successful submit must create an unpublished draft and show explicit saving/upload/retry states. Do not publish automatically.
 4. **Media:** deploy and verify the canonical private listing-media bucket and matching Edge Functions in staging. Test actual image/video uploads, signed delivery, deletion, quotas, refresh recovery and cross-account denial. After refresh, ask users to reselect local files that are no longer available.
 5. **Barter core:** connect a minimal offer UI to the offer RPCs; verify two-party acceptance, counteroffer, expiry, cancellation, completion, dispute and deterministic listing locks with two real accounts. Confirm the cash-difference direction and IRR units are unambiguous.
@@ -71,10 +73,19 @@ Defer ratings/reputation, payments, automated dispute adjudication, broad public
 
 ## CI and branch notes
 
-- The latest observed static workflow run is queued: [run 52012343904](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52012343904).
-- The latest observed SQL draft compilation run is queued: [run 52012332326](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52012332326).
+- The latest observed static workflow run is queued: [run 52012906839](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52012906839); the previous static and SQL runs are also queued.
+- At the latest inspection, 314 workflow runs were queued and 20 were in progress. Example static and media jobs were still inside `npm test` hours after starting. Workflow logs could not be retrieved (404), so the underlying test or process keeping Node alive is not yet proven.
+- The static, media and SQL workflows do not currently define a concurrency policy. Do not add cancellation or cancel existing runs until the active tests are understood; do not manually cancel the backlog as part of this review.
 - The branch comparison reports `architecture/blueprint-v1` as diverged from `main` (1130 commits ahead, 2 behind). Do not merge/rebase this branch into main as a beta shortcut. First establish a clean release candidate strategy and review the exact diff.
 - All SQL under `supabase/drafts/` remains draft-only until separately reviewed, tested in staging and explicitly approved.
+
+## Follow-up inspection — 2026-12-27
+
+- Current development branch head is `0a1e4f250b494911ad571835bb7d79df22364233`; `main` remains `b612a59ebc4bd84303ced7e6ced7a7cc6e37f641`.
+- The beta Supabase project is separate from production and healthy, but has no schema or deployed functions. No migrations, Auth settings, Storage buckets or Edge Functions were changed during this inspection.
+- The served app still references production Supabase project `bgybtuydfloufaxmquwr` directly in `index.html`. The beta deployment must not reuse that configuration.
+- Auth code is already structured for PKCE and a single callback handler, but provider setup and an exact HTTPS redirect are intentionally absent. The current service only exposes Google sign-in; do not enable it until the owner selects and configures a provider for the target audience.
+- No GitHub Actions runs were cancelled or re-run. CI job logs were unavailable, and the long-running `npm test` step remains an unresolved blocker.
 
 ## Operating rule for this phase
 
