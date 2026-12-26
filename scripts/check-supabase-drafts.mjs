@@ -377,6 +377,7 @@ assert.match(listingMediaDeliveryTest, /accepts only verified permanent Auth use
 assert.match(listingMediaClient, /function requirePermanentUser/i, 'Listing media client must share a permanent-account guard');
 assert.match(listingMediaClient, /user[.]is_anonymous !== false/i, 'Listing media client must reject anonymous Auth users');
 assert.match(listingMediaClientTest, /rejects anonymous Auth user before reservation/i, 'Listing media client tests must reject anonymous Auth users');
+assert.match(listingMediaClientTest, /rejects anonymous Auth user before reading or deleting draft media/i, 'Listing media client tests must reject anonymous Auth for progress and deletion');
 assert.match(listingDraftClient, /userData[.]user[.]is_anonymous !== false/i, 'Listing draft client must reject anonymous Auth users');
 assert.match(listingDraftClientTest, /rejects anonymous Auth user before the listing draft RPC/i, 'Listing draft client tests must reject anonymous Auth users');
 for (const [label, edge] of [['reservation', listingMediaReserveEdge], ['finalization', listingMediaFinalizeEdge], ['deletion', listingMediaDeleteEdge]]) {
