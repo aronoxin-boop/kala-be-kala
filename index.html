@@ -239,6 +239,7 @@ textarea {
     import { getMediaPreparationErrorMessage } from './src/features/media/preparation-errors.js';
     import { createSerialTaskQueue } from './src/features/media/serial-task-queue.js';
     import { createMediaPreviewUrlStore } from './src/features/media/media-preview-url-store.js';
+    import { formatMediaQueueSummary, summarizeMediaQueue } from './src/features/media/media-queue-summary.js';
     import { serializeListingForm } from './src/app/listing-form-adapter.js';
     import { mountCategoryAttributeFields } from './src/app/category-attribute-form.js';
     import { getCategoryAttributes, getCategorySlug } from './src/features/listings/category-attributes.js';
@@ -446,7 +447,7 @@ textarea {
       mediaPreview.setAttribute('role','status');
       mediaPreview.setAttribute('aria-live','polite');
       const summary=document.createElement('p');summary.className='hint media-queue-summary';
-      summary.textContent=mediaQueue.length?mediaQueue.length+' از ۸ فایل در صف رسانه':'هنوز فایلی انتخاب نشده است.';
+      summary.textContent=mediaQueue.length?formatMediaQueueSummary(summarizeMediaQueue(mediaQueue)):'هنوز فایلی انتخاب نشده است.';
       mediaPreview.appendChild(summary);
       mediaQueue.forEach((entry,index)=>{
         const item=document.createElement('div');item.className='media-item';
