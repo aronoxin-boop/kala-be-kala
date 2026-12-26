@@ -30,7 +30,7 @@ export function createListingDraftService(client) {
 
       const { data: userData, error: userError } = await client.auth.getUser();
       if (userError) throw userError;
-      if (!userData?.user?.id) throw new Error("برای ثبت پیش‌نویس ابتدا وارد حساب شو.");
+      if (!userData?.user?.id || userData.user.is_anonymous !== false) throw new Error("برای ثبت پیش‌نویس ابتدا وارد حساب دائمی شو.");
 
       const value = validation.value;
       const direction = value.cashDirection === "pay"
