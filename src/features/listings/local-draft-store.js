@@ -2,6 +2,13 @@ const DATABASE_NAME = "kala-be-kala-local-drafts";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "drafts";
 const ACTIVE_DRAFT_KEY = "active";
+
+export function getLocalDraftStorageKey(scope = "device") {
+  if (typeof scope !== "string" || !/^[a-zA-Z0-9._:-]{1,128}$/.test(scope)) {
+    throw new TypeError("A valid local draft storage scope is required.");
+  }
+  return `${ACTIVE_DRAFT_KEY}:${scope}`;
+}
 export const LOCAL_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const ALLOWED_STATUSES = new Set([
@@ -52,21 +59,29 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
     });
   });
   const fields = payload.fields;
-  const categoryAttributes = fields.categoryAttributes && typeof fields.categoryAttributes === "object" && !Array.isArray(fields.categoryAttributes)
+  const rawAttributes = fields.categoryAttributes && typeof fields.categoryAttributes === "object" && !Array.isArray(fields.categoryAttributes)
     ? fields.categoryAttributes
     : {};
+  const categoryAttributes = {};
+  for (const [key, value] of Object.entries(rawAttributes).slice(0, 40)) {
+    if (key.length <= 100 && ["string", "number", "boolean"].includes(typeof value)) {
+      const normalized = String(value);
+      if (normalized.length <= 160) categoryAttributes[key] = normalized;
+    }
+  }
+  const wants = Array.from(fields.wants ?? [], value => String(value)).slice(0, 5).map(value => value.slice(0, 160));
   return Object.freeze({
     version: 1,
     savedAt: now,
     expiresAt: now + LOCAL_DRAFT_TTL_MS,
     fields: Object.freeze({
-      title: String(fields.title ?? ""),
-      category: String(fields.category ?? ""),
-      province: String(fields.province ?? ""),
-      city: String(fields.city ?? ""),
-      offeredItem: String(fields.offeredItem ?? ""),
-      wants: Object.freeze(Array.from(fields.wants ?? [], value => String(value))),
-      description: String(fields.description ?? ""),
+      title: String(fields.title ?? "").slice(0, 100),
+      category: String(fields.category ?? "").slice(0, 80),
+      province: String(fields.province ?? "").slice(0, 60),
+      city: String(fields.city ?? "").slice(0, 60),
+      offeredItem: String(fields.offeredItem ?? "").slice(0, 160),
+      wants: Object.freeze(wants),
+      description: String(fields.description ?? "").slice(0, 3000),
       categoryAttributes: Object.freeze({ ...categoryAttributes }),
       cashDirection: String(fields.cashDirection ?? "none"),
       cashAmount: fields.cashAmount == null ? null : String(fields.cashAmount),
@@ -133,6 +148,8 @@ export function restoreLocalDraftMediaQueue(media) {
 export function restoreLocalDraftRecord(record, options = {}) {
   const now = options.now ?? Date.now();
   const FileConstructor = options.FileConstructor ?? globalThis.File;
+  const scope = options.scope ?? "device";
+  const storageKey = getLocalDraftStorageKey(scope);
   if (!record || record.version !== 1 || !Number.isFinite(record.expiresAt)
     || record.expiresAt <= now || !FileConstructor
     || !record.fields || typeof record.fields !== "object"
@@ -223,18 +240,18 @@ export function createLocalDraftStore(options = {}) {
     });
   }
   const clear = async () => {
-    await transact(indexedDBRef, "readwrite", store => store.delete(ACTIVE_DRAFT_KEY));
+    await transact(indexedDBRef, "readwrite", store => store.delete(storageKey));
     return true;
   };
   return Object.freeze({
     available: true,
     async save(payload) {
       const record = createLocalDraftRecord(payload, now());
-      await transact(indexedDBRef, "readwrite", store => store.put(record, ACTIVE_DRAFT_KEY));
+      await transact(indexedDBRef, "readwrite", store => store.put(record, storageKey));
       return Object.freeze({ savedAt: record.savedAt, expiresAt: record.expiresAt });
     },
     async load() {
-      const record = await transact(indexedDBRef, "readonly", store => store.get(ACTIVE_DRAFT_KEY));
+      const record = await transact(indexedDBRef, "readonly", store => store.get(storageKey));
       if (!record) return null;
       const restored = restoreLocalDraftRecord(record, { now: now(), FileConstructor });
       if (!restored) {
