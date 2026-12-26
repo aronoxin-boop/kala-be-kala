@@ -229,8 +229,9 @@ export function createLocalDraftStore(options = {}) {
   const indexedDBRef = options.indexedDBRef ?? globalThis.indexedDB;
   const now = options.now ?? Date.now;
   const FileConstructor = options.FileConstructor ?? globalThis.File;
-  const scope = typeof options.scope === "function" ? options.scope() : (options.scope ?? "device");
-  const storageKey = getLocalDraftStorageKey(scope);
+  const getStorageKey = () => getLocalDraftStorageKey(
+    typeof options.scope === "function" ? options.scope() : (options.scope ?? "device"),
+  );
   if (!indexedDBRef || typeof indexedDBRef.open !== "function") {
     return Object.freeze({
       available: false,
@@ -240,18 +241,18 @@ export function createLocalDraftStore(options = {}) {
     });
   }
   const clear = async () => {
-    await transact(indexedDBRef, "readwrite", store => store.delete(storageKey));
+    await transact(indexedDBRef, "readwrite", store => store.delete(getStorageKey()));
     return true;
   };
   return Object.freeze({
     available: true,
     async save(payload) {
       const record = createLocalDraftRecord(payload, now());
-      await transact(indexedDBRef, "readwrite", store => store.put(record, storageKey));
+      await transact(indexedDBRef, "readwrite", store => store.put(record, getStorageKey()));
       return Object.freeze({ savedAt: record.savedAt, expiresAt: record.expiresAt });
     },
     async load() {
-      const record = await transact(indexedDBRef, "readonly", store => store.get(storageKey));
+      const record = await transact(indexedDBRef, "readonly", store => store.get(getStorageKey()));
       if (!record) return null;
       const restored = restoreLocalDraftRecord(record, { now: now(), FileConstructor });
       if (!restored) {
