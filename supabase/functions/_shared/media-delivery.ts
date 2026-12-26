@@ -10,6 +10,15 @@ export function isJsonContentType(value: string | null): boolean {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Accept only a verified, non-anonymous Supabase Auth user. */
+export function isPermanentAuthUser(user: unknown): user is { id: string; is_anonymous: false } {
+  if (!user || typeof user !== "object" || Array.isArray(user)) return false;
+  const candidate = user as Record<string, unknown>;
+  return typeof candidate.id === "string" &&
+    UUID_PATTERN.test(candidate.id) &&
+    candidate.is_anonymous === false;
+}
+
 export type MediaDeliveryRequest = {
   adId: string;
   mediaIds: string[];
