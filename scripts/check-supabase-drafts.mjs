@@ -156,6 +156,9 @@ assert.match(atomicListingRpc, /status, published_at, deleted_at[\s\S]*?'draft',
 assert.match(atomicListingRpc, /revoke insert on table public\.listings, public\.listing_wants,[\s\S]*?listing_cash_terms from public, anon, authenticated/i, 'Direct client INSERT must be revoked');
 assert.match(atomicListingRpc, /grant execute on function public\.create_listing_draft[\s\S]*?to authenticated/i, 'Only authenticated users may call the public wrapper');
 assert.match(atomicListingRpc, /p_cash_amount_minor bigint/i, 'RPC cash amount must be explicit integer rials');
+assert.match(atomicListingRpc, /validate_listing_category_attributes/i, 'Category attributes must be validated by the database RPC');
+assert.match(atomicListingRpc, /p_category_attributes jsonb/i, 'Category attributes must be passed as JSONB');
+assert.match(atomicListingRpc, /category_attributes/i, 'Category attributes must be persisted on listings');
 assert.match(atomicListingTest, /User B can read A private draft/i, 'Atomic listing tests must cover cross-user isolation');
 assert.match(atomicListingTest, /partial parent listing/i, 'Atomic listing tests must verify rollback after child failure');
 assert.match(atomicListingTest, /direct listing INSERT path/i, 'Atomic listing tests must verify direct INSERT revocation');
