@@ -252,7 +252,10 @@ textarea {
     let mediaQueue=[];
     let mediaQueueSequence=0;
     const enqueueMediaPreparation=createSerialTaskQueue();
-    const localDraftStore=createLocalDraftStore();
+    let localDraftScope="pending";
+    let localDraftScopeReady=false;
+    let localDraftUiReady=false;
+    const localDraftStore=createLocalDraftStore({scope:()=>localDraftScope});
     let draftSaveTimer=null;
     let isRestoringLocalDraft=false;
     let marketplace=null;
@@ -363,14 +366,30 @@ textarea {
         } finally { signOutButton.disabled=false; }
       });
       stopWatchingAuth=watchAuthSession(authService,state=>{
-        if(state.status==='loading') accountStatus.textContent='وضعیت حساب: در حال بررسی…';
-        else if(state.status==='error') accountStatus.textContent='وضعیت حساب فعلاً قابل دریافت نیست.';
+        if(state.status==='loading'){
+          localDraftScope='pending';localDraftScopeReady=false;
+          if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
+          accountStatus.textContent='وضعیت حساب: در حال بررسی…';
+        }
+        else if(state.status==='error'){
+          localDraftScope='pending';localDraftScopeReady=false;
+          if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
+          accountStatus.textContent='وضعیت حساب فعلاً قابل دریافت نیست.';
+        }
         else if(state.user) {
+          localDraftScope=state.user.id;
+          localDraftScopeReady=true;
+          if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
+          if(localDraftUiReady)refreshLocalDraftAvailability();
           const label=state.user.email || 'حساب کاربری';
           accountStatus.textContent='وارد شده‌ای: '+label;
           signOutButton.hidden=false;
           profileBootstrap.start(state.user);
         } else {
+          localDraftScope='anonymous';
+          localDraftScopeReady=true;
+          if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
+          if(localDraftUiReady)refreshLocalDraftAvailability();
           accountStatus.textContent='وارد حساب نشده‌ای؛ ورود پس از پیکربندی امن فعال می‌شود.';
           signOutButton.hidden=true;
           profileBootstrap.reset();
@@ -525,6 +544,7 @@ textarea {
       }
     }
     const localDraftStatus=document.getElementById('localDraftStatus');
+    localDraftUiReady=true;
     const autoSaveLocalDraft=document.getElementById('autoSaveLocalDraft');
     const restoreLocalDraftBtn=document.getElementById('restoreLocalDraftBtn');
     const deleteLocalDraftBtn=document.getElementById('deleteLocalDraftBtn');
@@ -542,6 +562,10 @@ textarea {
       };
     }
     async function saveLocalDraft(){
+      if(!localDraftScopeReady){
+        localDraftStatus.textContent='تا زمان مشخص‌شدن وضعیت حساب، ذخیره پیش‌نویس موقتاً متوقف است.';
+        return false;
+      }
       if(!localDraftStore.available){
         localDraftStatus.textContent='ذخیره محلی در این مرورگر پشتیبانی نمی‌شود.';
         return false;
@@ -572,6 +596,11 @@ textarea {
       draftSaveTimer=setTimeout(()=>{draftSaveTimer=null;saveLocalDraft();},650);
     }
     async function refreshLocalDraftAvailability(){
+      if(!localDraftScopeReady){
+        updateLocalDraftControls(false);
+        localDraftStatus.textContent='در انتظار تأیید وضعیت حساب برای بررسی پیش‌نویس‌ها…';
+        return;
+      }
       if(!localDraftStore.available){
         localDraftStatus.textContent='این مرورگر از ذخیره محلی پیش‌نویس پشتیبانی نمی‌کند.';
         return;
@@ -585,6 +614,10 @@ textarea {
       }
     }
     async function restoreLocalDraft(){
+      if(!localDraftScopeReady){
+        localDraftStatus.textContent='تا زمان مشخص‌شدن وضعیت حساب، بازیابی پیش‌نویس ممکن نیست.';
+        return;
+      }
       let draft;
       try{draft=await localDraftStore.load();}
       catch{localDraftStatus.textContent='بازیابی پیش‌نویس انجام نشد؛ دوباره تلاش کن.';return;}
@@ -629,6 +662,7 @@ textarea {
     document.getElementById('saveLocalDraftBtn').addEventListener('click',saveLocalDraft);
     restoreLocalDraftBtn.addEventListener('click',restoreLocalDraft);
     deleteLocalDraftBtn.addEventListener('click',async()=>{
+      if(!localDraftScopeReady){localDraftStatus.textContent='تا زمان مشخص‌شدن وضعیت حساب، حذف پیش‌نویس ممکن نیست.';return;}
       try{await localDraftStore.clear();updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس ذخیره‌شده از این دستگاه حذف شد.';}
       catch{localDraftStatus.textContent='حذف پیش‌نویس انجام نشد؛ دوباره تلاش کن.';}
     });
