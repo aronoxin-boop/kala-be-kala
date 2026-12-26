@@ -696,6 +696,7 @@ textarea {
       }
     }
     let localDraftRestoreInProgress=false;
+    let localDraftUserEditVersion=0;
     async function restoreLocalDraft(){
       if(localDraftRestoreInProgress)return;
       localDraftRestoreInProgress=true;
@@ -706,10 +707,12 @@ textarea {
           return;
         }
         const scopeVersion=localDraftScopeVersion;
+        const userEditVersion=localDraftUserEditVersion;
         let draft;
         try{draft=await localDraftStore.load();}
         catch{if(scopeVersion===localDraftScopeVersion)localDraftStatus.textContent='بازیابی پیش‌نویس انجام نشد؛ دوباره تلاش کن.';return;}
         if(scopeVersion!==localDraftScopeVersion)return;
+        if(userEditVersion!==localDraftUserEditVersion){localDraftStatus.textContent='فرم هنگام بررسی پیش‌نویس تغییر کرد؛ برای جلوگیری از جایگزینی اطلاعاتت، بازیابی لغو شد.';return;}
         if(!draft){updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس معتبری برای بازیابی پیدا نشد.';return;}
         isRestoringLocalDraft=true;
         try{
@@ -767,6 +770,7 @@ textarea {
     });
     refreshLocalDraftAvailability();
     function clearStaleFormFeedback(event){
+      if(event?.isTrusted)localDraftUserEditVersion++;
       refreshListingSafetyWarnings();
       if(event?.target?.matches('input,select,textarea') && event.target.id!=='mediaFiles'){
         event.target.setCustomValidity('');
