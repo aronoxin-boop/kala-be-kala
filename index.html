@@ -239,6 +239,7 @@ textarea {
     import { getMediaPreparationErrorMessage } from './src/features/media/preparation-errors.js';
     import { createSerialTaskQueue } from './src/features/media/serial-task-queue.js';
     import { createMediaPreviewUrlStore } from './src/features/media/media-preview-url-store.js';
+    import { cancelMediaQueueEntries } from './src/features/media/cancel-media-queue.js';
     import { formatMediaQueueSummary, summarizeMediaQueue } from './src/features/media/media-queue-summary.js';
     import { serializeListingForm } from './src/app/listing-form-adapter.js';
     import { mountCategoryAttributeFields } from './src/app/category-attribute-form.js';
@@ -258,6 +259,7 @@ textarea {
     let localDraftScopeReady=false;
     let localDraftScopeVersion=0;
     let localDraftUiReady=false;
+    let suppressLocalDraftAutosave=false;
     const localDraftStore=createLocalDraftStore({scope:()=>localDraftScope});
     let draftSaveTimer=null;
     let isRestoringLocalDraft=false;
@@ -368,35 +370,39 @@ textarea {
           accountStatus.textContent='خروج انجام نشد؛ دوباره تلاش کن.';
         } finally { signOutButton.disabled=false; }
       });
+      function updateLocalDraftScope(nextScope,nextReady){
+        if(localDraftScope===nextScope&&localDraftScopeReady===nextReady)return false;
+        localDraftScopeVersion++;
+        localDraftScope=nextScope;
+        localDraftScopeReady=nextReady;
+        if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
+        mediaQueue=cancelMediaQueueEntries(mediaQueue);
+        if(localDraftUiReady){
+          suppressLocalDraftAutosave=true;
+          try{renderMediaQueue();}
+          finally{suppressLocalDraftAutosave=false;}
+        }
+        return true;
+      }
       stopWatchingAuth=watchAuthSession(authService,state=>{
         if(state.status==='loading'){
-          localDraftScopeVersion++;
-          localDraftScope='pending';localDraftScopeReady=false;
-          if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
+          updateLocalDraftScope('pending',false);
           accountStatus.textContent='وضعیت حساب: در حال بررسی…';
         }
         else if(state.status==='error'){
-          localDraftScopeVersion++;
-          localDraftScope='pending';localDraftScopeReady=false;
-          if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
+          updateLocalDraftScope('pending',false);
           accountStatus.textContent='وضعیت حساب فعلاً قابل دریافت نیست.';
         }
         else if(state.user) {
-          localDraftScopeVersion++;
-          localDraftScope=state.user.id;
-          localDraftScopeReady=true;
-          if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
-          if(localDraftUiReady)refreshLocalDraftAvailability();
+          const scopeChanged=updateLocalDraftScope(state.user.id,true);
+          if(scopeChanged&&localDraftUiReady)refreshLocalDraftAvailability();
           const label=state.user.email || 'حساب کاربری';
           accountStatus.textContent='وارد شده‌ای: '+label;
           signOutButton.hidden=false;
           profileBootstrap.start(state.user);
         } else {
-          localDraftScopeVersion++;
-          localDraftScope='anonymous';
-          localDraftScopeReady=true;
-          if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
-          if(localDraftUiReady)refreshLocalDraftAvailability();
+          const scopeChanged=updateLocalDraftScope('anonymous',true);
+          if(scopeChanged&&localDraftUiReady)refreshLocalDraftAvailability();
           accountStatus.textContent='وارد حساب نشده‌ای؛ ورود پس از پیکربندی امن فعال می‌شود.';
           signOutButton.hidden=true;
           profileBootstrap.reset();
@@ -623,7 +629,7 @@ textarea {
       }
     }
     function scheduleLocalDraftSave(){
-      if(!autoSaveLocalDraft.checked||isRestoringLocalDraft)return;
+      if(suppressLocalDraftAutosave||!autoSaveLocalDraft.checked||isRestoringLocalDraft)return;
       if(draftSaveTimer)clearTimeout(draftSaveTimer);
       draftSaveTimer=setTimeout(()=>{draftSaveTimer=null;saveLocalDraft();},650);
     }
