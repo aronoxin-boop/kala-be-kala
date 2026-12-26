@@ -31,10 +31,12 @@ export const MEDIA_ACCEPT = [
 
 export const MAX_MEDIA_FILES = 8;
 export const MAX_MEDIA_FILE_BYTES = 50 * 1024 * 1024;
+export const MAX_MEDIA_TOTAL_BYTES = 120 * 1024 * 1024;
 
 const ERROR_MESSAGES = Object.freeze({
   invalid_input: "انتخاب فایل معتبر نیست؛ دوباره تلاش کن.",
   too_many_files: `حداکثر می‌توانی ${MAX_MEDIA_FILES} فایل انتخاب کنی.`,
+  too_many_bytes: "حجم مجموع فایل‌های انتخابی نباید بیشتر از ۱۲۰ مگابایت باشد.",
   unsupported_file: "یکی از فایل‌ها فرمت پشتیبانی‌نشده، اندازه نامعتبر یا حجم بیشتر از ۵۰ مگابایت دارد.",
   extension_mismatch: "پسوند نام یکی از فایل‌ها با نوع اعلام‌شده آن سازگار نیست.",
 });
@@ -74,12 +76,17 @@ export function validateMediaFiles(input) {
 
   if (files.length > MAX_MEDIA_FILES) return invalid("too_many_files");
 
+  let totalBytes = 0;
   for (const file of files) {
     if (!file || typeof file !== "object"
       || !Number.isSafeInteger(file.size)
       || file.size <= 0
       || file.size > MAX_MEDIA_FILE_BYTES) {
       return invalid("unsupported_file");
+    }
+    totalBytes += file.size;
+    if (!Number.isSafeInteger(totalBytes) || totalBytes > MAX_MEDIA_TOTAL_BYTES) {
+      return invalid("too_many_bytes");
     }
 
     const extension = getExtension(file);
