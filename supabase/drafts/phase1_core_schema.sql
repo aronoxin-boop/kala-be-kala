@@ -168,6 +168,7 @@ grant select (id, slug, name_fa, parent_id, is_active, sort_order)
 grant select (id, category_id, title, offered_item, description, province_name, city_name,
               status, published_at, expires_at, created_at, updated_at, deleted_at)
   on public.listings to anon, authenticated;
+grant select (category_attributes) on public.listings to anon, authenticated;
 -- RLS policies on child tables query these columns in public.listings.
 -- owner_id is available only to authenticated callers; deleted_at is needed
 -- by the public visibility predicate. RLS still filters which rows are visible.
