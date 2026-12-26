@@ -359,7 +359,7 @@ assert.match(listingMediaStorageTest, /unexpectedly uploaded without a reservati
 assert.match(listingMediaStorageTest, /unexpectedly used an expired media reservation/i, 'Storage integration test must reject expired reservations');
 assert.match(listingMediaStorageTest, /Anonymous Auth unexpectedly uploaded reserved media/i, 'Storage integration test must reject anonymous Auth even with a valid reservation');
 assert.match(listingMediaDeliveryShared, /export function isPermanentAuthUser/i, 'Media endpoints must share a fail-closed permanent-account check');
-assert.match(listingMediaDeliveryTest, /rejects anonymous Auth user/i, 'Media helper tests must reject anonymous Auth users');
+assert.match(listingMediaDeliveryTest, /accepts only verified permanent Auth users/i, 'Media helper tests must reject anonymous Auth users');
 for (const [label, edge] of [['reservation', listingMediaReserveEdge], ['finalization', listingMediaFinalizeEdge], ['deletion', listingMediaDeleteEdge]]) {
   assert.match(edge, /isPermanentAuthUser\(user\)/, `${label} endpoint must reject anonymous Auth users`);
 }
