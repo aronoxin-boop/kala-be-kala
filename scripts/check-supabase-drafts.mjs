@@ -28,6 +28,10 @@ const listingMediaDeliveryTest = readFileSync(new URL('supabase/functions/_share
 const listingMediaReserveEdge = readFileSync(new URL('supabase/functions/reserve-listing-media-upload/index.ts', root), 'utf8');
 const listingMediaFinalizeEdge = readFileSync(new URL('supabase/functions/finalize-listing-media/index.ts', root), 'utf8');
 const listingMediaDeleteEdge = readFileSync(new URL('supabase/functions/delete-listing-media/index.ts', root), 'utf8');
+const listingMediaClient = readFileSync(new URL('src/services/listing-media.js', root), 'utf8');
+const listingMediaClientTest = readFileSync(new URL('tests/listing-media-service.test.mjs', root), 'utf8');
+const listingDraftClient = readFileSync(new URL('src/services/listing-drafts.js', root), 'utf8');
+const listingDraftClientTest = readFileSync(new URL('tests/listing-drafts-service.test.mjs', root), 'utf8');
 const sqlDraftWorkflow = readFileSync(new URL('.github/workflows/sql-draft-compile.yml', root), 'utf8');
 
 assert.match(db, /revoke all privileges on table public[.]ads from public, anon, authenticated/i, 'All legacy ads table ACLs, including TRUNCATE, must be revoked before narrow grants');
@@ -370,6 +374,11 @@ assert.match(listingMediaStorageTest, /unexpectedly used an expired media reserv
 assert.match(listingMediaStorageTest, /Anonymous Auth unexpectedly uploaded reserved media/i, 'Storage integration test must reject anonymous Auth even with a valid reservation');
 assert.match(listingMediaDeliveryShared, /export function isPermanentAuthUser/i, 'Media endpoints must share a fail-closed permanent-account check');
 assert.match(listingMediaDeliveryTest, /accepts only verified permanent Auth users/i, 'Media helper tests must reject anonymous Auth users');
+assert.match(listingMediaClient, /function requirePermanentUser/i, 'Listing media client must share a permanent-account guard');
+assert.match(listingMediaClient, /user[.]is_anonymous !== false/i, 'Listing media client must reject anonymous Auth users');
+assert.match(listingMediaClientTest, /rejects anonymous Auth user before reservation/i, 'Listing media client tests must reject anonymous Auth users');
+assert.match(listingDraftClient, /userData[.]user[.]is_anonymous !== false/i, 'Listing draft client must reject anonymous Auth users');
+assert.match(listingDraftClientTest, /rejects anonymous Auth user before the listing draft RPC/i, 'Listing draft client tests must reject anonymous Auth users');
 for (const [label, edge] of [['reservation', listingMediaReserveEdge], ['finalization', listingMediaFinalizeEdge], ['deletion', listingMediaDeleteEdge]]) {
   assert.match(edge, /isPermanentAuthUser\(user\)/, `${label} endpoint must reject anonymous Auth users`);
 }
