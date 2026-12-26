@@ -351,4 +351,43 @@ begin
 end $$;
 
 reset session authorization;
+
+-- Anonymous Auth users have the authenticated database role but must not perform barter actions.
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims',
+ '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
+select public.submit_swap_offer(
+ '88888888-8888-4888-8888-888888888888',null,
+ '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
+   {"listing_id":"88888888-8888-4888-8888-888888888888","giver":"recipient"}]'::jsonb,
+ null,pg_catalog.now()+interval '2 days'
+) as offer_id \gset
+select set_config('test.anonymous_offer_id', :'offer_id', false);
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+select set_config('request.jwt.claims',
+ '{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":true}',false);
+do $
+begin
+  begin
+    perform public.accept_swap_offer(current_setting('test.anonymous_offer_id')::uuid);
+    raise exception 'Anonymous Auth unexpectedly accepted a barter offer';
+  exception when sqlstate '28000' then null;
+  end;
+  begin
+    perform public.submit_swap_offer(
+      '88888888-8888-4888-8888-888888888888',null,
+      '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},
+        {"listing_id":"88888888-8888-4888-8888-888888888888","giver":"recipient"}]'::jsonb,
+      null,pg_catalog.now()+interval '2 days'
+    );
+    raise exception 'Anonymous Auth unexpectedly created a barter offer';
+  exception when sqlstate '28000' then null;
+  end;
+end $;
+reset session authorization;
+
 select 'Barter offer engine SQL integration tests passed.' as result;
