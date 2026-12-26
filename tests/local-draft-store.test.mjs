@@ -181,3 +181,23 @@ test("bounds locally saved text and category attributes before persistence", () 
   assert.equal(Object.keys(record.fields.categoryAttributes).length, 40);
   assert.equal(record.fields.categoryAttributes.field_0.length, 160);
 });
+
+
+test("bounds restored text fields from locally modified IndexedDB records", () => {
+  const record = createLocalDraftRecord({ fields: { title: "safe" } }, 1000);
+  const tampered = {
+    ...record,
+    fields: {
+      ...record.fields,
+      title: "t".repeat(150),
+      description: "d".repeat(5000),
+      cashAmount: "9".repeat(100),
+      wants: ["w".repeat(300)],
+    },
+  };
+  const restored = restoreLocalDraftRecord(tampered, { now: 2000, FileConstructor: FakeFile });
+  assert.equal(restored.fields.title.length, 100);
+  assert.equal(restored.fields.description.length, 3000);
+  assert.equal(restored.fields.cashAmount.length, 40);
+  assert.equal(restored.fields.wants[0].length, 160);
+});
