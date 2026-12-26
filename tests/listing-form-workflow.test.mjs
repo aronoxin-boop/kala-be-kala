@@ -4,7 +4,7 @@ import { createListingFormWorkflow } from "../src/app/listing-form-workflow.js";
 
 const draftId = "22222222-2222-4222-8222-222222222222";
 
-function makeForm() {
+function makeForm(files = []) {
   const values = {
     "#adTitle": "معاوضه خودرو با زمین",
     "#adCategory": "ملک و زمین",
@@ -17,7 +17,7 @@ function makeForm() {
   };
   return {
     querySelector(selector) {
-      if (selector === "#mediaFiles") return { files: [] };
+      if (selector === "#mediaFiles") return { files };
       return Object.hasOwn(values, selector) ? { value: values[selector] } : null;
     },
     querySelectorAll(selector) {
@@ -26,7 +26,7 @@ function makeForm() {
   };
 }
 
-function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111" }, ui } = {}) {
+function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111" }, ui, mediaService: suppliedMediaService } = {}) {
   const calls = [];
   const states = [];
   const client = {
@@ -44,7 +44,7 @@ function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111" 
       return { data: draftId, error: null };
     },
   };
-  const mediaService = {
+  const mediaService = suppliedMediaService ?? {
     async uploadForDraft() { throw new Error("No media expected in this test"); },
     async getDraftMediaProgress() { return null; },
   };
@@ -152,4 +152,53 @@ test("requires a state callback when no UI nodes are injected", () => {
     getDraftMediaProgress() {},
   };
   assert.throws(() => createListingFormWorkflow({ client, mediaService }), /callback or injected UI/);
+});
+
+
+test("retry button resumes a partially failed media upload through the controller", async () => {
+  let uploadAttempts = 0;
+  const mediaId = "33333333-3333-4333-8333-333333333333";
+  const mediaService = {
+    async uploadForDraft() {
+      uploadAttempts += 1;
+      if (uploadAttempts === 1) {
+        const error = new Error("simulated transient upload failure");
+        error.failedIndex = 0;
+        throw error;
+      }
+      return [mediaId];
+    },
+    async getDraftMediaProgress() { return null; },
+  };
+  const submitButton = {
+    disabled: false,
+    setAttribute(name, value) { this[name] = value; },
+  };
+  const statusElement = {
+    textContent: "",
+    setAttribute(name, value) { this[name] = value; },
+  };
+  const retryButton = {
+    hidden: true,
+    disabled: true,
+    addEventListener(name, callback) { this[`on${name}`] = callback; },
+  };
+  const { workflow } = makeDependencies({
+    mediaService,
+    ui: { submitButton, statusElement, retryButton },
+  });
+  const imageFile = { name: "photo.jpg", type: "image/jpeg", size: 1024 };
+
+  const first = await workflow.submit(makeForm([imageFile]));
+  assert.equal(first.reason, "media-pending");
+  assert.equal(retryButton.hidden, false);
+  assert.equal(retryButton.disabled, false);
+  assert.match(statusElement.textContent, /بارگذاری همه رسانه‌ها کامل نشد/);
+
+  await retryButton.onclick();
+
+  assert.equal(uploadAttempts, 2);
+  assert.equal(retryButton.hidden, true);
+  assert.equal(retryButton.disabled, true);
+  assert.match(statusElement.textContent, /آگهی هنوز منتشر نشده/);
 });
