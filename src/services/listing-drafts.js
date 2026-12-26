@@ -6,7 +6,7 @@
  * separately and never accepts owner_id or a publication status from callers.
  */
 import { validateListingDraft } from "../features/listings/validation.js";
-import { getCategorySlug } from "../features/listings/category-attributes.js";
+import { CATEGORY_ATTRIBUTES_VERSION, getCategorySlug } from "../features/listings/category-attributes.js";
 
 export function createListingDraftService(client) {
   if (!client || typeof client.rpc !== "function" || typeof client.auth?.getUser !== "function") {
@@ -48,6 +48,7 @@ export function createListingDraftService(client) {
         p_cash_direction: direction,
         p_cash_amount_minor: value.cashAmount === null ? null : value.cashAmount * 10,
         p_category_attributes: value.categoryAttributes,
+        p_category_attributes_version: CATEGORY_ATTRIBUTES_VERSION,
       });
       if (error) throw error;
       return data;
