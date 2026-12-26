@@ -24,10 +24,6 @@ export function createListingDraftService(client) {
 
       // Never silently discard selected media: uploads are not yet wired to this
       // draft transaction, so fail closed until the reservation/finalization flow exists.
-      if (Object.keys(validation.value.categoryAttributes ?? {}).length > 0) {
-        throw new Error("ذخیره مشخصات اختصاصی دسته‌بندی هنوز در مسیر امن پایگاه داده فعال نشده است؛ فعلاً این فیلدها را خالی بگذار.");
-      }
-
       if (validation.value.files.length > 0) {
         throw new Error("آپلود عکس و ویدئو هنوز فعال نشده است؛ فایل‌ها را حذف کن و بعداً دوباره تلاش کن.");
       }
@@ -51,6 +47,7 @@ export function createListingDraftService(client) {
         p_wants: value.wants,
         p_cash_direction: direction,
         p_cash_amount_minor: value.cashAmount === null ? null : value.cashAmount * 10,
+        p_category_attributes: value.categoryAttributes,
       });
       if (error) throw error;
       return data;
