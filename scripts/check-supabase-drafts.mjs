@@ -306,7 +306,9 @@ assert.match(barterOfferTest, /Bilateral cancellation must close the offer and r
 assert.match(barterOfferTest, /Bilateral cancellation must restore eligible listings/i, 'SQL test must verify listing restoration after mutual cancellation');
 assert.match(barterOfferTest, /Repeated cancellation clicks must not duplicate audit events/i, 'SQL test must verify idempotent cancellation retries');
 assert.match(barterOfferTest, /Unrelated user can read cancellation confirmations/i, 'SQL test must verify cancellation privacy');
-assert.match(barterOfferTest, /Expired offer must close exactly once/i, 'SQL test must verify lazy expiry and idempotency');\nassert.equal((barterOffers.match(/if v_user is null or auth[.]jwt\(\) ->> 'is_anonymous' is distinct from 'false' then/gi) ?? []).length, 8, 'Every barter RPC must reject anonymous Auth users');\nassert.match(barterOfferTest, /Anonymous Auth unexpectedly accepted a barter offer/i, 'SQL test must reject anonymous Auth acceptance');\nassert.match(barterOfferTest, /Anonymous Auth unexpectedly created a barter offer/i, 'SQL test must reject anonymous Auth offer creation');
+assert.match(barterOfferTest, /Expired offer must close exactly once/i, 'SQL test must verify lazy expiry and idempotency');\nassert.equal((barterOffers.match(/if v_user is null or auth[.]jwt\(\) ->> 'is_anonymous' is distinct from 'false' then/gi) ?? []).length, 8, 'Every barter RPC must reject anonymous Auth users');
+assert.match(barterOfferTest, /Anonymous Auth unexpectedly accepted a barter offer/i, 'SQL test must reject anonymous Auth acceptance');
+assert.match(barterOfferTest, /Anonymous Auth unexpectedly created a barter offer/i, 'SQL test must reject anonymous Auth offer creation');
 
 
 
