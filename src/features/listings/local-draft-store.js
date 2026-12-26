@@ -10,6 +10,7 @@ export function getLocalDraftStorageKey(scope = "device") {
   return `${ACTIVE_DRAFT_KEY}:${scope}`;
 }
 export const LOCAL_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const LOCAL_DRAFT_MAX_TOTAL_BYTES = 240 * 1024 * 1024;
 
 const ALLOWED_STATUSES = new Set([
   "queued", "processing", "ready", "converted", "video_ready",
@@ -72,6 +73,11 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
       prepared: entry.preparedFile ? copyMetadata(entry.preparedFile) : null,
     });
   });
+  const totalMediaBytes = safeMedia.reduce((total, item) =>
+    total + item.source.size + (item.prepared?.size ?? 0), 0);
+  if (totalMediaBytes > LOCAL_DRAFT_MAX_TOTAL_BYTES) {
+    throw new RangeError("Local draft media exceeds the total storage limit.");
+  }
   const fields = payload.fields;
   const rawAttributes = fields.categoryAttributes && typeof fields.categoryAttributes === "object" && !Array.isArray(fields.categoryAttributes)
     ? fields.categoryAttributes
@@ -137,6 +143,7 @@ export function restoreLocalDraftMediaQueue(media) {
     throw new TypeError("Invalid local draft media queue.");
   }
   const ids = new Set();
+  let totalMediaBytes = 0;
   return Object.freeze(media.map((item, index) => {
     if (!item || !ALLOWED_STATUSES.has(item.status) || !Number.isSafeInteger(item.id)
       || item.id <= 0 || ids.has(item.id)
@@ -149,6 +156,10 @@ export function restoreLocalDraftMediaQueue(media) {
       throw new TypeError("Invalid local draft media queue item.");
     }
     ids.add(item.id);
+    totalMediaBytes += item.source.size + (item.preparedFile?.size ?? 0);
+    if (totalMediaBytes > LOCAL_DRAFT_MAX_TOTAL_BYTES) {
+      throw new RangeError("Local draft media exceeds the total storage limit.");
+    }
     const preparedFile = item.preparedFile ?? null;
     let status = item.status;
     if (!preparedFile && ["processing", "ready", "converted", "video_ready"].includes(status)) {
@@ -175,12 +186,17 @@ export function restoreLocalDraftRecord(record, options = {}) {
     || !Array.isArray(record.media) || record.media.length > 8) return null;
   try {
     const ids = new Set();
+    let totalMediaBytes = 0;
     const media = Array.from(record.media, entry => {
       if (!entry || !ALLOWED_STATUSES.has(entry.status)
         || !Number.isSafeInteger(entry.id) || entry.id <= 0 || ids.has(entry.id)) {
         throw new TypeError("Invalid local draft media entry.");
       }
       ids.add(entry.id);
+      totalMediaBytes += (entry.source?.size ?? 0) + (entry.prepared?.size ?? 0);
+      if (totalMediaBytes > LOCAL_DRAFT_MAX_TOTAL_BYTES) {
+        throw new RangeError("Local draft media exceeds the total storage limit.");
+      }
       return Object.freeze({
       id: entry.id,
       status: entry.status,
