@@ -62,10 +62,13 @@ using (deletion_state = 'ready' and exists (
 
 create policy listing_media_owner_read on public.listing_media
 for select to authenticated
-using (exists (
-  select 1 from public.listings l
-  where l.id = listing_id and l.owner_id = (select auth.uid())
-));
+using (
+  (select auth.jwt() ->> 'is_anonymous') = 'false'
+  and exists (
+    select 1 from public.listings l
+    where l.id = listing_id and l.owner_id = (select auth.uid())
+  )
+);
 
 -- Defense in depth: only the trusted server may insert metadata, and the
 -- metadata must point to the owner/listing UUID path for an unpublished listing.
