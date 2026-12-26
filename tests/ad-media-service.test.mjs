@@ -29,7 +29,7 @@ function makeClient({ reserve, upload, finalize, user = { id: "11111111-1111-411
 }
 
 const file = (name = "one.jpg", type = "image/jpeg", size = 10) =>
-  new Blob(["0123456789"], { type, size });
+  new File([new Uint8Array(size)], name, { type });
 
 test("reserves, uploads privately without upsert, then finalizes in order", async () => {
   const { client, calls } = makeClient();
