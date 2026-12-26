@@ -301,6 +301,8 @@ assert.match(barterOffers, /swap_offer_completions/i, 'Bilateral completion conf
 assert.match(barterOffers, /create policy swap_completions_party_read/i, 'Completion confirmations must be party-readable only');
 assert.match(barterOffers, /grant select \(version_id, user_id, confirmed_at\)[\s\S]*on public[.]swap_offer_completions to authenticated/i, 'Participants must be able to read bilateral completion confirmations');
 assert.match(barterOffers, /create or replace function kala_private[.]complete_swap_offer/i, 'A transactional bilateral completion routine is required');
+assert.match(barterOffers, /Accepted offer is missing one or more active listing locks/i, 'Completion must fail closed when any reserved listing lock is missing');
+assert.match(barterOfferTest, /Completion unexpectedly succeeded with a missing active listing lock/i, 'SQL test must verify completion refuses a missing active lock');
 assert.match(barterOffers, /create or replace function kala_private[.]dispute_swap_offer/i, 'Dispute reporting must be available for accepted offers');
 assert.match(barterOffers, /delete from kala_private[.]swap_offer_listing_locks/i, 'Successful bilateral completion must release listing locks');
 assert.match(barterOffers, /Locks deliberately remain until an audited administrative resolution/i, 'Disputed trades must retain locks pending controlled resolution');
