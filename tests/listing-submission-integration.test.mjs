@@ -16,7 +16,7 @@ function makeClient({ failUpload = false } = {}) {
     auth: {
       async getUser() {
         events.push("auth");
-        return { data: { user: { id: userId } }, error: null };
+        return { data: { user: { id: userId, is_anonymous: false } }, error: null };
       },
     },
     async rpc(name, args) {
