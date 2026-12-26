@@ -376,11 +376,12 @@ textarea {
         localDraftScope=nextScope;
         localDraftScopeReady=nextReady;
         if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
-        mediaQueue=cancelMediaQueueEntries(mediaQueue);
         if(localDraftUiReady){
           suppressLocalDraftAutosave=true;
-          try{renderMediaQueue();}
+          try{resetListingFormForScopeChange();}
           finally{suppressLocalDraftAutosave=false;}
+        }else{
+          mediaQueue=cancelMediaQueueEntries(mediaQueue);
         }
         return true;
       }
@@ -579,6 +580,41 @@ textarea {
     const autoSaveLocalDraft=document.getElementById('autoSaveLocalDraft');
     const restoreLocalDraftBtn=document.getElementById('restoreLocalDraftBtn');
     const deleteLocalDraftBtn=document.getElementById('deleteLocalDraftBtn');
+    function resetListingFormForScopeChange(){
+      const wasRestoring=isRestoringLocalDraft;
+      isRestoringLocalDraft=true;
+      try{
+        adForm.reset();
+        categoryAttributeForm.reset();
+        [...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());
+        const firstWant=wantedList.querySelector('.wanted-input');
+        if(firstWant)firstWant.value='';
+        refreshRemove();
+        adForm.querySelectorAll('input,select,textarea').forEach(field=>{
+          field.setCustomValidity('');
+          field.removeAttribute('aria-invalid');
+        });
+        document.getElementById('cashAmountWrap').hidden=true;
+        document.getElementById('cashAmount').required=false;
+        document.getElementById('mediaFiles').value='';
+        mediaQueue=cancelMediaQueueEntries(mediaQueue);
+        mediaQueue=[];
+        revokeMediaUrls();
+        mediaField.setCustomValidity('');
+        mediaField.removeAttribute('aria-invalid');
+        renderMediaQueue();
+        const preview=document.getElementById('draftPreview');
+        preview.replaceChildren();
+        preview.hidden=true;
+        const message=document.getElementById('formMessage');
+        message.textContent='';
+        message.style.cssText='';
+        updateLocalDraftControls(false);
+        refreshListingSafetyWarnings();
+      }finally{
+        isRestoringLocalDraft=wasRestoring;
+      }
+    }
     function updateLocalDraftControls(hasDraft){
       restoreLocalDraftBtn.hidden=!hasDraft;
       deleteLocalDraftBtn.hidden=!hasDraft;
