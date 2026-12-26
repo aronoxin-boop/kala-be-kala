@@ -60,7 +60,7 @@ The prototype has four Deno tests for successful decode/re-encode, profile/comme
 
 The experiment is deliberately not imported by any production Edge Function. It is not connected to upload, finalization or delivery. The Supabase image-manipulation guide warns that hosted Edge Functions may hit resource limits for complex processing or images above 5 MB; its general worker limit also documents 256 MB memory and 2 seconds CPU. Consequently these conservative prototype limits are test inputs, not evidence that the Edge runtime can safely process the maximum case. Measure in CI and, before production, in an isolated runtime with realistic adversarial files. If the measured envelope is too narrow, move image processing to a controlled worker rather than increasing limits blindly.
 
-Current execution status at commit `6eb1c542efba1a88e5f6c44a306d5a59cc38b225`: the Media validation unit-test workflow is queued; no successful Deno test or resource benchmark is claimed.
+Current execution status at POC test commit `596e67f1ee84ae8f205ac989f2179c2bb9e1697b`: Media validation unit-test run `51971039468` is queued; the static quality run for the preceding documentation commit `e123e6bb53aa0c28bb3f8aaa4cf661307cd3b922` is also queued. No successful Deno test or resource benchmark is claimed.
 
 ## 4. Video processing
 
