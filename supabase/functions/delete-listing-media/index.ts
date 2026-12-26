@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
-import { isJsonContentType, parseAllowedOrigins } from "../_shared/media-delivery.ts";
+import { isJsonContentType, isPermanentAuthUser, parseAllowedOrigins } from "../_shared/media-delivery.ts";
 
 const MAX_BODY_BYTES = 2048;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: authData, error: authError } = await authClient.auth.getUser(bearer[1]);
     const user = authData?.user;
-    if (authError || !user?.id) return json(401, { error: "unauthorized" }, origin, allowed);
+    if (authError || !isPermanentAuthUser(user)) return json(401, { error: "unauthorized" }, origin, allowed);
 
     const admin = createClient(projectUrl, service, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
