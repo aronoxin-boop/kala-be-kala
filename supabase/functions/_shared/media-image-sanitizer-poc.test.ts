@@ -20,11 +20,21 @@ Deno.test("decodes, normalizes and re-encodes a valid image", () => {
   });
 });
 
-Deno.test("removes EXIF profiles and free-form comments", () => {
-  const output = sanitizeImage(createMetadataFixture());
+Deno.test("removes an EXIF-named profile and free-form comments", () => {
+  const fixture = createMetadataFixture();
+  ImageMagick.read(fixture, (image) => {
+    if (!image.profileNames.some((name) => name.toLowerCase() === "exif")) {
+      throw new Error("test fixture did not retain its injected EXIF-named profile");
+    }
+    if (image.comment !== "private-location-fixture") {
+      throw new Error("test fixture did not retain its private comment");
+    }
+  });
+
+  const output = sanitizeImage(fixture);
   ImageMagick.read(output, (image) => {
     if (image.profileNames.some((name) => name.toLowerCase() === "exif")) {
-      throw new Error("EXIF profile survived sanitization");
+      throw new Error("EXIF-named profile survived sanitization");
     }
     if (image.comment !== null) {
       throw new Error("image comment survived sanitization");
