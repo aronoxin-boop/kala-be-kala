@@ -1,6 +1,8 @@
 import {
   ImageMagick,
+  MagickColor,
   MagickFormat,
+  Orientation,
 } from "npm:@imagemagick/magick-wasm@0.0.47";
 import {
   createMetadataFixture,
@@ -16,6 +18,36 @@ Deno.test("decodes, normalizes and re-encodes a valid image", () => {
     }
     if (image.width !== 24 || image.height !== 16) {
       throw new Error("output dimensions changed unexpectedly");
+    }
+  });
+});
+
+Deno.test("applies EXIF orientation before writing normalized pixels", () => {
+  const fixture = ImageMagick.read(
+    new MagickColor("#336699"),
+    24,
+    16,
+    (image) => {
+      image.format = MagickFormat.Jpeg;
+      image.quality = 90;
+      image.orientation = Orientation.RightTop;
+      return image.write((bytes) => bytes);
+    },
+  );
+
+  ImageMagick.read(fixture, (image) => {
+    if (image.orientation !== Orientation.RightTop) {
+      throw new Error("orientation fixture did not retain its EXIF orientation");
+    }
+  });
+
+  const output = sanitizeImage(fixture);
+  ImageMagick.read(output, (image) => {
+    if (image.width !== 16 || image.height !== 24) {
+      throw new Error("EXIF orientation was not applied to output dimensions");
+    }
+    if (image.orientation !== Orientation.TopLeft) {
+      throw new Error("normalized output retained a non-default orientation");
     }
   });
 });
