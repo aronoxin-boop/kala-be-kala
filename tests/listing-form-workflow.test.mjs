@@ -126,6 +126,7 @@ test("renders workflow states through injected UI nodes", async () => {
   const retryButton = {
     hidden: true,
     disabled: true,
+    addEventListener(name, callback) { this[`on${name}`] = callback; },
   };
   const { workflow, states } = makeDependencies({
     ui: { submitButton, statusElement, retryButton },
