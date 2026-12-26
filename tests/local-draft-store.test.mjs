@@ -204,6 +204,19 @@ test("bounds restored text fields from locally modified IndexedDB records", () =
 
 
 
+
+test("does not restore a locally modified draft with an extended lifetime", () => {
+  const record = createLocalDraftRecord({ fields: { title: "Draft" } }, 1000);
+  const extended = {
+    ...record,
+    expiresAt: record.savedAt + LOCAL_DRAFT_TTL_MS + 1,
+  };
+  assert.equal(restoreLocalDraftRecord(extended, {
+    now: 2000,
+    FileConstructor: FakeFile,
+  }), null);
+});
+
 test("rejects locally modified media metadata that does not match the stored blob", () => {
   const file = makeFile("one.jpg", "image/jpeg");
   const record = createLocalDraftRecord({
