@@ -165,6 +165,8 @@ assert.match(atomicListingRpc, /Unsupported category attributes version/i, 'The 
 assert.match(atomicListingRpc, /returns jsonb[\s\S]*?v_normalized jsonb/i, 'Server validation must return normalized category attributes');
 assert.match(atomicListingTest, /Unsupported category attribute version unexpectedly accepted/i, 'SQL tests must reject unknown category attribute versions');
 assert.match(atomicListingTest, /Category attributes version was not persisted/i, 'SQL tests must verify category attribute version persistence');
+assert.match(atomicListingRpc, /grant select \(category_attributes_version\) on public[.]listings to anon, authenticated/i, 'Clients may read but not mutate the category schema version');
+assert.match(atomicListingTest, /Category attribute text was not normalized before persistence/i, 'SQL tests must verify server-side text normalization');
 assert.match(atomicListingTest, /User B can read A private draft/i, 'Atomic listing tests must cover cross-user isolation');
 assert.match(atomicListingTest, /partial parent listing/i, 'Atomic listing tests must verify rollback after child failure');
 assert.match(atomicListingTest, /direct listing INSERT path/i, 'Atomic listing tests must verify direct INSERT revocation');
