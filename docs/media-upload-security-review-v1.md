@@ -24,6 +24,20 @@ However, this is a **header-validation and ownership-control workflow, not a com
 
 These controls are valuable, but the SQL files under `supabase/drafts/` are explicitly marked **DRAFT ONLY**. Their presence in GitHub does not prove they have been applied to the connected Supabase project. Likewise, the Edge Function source and `supabase/config.toml` do not prove that the functions are deployed or that their environment secrets and bucket configuration are correct.
 
+## Additional hardening from the 2026-12-26 repository review
+
+The follow-up review found that the UUID listing Storage INSERT policy checked owner path and draft ownership, but did not yet require the corresponding active upload reservation. The policy now calls a narrow `public.can_upload_listing_media(text)` helper that returns only a boolean and requires:
+- a verified, non-anonymous Auth identity;
+- a canonical owner/listing/file UUID path;
+- a matching reservation in `reserved` state that has not expired;
+- a still-owned, non-deleted draft listing.
+
+The same review found that anonymous Auth sessions were not explicitly rejected by the UUID listing draft creation RPC or the listing media reserve/finalize/delete Edge Functions. These paths now require a verified permanent Auth user; owner-only listing media metadata reads and Storage owner reads also reject anonymous Auth sessions.
+
+Disposable SQL coverage now includes unreserved uploads, expired reservations, anonymous Auth uploads despite a valid reservation, anonymous reads of draft media metadata, and anonymous listing-draft creation. The SQL compilation workflow was reordered so the reservation table exists before the Storage policy migration and its integration test run.
+
+**Verification status:** a source-level consistency review of these additions passed. GitHub Actions runs for SQL compilation, static checks, and media validation are still queued; no PostgreSQL or Deno test result is being claimed yet. No live Supabase project, bucket, policy, or deployed Edge Function was changed.
+
 ## Findings and remaining work
 
 ### High — uploaded content is not fully inspected
