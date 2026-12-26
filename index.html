@@ -760,13 +760,17 @@ textarea {
     restoreLocalDraftBtn.addEventListener('click',restoreLocalDraft);
     deleteLocalDraftBtn.addEventListener('click',async()=>{
       if(!localDraftScopeReady){localDraftStatus.textContent='تا زمان مشخص‌شدن وضعیت حساب، حذف پیش‌نویس ممکن نیست.';return;}
+      if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
       const scopeVersion=localDraftScopeVersion;
       try{await localDraftStore.clear();if(scopeVersion!==localDraftScopeVersion)return;updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس ذخیره‌شده از این دستگاه حذف شد.';}
       catch{if(scopeVersion!==localDraftScopeVersion)return;localDraftStatus.textContent='حذف پیش‌نویس انجام نشد؛ دوباره تلاش کن.';}
     });
     autoSaveLocalDraft.addEventListener('change',()=>{
       if(autoSaveLocalDraft.checked){localDraftStatus.textContent='ذخیره خودکار فعال شد؛ تغییرات با کمی تأخیر روی همین دستگاه ذخیره می‌شوند.';scheduleLocalDraftSave();}
-      else localDraftStatus.textContent='ذخیره خودکار خاموش شد؛ پیش‌نویس قبلی تا زمان انقضا باقی می‌ماند.';
+      else{
+        if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}
+        localDraftStatus.textContent='ذخیره خودکار خاموش شد؛ پیش‌نویس قبلی تا زمان انقضا باقی می‌ماند.';
+      }
     });
     refreshLocalDraftAvailability();
     function clearStaleFormFeedback(event){
