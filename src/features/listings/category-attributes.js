@@ -9,6 +9,8 @@ const field = (id, label, type = "text", extra = {}) => Object.freeze({
 
 const options = (values) => Object.freeze(values.map(([value, label]) => Object.freeze({ value, label })));
 
+export const CATEGORY_ATTRIBUTES_VERSION = 1;
+
 export const CATEGORY_ATTRIBUTES = Object.freeze({
   "real-estate": Object.freeze([
     field("property_type", "نوع ملک", "select", { recommended: true, options: options([["land", "زمین"], ["apartment", "آپارتمان"], ["house", "خانه"], ["shop", "مغازه"], ["farm", "باغ یا زمین کشاورزی"], ["other", "سایر"]]) }),
