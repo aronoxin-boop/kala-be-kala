@@ -370,7 +370,7 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
 select set_config('request.jwt.claims',
  '{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":true}',false);
-do $
+do $anon$
 begin
   begin
     perform public.accept_swap_offer(current_setting('test.anonymous_offer_id')::uuid);
@@ -387,7 +387,7 @@ begin
     raise exception 'Anonymous Auth unexpectedly created a barter offer';
   exception when sqlstate '28000' then null;
   end;
-end $;
+end $anon$;
 reset session authorization;
 
 select 'Barter offer engine SQL integration tests passed.' as result;
