@@ -45,6 +45,12 @@ function validListingId(value) {
   return typeof value === "string" && UUID.test(value);
 }
 
+function requirePermanentUser(userData, message) {
+  const user = userData?.user;
+  if (!user?.id || user.is_anonymous !== false) throw new Error(message);
+  return user.id;
+}
+
 export function createListingMediaService(client) {
   requireClient(client);
   return Object.freeze({
@@ -61,8 +67,7 @@ export function createListingMediaService(client) {
 
       const { data: userData, error: userError } = await client.auth.getUser();
       if (userError) throw userError;
-      const userId = userData?.user?.id;
-      if (!userId) throw new Error("برای بارگذاری رسانه ابتدا وارد حساب شو.");
+      const userId = requirePermanentUser(userData, "برای بارگذاری رسانه ابتدا وارد حساب دائمی شو.");
 
       const completed = [];
       for (let index = 0; index < validation.files.length; index += 1) {
@@ -124,8 +129,7 @@ export function createListingMediaService(client) {
       if (!validListingId(listingId)) throw new TypeError("شناسه پیش‌نویس معتبر نیست.");
       const { data: userData, error: userError } = await client.auth.getUser();
       if (userError) throw userError;
-      const userId = userData?.user?.id;
-      if (!userId) throw new Error("برای بازیابی پیش‌نویس ابتدا وارد حساب شو.");
+      const userId = requirePermanentUser(userData, "برای بازیابی پیش‌نویس ابتدا وارد حساب دائمی شو.");
 
       const { data: listing, error: listingError } = await client
         .from("listings")
@@ -190,7 +194,7 @@ export function createListingMediaService(client) {
       if (!validListingId(mediaId)) throw new TypeError("شناسه رسانه معتبر نیست.");
       const { data: userData, error: userError } = await client.auth.getUser();
       if (userError) throw userError;
-      if (!userData?.user?.id) throw new Error("برای حذف رسانه ابتدا وارد حساب شو.");
+      requirePermanentUser(userData, "برای حذف رسانه ابتدا وارد حساب دائمی شو.");
       const result = unwrap(
         await client.functions.invoke("delete-listing-media", { body: { mediaId } }),
         "حذف رسانه انجام نشد.",
