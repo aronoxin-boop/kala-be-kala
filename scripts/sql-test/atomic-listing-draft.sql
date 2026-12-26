@@ -325,6 +325,48 @@ begin
   exception when invalid_parameter_value then null;
   end;
 
+  -- Reject unknown keys, invalid enum values, fractional integers, and oversized objects.
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"make":"Toyota","unexpected":"value"}'::jsonb
+    );
+    raise exception 'Unknown category attribute unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"gearbox":"telepathic"}'::jsonb
+    );
+    raise exception 'Unknown enum option unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"year":1400.5}'::jsonb
+    );
+    raise exception 'Fractional integer attribute unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      (select jsonb_object_agg('k' || n, to_jsonb(n::text))
+       from generate_series(1,13) as generated(n))
+    );
+    raise exception 'Oversized category attribute object unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
   -- Set the rollback baseline after successful category coverage cases.
   select count(*) into v_before from public.listings;
 
