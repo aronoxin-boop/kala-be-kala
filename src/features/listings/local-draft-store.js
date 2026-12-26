@@ -1,3 +1,5 @@
+import { MAX_MEDIA_FILES, MAX_MEDIA_FILE_BYTES, MAX_MEDIA_TOTAL_BYTES } from "../media/validation.js";
+
 const DATABASE_NAME = "kala-be-kala-local-drafts";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "drafts";
@@ -34,6 +36,23 @@ function copyMetadata(file) {
     size: file.size,
     blob: file.slice(0, file.size, type || "application/octet-stream"),
   });
+}
+
+function assertSourceMediaLimit(media) {
+  if (media.length > MAX_MEDIA_FILES) {
+    throw new RangeError("A local draft can contain at most eight media files.");
+  }
+  let totalBytes = 0;
+  for (const item of media) {
+    const size = item?.source?.size;
+    if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_MEDIA_FILE_BYTES) {
+      throw new TypeError("Invalid local draft source media file.");
+    }
+    totalBytes += size;
+    if (!Number.isSafeInteger(totalBytes) || totalBytes > MAX_MEDIA_TOTAL_BYTES) {
+      throw new RangeError("Local draft source media exceeds the listing media limit.");
+    }
+  }
 }
 
 function restoreFile(record, FileConstructor) {
@@ -73,6 +92,7 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
       prepared: entry.preparedFile ? copyMetadata(entry.preparedFile) : null,
     });
   });
+  assertSourceMediaLimit(safeMedia);
   const totalMediaBytes = safeMedia.reduce((total, item) =>
     total + item.source.size + (item.prepared?.size ?? 0), 0);
   if (totalMediaBytes > LOCAL_DRAFT_MAX_TOTAL_BYTES) {
@@ -144,6 +164,7 @@ export function restoreLocalDraftMediaQueue(media) {
   }
   const ids = new Set();
   let totalMediaBytes = 0;
+  assertSourceMediaLimit(media);
   return Object.freeze(media.map((item, index) => {
     if (!item || !ALLOWED_STATUSES.has(item.status) || !Number.isSafeInteger(item.id)
       || item.id <= 0 || ids.has(item.id)
@@ -187,6 +208,7 @@ export function restoreLocalDraftRecord(record, options = {}) {
   try {
     const ids = new Set();
     let totalMediaBytes = 0;
+    assertSourceMediaLimit(record.media);
     const media = Array.from(record.media, entry => {
       if (!entry || !ALLOWED_STATUSES.has(entry.status)
         || !Number.isSafeInteger(entry.id) || entry.id <= 0 || ids.has(entry.id)) {
