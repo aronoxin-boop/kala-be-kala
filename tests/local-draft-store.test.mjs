@@ -301,7 +301,7 @@ function makeFakeIndexedDB(options = {}) {
       setTimeout(() => {
         request.result = {
           objectStoreNames: { contains: () => true },
-          transaction() {
+          transaction(mode) {
             const transaction = {
               objectStore() {
                 return {
@@ -315,7 +315,10 @@ function makeFakeIndexedDB(options = {}) {
                 };
               },
             };
-            setTimeout(() => transaction.oncomplete?.(), 0);
+            setTimeout(() => {
+              options.afterTransactionComplete?.({ mode, records });
+              transaction.oncomplete?.();
+            }, 0);
             return transaction;
           },
           close() {},
@@ -489,4 +492,34 @@ test("pending clears cannot delete another account draft after a scope switch", 
   assert.equal((await store.load()).fields.title, "پیش‌نویس ب");
   activeScope = "user-a";
   assert.equal(await store.load(), null);
+});
+
+
+test("legacy migration preserves a device draft written by another tab before migration starts", async () => {
+  const legacyRecord = createLocalDraftRecord({
+    fields: { title: "پیش‌نویس قدیمی" },
+  }, 1000);
+  const newerDeviceRecord = createLocalDraftRecord({
+    fields: { title: "پیش‌نویس جدید دستگاه" },
+  }, 2000);
+  let injected = false;
+  const indexedDBRef = makeFakeIndexedDB({
+    afterTransactionComplete: ({ mode, records }) => {
+      if (mode === "readonly" && !injected) {
+        injected = true;
+        records.set("active:device", newerDeviceRecord);
+      }
+    },
+  });
+  indexedDBRef.records.set("active", legacyRecord);
+  const store = createLocalDraftStore({
+    indexedDBRef,
+    FileConstructor: FakeFile,
+    now: () => 5000,
+  });
+
+  const restored = await store.load();
+  assert.equal(restored.fields.title, "پیش‌نویس جدید دستگاه");
+  assert.equal(indexedDBRef.records.get("active:device").fields.title, "پیش‌نویس جدید دستگاه");
+  assert.equal(indexedDBRef.records.get("active").fields.title, "پیش‌نویس قدیمی");
 });
