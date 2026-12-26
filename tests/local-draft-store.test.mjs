@@ -306,12 +306,16 @@ function makeFakeIndexedDB(options = {}) {
               objectStore() {
                 return {
                   put(value, key) { records.set(key, value); return { result: key }; },
-                  get(key) { return { result: records.get(key) }; },
+                  get(key) {
+                    const request = { result: records.get(key) };
+                    queueMicrotask(() => request.onsuccess?.());
+                    return request;
+                  },
                   delete(key) { records.delete(key); return { result: undefined }; },
                 };
               },
             };
-            queueMicrotask(() => transaction.oncomplete?.());
+            setTimeout(() => transaction.oncomplete?.(), 0);
             return transaction;
           },
           close() {},
@@ -357,6 +361,8 @@ test("serializes legacy migration ahead of a newer save", async () => {
   assert.equal((await pendingLoad).fields.title, "پیش‌نویس قدیمی");
   await pendingSave;
   assert.equal((await store.load()).fields.title, "پیش‌نویس جدید");
+  assert.equal(indexedDBRef.records.has("active"), false);
+  assert.equal(indexedDBRef.records.get("active:device").fields.title, "پیش‌نویس جدید");
 });
 
 test("local draft store resolves the active account scope for each operation", async () => {
