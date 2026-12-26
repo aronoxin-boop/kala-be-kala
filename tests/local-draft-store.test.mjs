@@ -203,6 +203,50 @@ test("bounds restored text fields from locally modified IndexedDB records", () =
 });
 
 
+
+test("rejects locally modified media metadata that does not match the stored blob", () => {
+  const file = makeFile("one.jpg", "image/jpeg");
+  const record = createLocalDraftRecord({
+    fields: { title: "Draft" },
+    media: [{ id: 1, status: "ready", source: file, preparedFile: file }],
+  }, 1000);
+  const tampered = {
+    ...record,
+    media: [{
+      ...record.media[0],
+      source: { ...record.media[0].source, size: record.media[0].source.size + 1 },
+    }],
+  };
+  assert.equal(restoreLocalDraftRecord(tampered, {
+    now: 2000,
+    FileConstructor: FakeFile,
+  }), null);
+});
+
+test("rejects duplicate or invalid media IDs in locally saved and restored records", () => {
+  const file = makeFile("one.jpg", "image/jpeg");
+  assert.throws(() => createLocalDraftRecord({
+    fields: {},
+    media: [
+      { id: 4, status: "queued", source: file },
+      { id: 4, status: "queued", source: file },
+    ],
+  }), /Duplicate local draft media id/);
+
+  const record = createLocalDraftRecord({
+    fields: {},
+    media: [{ id: 4, status: "queued", source: file }],
+  }, 1000);
+  const tampered = {
+    ...record,
+    media: [{ ...record.media[0], id: -1 }],
+  };
+  assert.equal(restoreLocalDraftRecord(tampered, {
+    now: 2000,
+    FileConstructor: FakeFile,
+  }), null);
+});
+
 function makeFakeIndexedDB() {
   const records = new Map();
   return {
