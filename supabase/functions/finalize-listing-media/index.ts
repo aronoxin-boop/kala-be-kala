@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { readExactBytes, validateListingMediaObject } from "../_shared/media-validation.ts";
-import { isJsonContentType, parseAllowedOrigins } from "../_shared/media-delivery.ts";
+import { isJsonContentType, isPermanentAuthUser, parseAllowedOrigins } from "../_shared/media-delivery.ts";
 
 const BUCKET = "listing-media";
 const SIGNED_URL_TTL_SECONDS = 60;
@@ -246,7 +246,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: authData, error: authError } = await authClient.auth.getUser(bearer[1]);
     const user = authData?.user;
-    if (authError || !user?.id) return json(401, { error: "unauthorized" }, origin, allowedOrigins);
+    if (authError || !isPermanentAuthUser(user)) return json(401, { error: "unauthorized" }, origin, allowedOrigins);
 
     const admin = createClient(projectUrl, secret, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
