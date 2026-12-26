@@ -6,7 +6,9 @@
 begin;
 
 alter table public.listings
-  add column if not exists offered_item text;
+  add column if not exists offered_item text,
+  add column if not exists category_attributes_version smallint not null default 1
+    check (category_attributes_version between 1 and 32767);
 
 alter table public.listings
   drop constraint if exists listings_title_check,
@@ -43,7 +45,7 @@ create or replace function kala_private.validate_listing_category_attributes(
   p_category_slug text,
   p_attributes jsonb
 )
-returns void
+returns jsonb
 language plpgsql
 immutable
 set search_path = pg_catalog
@@ -55,6 +57,7 @@ declare
   v_rule jsonb;
   v_text text;
   v_number numeric;
+  v_normalized jsonb := '{}'::jsonb;
 begin
   if p_attributes is null or jsonb_typeof(p_attributes) <> 'object'
      or jsonb_object_length(p_attributes) > 12 then
@@ -132,16 +135,21 @@ begin
       if jsonb_typeof(v_value) <> 'string' then
         raise exception using errcode = '22023', message = 'Category attribute must be text';
       end if;
-      v_text := v_value #>> '{}';
-      if char_length(btrim(v_text)) = 0 or char_length(v_text) > coalesce((v_rule ->> 'maxLength')::integer, 120) then
+      v_text := btrim(v_value #>> '{}');
+      if char_length(v_text) = 0 or char_length(v_text) > coalesce((v_rule ->> 'maxLength')::integer, 120) then
         raise exception using errcode = '22023', message = 'Category attribute text length is invalid';
       end if;
       if v_rule ->> 'type' = 'select'
          and not ((v_rule -> 'options') @> to_jsonb(v_text)) then
         raise exception using errcode = '22023', message = 'Category attribute option is invalid';
       end if;
+      v_normalized := v_normalized || pg_catalog.jsonb_build_object(v_key, v_text);
+    end if;
+    if v_rule ->> 'type' = 'number' then
+      v_normalized := v_normalized || pg_catalog.jsonb_build_object(v_key, v_value);
     end if;
   end loop;
+  return v_normalized;
 end;
 $function$;
 revoke all on function kala_private.validate_listing_category_attributes(text,jsonb)
@@ -157,7 +165,8 @@ create or replace function kala_private.create_listing_draft(
   p_wants text[],
   p_cash_direction text,
   p_cash_amount_minor bigint,
-  p_category_attributes jsonb default '{}'::jsonb
+  p_category_attributes jsonb default '{}'::jsonb,
+  p_category_attributes_version smallint default 1
 )
 returns uuid
 language plpgsql
@@ -169,6 +178,7 @@ declare
   v_category_id bigint;
   v_listing_id uuid;
   v_want text;
+  v_category_attributes jsonb;
 begin
   v_user_id := auth.uid();
   if v_user_id is null then
@@ -210,7 +220,12 @@ begin
     raise exception using errcode = '22023', message = 'Unknown or inactive category';
   end if;
 
-  perform kala_private.validate_listing_category_attributes(p_category_slug, coalesce(p_category_attributes, '{}'::jsonb));
+  if p_category_attributes_version is distinct from 1 then
+    raise exception using errcode = '22023', message = 'Unsupported category attributes version';
+  end if;
+  v_category_attributes := kala_private.validate_listing_category_attributes(
+    p_category_slug, coalesce(p_category_attributes, '{}'::jsonb)
+  );
 
   if p_cash_direction is null or p_cash_direction not in ('none', 'owner_pays', 'owner_receives') then
     raise exception using errcode = '22023', message = 'Invalid cash direction';
@@ -222,10 +237,10 @@ begin
   end if;
 
   insert into public.listings (
-    owner_id, category_id, category_attributes, title, offered_item, description,
+    owner_id, category_id, category_attributes, category_attributes_version, title, offered_item, description,
     province_name, city_name, status, published_at, deleted_at
   ) values (
-    v_user_id, v_category_id, coalesce(p_category_attributes, '{}'::jsonb), btrim(p_title), btrim(p_offered_item),
+    v_user_id, v_category_id, v_category_attributes, p_category_attributes_version, btrim(p_title), btrim(p_offered_item),
     p_description, btrim(p_province), btrim(p_city), 'draft', null, null
   )
   returning id into v_listing_id;
@@ -249,15 +264,15 @@ end;
 $function$;
 
 alter function kala_private.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint, jsonb
+  text, text, text, text, text, text, text[], text, bigint, jsonb, smallint
 ) owner to postgres;
 
 revoke all on function kala_private.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint, jsonb
+  text, text, text, text, text, text, text[], text, bigint, jsonb, smallint
 ) from public, anon, authenticated;
 grant usage on schema kala_private to authenticated;
 grant execute on function kala_private.create_listing_draft(
-  text, text, text, text, text, text, text[], text, bigint, jsonb
+  text, text, text, text, text, text, text[], text, bigint, jsonb, smallint
 ) to authenticated;
 
 -- PostgREST-facing wrapper. It has no elevated privileges of its own.
@@ -271,7 +286,8 @@ create or replace function public.create_listing_draft(
   p_wants text[],
   p_cash_direction text,
   p_cash_amount_minor bigint,
-  p_category_attributes jsonb default '{}'::jsonb
+  p_category_attributes jsonb default '{}'::jsonb,
+  p_category_attributes_version smallint default 1
 )
 returns uuid
 language sql
@@ -280,7 +296,8 @@ set search_path = ''
 as $function$
   select kala_private.create_listing_draft(
     p_title, p_category_slug, p_province, p_city, p_offered_item,
-    p_description, p_wants, p_cash_direction, p_cash_amount_minor, p_category_attributes
+    p_description, p_wants, p_cash_direction, p_cash_amount_minor,
+    p_category_attributes, p_category_attributes_version
   );
 $function$;
 
