@@ -185,6 +185,10 @@ assert.match(atomicListingTest, /JSON null category attribute unexpectedly accep
 assert.match(atomicListingTest, /Boolean category attribute unexpectedly accepted/i, 'SQL tests must reject boolean attribute values');
 assert.match(atomicListingTest, /Array category attributes unexpectedly accepted/i, 'SQL tests must reject non-object attribute payloads');
 assert.match(atomicListingTest, /Blank category attribute unexpectedly accepted/i, 'SQL tests must reject blank text attribute values');
+assert.match(atomicListingTest, /Unknown category attribute unexpectedly accepted/i, 'SQL tests must reject unknown attribute keys at the category boundary');
+assert.match(atomicListingTest, /Unknown enum option unexpectedly accepted/i, 'SQL tests must reject unsupported enum values');
+assert.match(atomicListingTest, /Fractional integer attribute unexpectedly accepted/i, 'SQL tests must reject fractional values for integer attributes');
+assert.match(atomicListingTest, /Oversized category attribute object unexpectedly accepted/i, 'SQL tests must enforce the category attribute key-count limit');
 assert.match(atomicListingTest, /execute \$ddl\$[\s\S]*?create or replace function public[.]test_fail_listing_want_insert/i, 'Rollback test trigger function must be created through dynamic SQL inside the DO block');
 assert.match(atomicListingTest, /execute 'create trigger test_fail_listing_want_insert/i, 'Rollback test trigger must be created through dynamic SQL');
 assert.match(atomicListingTest, /exception when sqlstate '75001'/i, 'Rollback test must catch only the deliberate child-trigger failure');
