@@ -5,7 +5,6 @@ import {
   Orientation,
 } from "npm:@imagemagick/magick-wasm@0.0.47";
 import {
-  createMetadataFixture,
   MAX_INPUT_BYTES,
   sanitizeImage,
 } from "./media-image-sanitizer-poc.ts";
@@ -123,7 +122,17 @@ function containsGpsIfd(jpeg: Uint8Array): boolean {
 }
 
 Deno.test("decodes, normalizes and re-encodes a valid image", () => {
-  const output = sanitizeImage(createMetadataFixture());
+  const fixture = ImageMagick.read(
+    new MagickColor("#d946ef"),
+    24,
+    16,
+    (image) => {
+      image.format = MagickFormat.Jpeg;
+      image.quality = 90;
+      return image.write((bytes) => bytes);
+    },
+  );
+  const output = sanitizeImage(fixture);
   ImageMagick.read(output, (image) => {
     if (image.format !== MagickFormat.WebP) {
       throw new Error("output was not encoded as WebP");
