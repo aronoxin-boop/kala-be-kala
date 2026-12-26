@@ -18,12 +18,12 @@ on conflict (id) do nothing;
 do $$
 begin
   if has_function_privilege('anon',
-    'public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb)',
+    'public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb,smallint)',
     'EXECUTE') then
     raise exception 'anon can execute the listing draft RPC';
   end if;
   if not has_function_privilege('authenticated',
-    'public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb)',
+    'public.create_listing_draft(text,text,text,text,text,text,text[],text,bigint,jsonb,smallint)',
     'EXECUTE') then
     raise exception 'authenticated cannot execute the listing draft RPC';
   end if;
@@ -64,8 +64,10 @@ declare
   v_offered text;
   v_cash bigint;
   v_attributes jsonb;
+  v_attributes_version smallint;
 begin
-  select owner_id, status, offered_item, category_attributes into v_owner, v_status, v_offered, v_attributes
+  select owner_id, status, offered_item, category_attributes, category_attributes_version
+    into v_owner, v_status, v_offered, v_attributes, v_attributes_version
   from public.listings where id = current_setting('test.a_listing_id')::uuid;
   if v_owner <> 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
      or v_status <> 'draft'
@@ -80,6 +82,9 @@ begin
   if v_cash <> 250000000 then raise exception 'Cash terms were not persisted'; end if;
   if v_attributes <> '{"property_type":"farm","land_area_m2":10000}'::jsonb then
     raise exception 'Category attributes were not persisted';
+  end if;
+  if v_attributes_version <> 1 then
+    raise exception 'Category attributes version was not persisted';
   end if;
 end $$;
 
@@ -216,6 +221,16 @@ begin
       '{"gearbox":"telepathic"}'::jsonb
     );
     raise exception 'Unknown select option unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- Unknown schema versions are rejected by the server.
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,'{}'::jsonb,2
+    );
+    raise exception 'Unsupported category attribute version unexpectedly accepted';
   exception when invalid_parameter_value then null;
   end;
 
