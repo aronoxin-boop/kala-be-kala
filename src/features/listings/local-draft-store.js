@@ -93,14 +93,15 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
 function restoreDraftFields(fields) {
   const text = (value, maxLength) => typeof value === "string" ? value.slice(0, maxLength) : "";
   const wants = Array.isArray(fields.wants)
-    ? fields.wants.slice(0, 5).filter(value => typeof value === "string")
+    ? fields.wants.slice(0, 5).filter(value => typeof value === "string").map(value => value.slice(0, 160))
     : [];
   const rawAttributes = fields.categoryAttributes && typeof fields.categoryAttributes === "object"
     && !Array.isArray(fields.categoryAttributes) ? fields.categoryAttributes : {};
   const categoryAttributes = {};
   for (const [key, value] of Object.entries(rawAttributes).slice(0, 40)) {
     if (key.length <= 100 && ["string", "number", "boolean"].includes(typeof value)) {
-      categoryAttributes[key] = String(value);
+      const normalized = String(value);
+      if (normalized.length <= 160) categoryAttributes[key] = normalized;
     }
   }
   return Object.freeze({
@@ -240,10 +241,11 @@ export function createLocalDraftStore(options = {}) {
       async clear() { return false; },
     });
   }
-  const clear = async () => {
-    await transact(indexedDBRef, "readwrite", store => store.delete(getStorageKey()));
+  const clearKey = async key => {
+    await transact(indexedDBRef, "readwrite", store => store.delete(key));
     return true;
   };
+  const clear = async () => clearKey(getStorageKey());
   return Object.freeze({
     available: true,
     async save(payload) {
@@ -267,7 +269,7 @@ export function createLocalDraftStore(options = {}) {
       if (!record) return null;
       const restored = restoreLocalDraftRecord(record, { now: now(), FileConstructor });
       if (!restored) {
-        await clear();
+        await clearKey(key);
         return null;
       }
       return restored;
