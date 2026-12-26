@@ -11,10 +11,10 @@
 
 ## Integration status and limitation
 
-The current `index.html` still constructs `createLocalDraftStore()` without an account scope. It therefore continues to use the default `device` scope. The scoped storage API is implemented and unit tests are authored, but account-aware scope switching is **not yet wired into the live page**. Do not describe cross-account isolation as active until the page supplies the current auth user's stable ID and switches to the anonymous scope on sign-out.
+The live page now supplies a dynamic scope callback to `createLocalDraftStore`: authenticated sessions use the Supabase user ID, signed-out sessions use the `anonymous` scope, and loading/error states block local-draft operations until identity is known. Auth transitions cancel pending autosave timers and refresh draft availability under the new scope. The store captures the scope before asynchronous save work begins, preventing a session switch during IndexedDB initialization from redirecting one user's pending save into another user's key.
 
 The local draft remains browser-local IndexedDB data, is not encrypted by this feature, and expires after seven days. It is not a server backup or a cross-device sync feature.
 
 ## Verification
 
-Tests added in `tests/local-draft-store.test.mjs` cover scope-key separation, invalid scope rejection, and field-size/count bounds. They are authored but must pass the repository CI before being treated as verified. No live Supabase, public deployment, or `main` branch change was made.
+Tests in `tests/local-draft-store.test.mjs` cover scope-key separation, invalid scope rejection, field-size/count bounds, dynamic scope changes, and a session switch while an asynchronous save is pending. They are authored but must pass the repository CI before being treated as verified. No live Supabase, public deployment, or `main` branch change was made.
