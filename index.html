@@ -248,8 +248,14 @@ textarea {
     import { createLocalDraftStore, restoreLocalDraftMediaQueue } from './src/features/listings/local-draft-store.js';
     import { getContextualSafetyWarnings } from './src/features/safety/contextual-warnings.js';
     document.getElementById("mediaFiles").setAttribute("accept", MEDIA_ACCEPT);
-    const SUPABASE_URL = 'https://bgybtuydfloufaxmquwr.supabase.co';
-    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GFQo3o2iFtEfnAkm4M9-sA_autpP5VR';
+    // This development branch is hard-pinned to the isolated beta project.
+    // Never fall back to production when beta configuration is missing or invalid.
+    const SUPABASE_PROJECT_REF = 'yugxzcfimqkoneqdxvil';
+    const SUPABASE_URL = 'https://yugxzcfimqkoneqdxvil.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_7souRs_KF_kW2htqlU032g_jriWZu4Y';
+    if (new URL(SUPABASE_URL).hostname !== `${SUPABASE_PROJECT_REF}.supabase.co`) {
+      throw new Error('Supabase environment does not match the isolated beta project');
+    }
     const adsList=document.getElementById('adsList'),searchInput=document.getElementById('searchInput');
     const mediaPreviewUrlStore=createMediaPreviewUrlStore();
     let mediaQueue=[];
