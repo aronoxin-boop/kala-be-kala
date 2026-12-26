@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_MEDIA_FILE_BYTES,
+  MAX_MEDIA_TOTAL_BYTES,
   MAX_MEDIA_FILES,
   MEDIA_ACCEPT,
   getMediaKind,
@@ -110,4 +111,14 @@ test("uses a known filename extension when a mobile browser omits the MIME type"
 test("rejects mismatched image and video types even when the extension is allowed", () => {
   assert.equal(validateMediaFiles([file("video/quicktime", 2048, "photo.heic")]).valid, false);
   assert.equal(validateMediaFiles([file("image/heic", 2048, "clip.mov")]).valid, false);
+});
+
+
+test("enforces the 120 MiB aggregate media boundary", () => {
+  assert.equal(MAX_MEDIA_TOTAL_BYTES, 120 * 1024 * 1024);
+  const within = [file("video/mp4", 50 * 1024 * 1024, "a.mp4"), file("video/mp4", 50 * 1024 * 1024, "b.mp4"), file("video/mp4", 20 * 1024 * 1024, "c.mp4")];
+  assert.equal(validateMediaFiles(within).valid, true);
+  const over = [...within, file("image/jpeg", 1, "d.jpg")];
+  assert.equal(validateMediaFiles(over).code, "too_many_bytes");
+  assert.match(validateMediaFiles(over).errors[0], /۱۲۰ مگابایت/);
 });
