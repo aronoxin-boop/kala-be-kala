@@ -10,7 +10,7 @@ const sql = readFileSync(
 
 function readServerSchemas(source) {
   const schemas = new Map();
-  const pattern = /when '([^']+)' then '(\\{[\\s\\S]*?\\})'::jsonb/g;
+  const pattern = /when '([^']+)' then '(\{[\s\S]*?\})'::jsonb/g;
 
   for (const match of source.matchAll(pattern)) {
     assert.equal(schemas.has(match[1]), false, `Duplicate server schema for ${match[1]}`);
