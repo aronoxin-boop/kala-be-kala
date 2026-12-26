@@ -101,3 +101,19 @@ test("accepts an MP4 browser File after its ISO-BMFF signature is checked", asyn
   assert.equal(result.ready, true);
   assert.equal(result.statuses[0].status, "video_ready");
 });
+
+
+test("isolates signature inspection errors and continues preparing later files", async () => {
+  const broken = {
+    name: "broken.jpg",
+    type: "image/jpeg",
+    size: 12,
+    slice() { throw new Error("read_failed"); },
+  };
+  const good = media("good.jpg", "image/jpeg");
+  const result = await prepareMediaSelection([broken, good]);
+  assert.equal(result.ready, false);
+  assert.deepEqual(result.files, [good]);
+  assert.deepEqual(result.statuses.map((item) => item.status), ["unsupported", "ready"]);
+  assert.equal(result.statuses[0].reason, "media_signature_inspection_failed");
+});
