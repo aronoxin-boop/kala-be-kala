@@ -9,8 +9,17 @@ import { createAuthService } from "../services/auth.js";
 import { createListingDraftService } from "../services/listing-drafts.js";
 import { createListingSubmissionController } from "./listing-submission-controller.js";
 import { createListingFormSubmission } from "./listing-form-submission.js";
+import { createListingWorkflowStateHandler } from "./listing-workflow-state-handler.js";
 
-export function createListingFormWorkflow({ client, mediaService, onState, redirectTo } = {}) {
+export function createListingFormWorkflow({
+  client,
+  mediaService,
+  onState,
+  submitButton,
+  statusElement,
+  retryButton,
+  redirectTo,
+} = {}) {
   if (!client?.auth || typeof client.rpc !== "function") {
     throw new TypeError("A configured Supabase client is required.");
   }
@@ -18,16 +27,23 @@ export function createListingFormWorkflow({ client, mediaService, onState, redir
     || typeof mediaService.getDraftMediaProgress !== "function") {
     throw new TypeError("A listing media service is required.");
   }
-  if (typeof onState !== "function") {
-    throw new TypeError("A listing workflow state callback is required.");
+  const hasUi = Boolean(submitButton && statusElement);
+  if (!hasUi && typeof onState !== "function") {
+    throw new TypeError("A listing workflow state callback or injected UI nodes are required.");
+  }
+  if ((submitButton && !statusElement) || (!submitButton && statusElement)) {
+    throw new TypeError("Submit button and status element must be provided together.");
   }
 
+  const stateHandler = hasUi
+    ? createListingWorkflowStateHandler({ submitButton, statusElement, retryButton, onState })
+    : onState;
   const authService = createAuthService(client, { redirectTo });
   const listingService = createListingDraftService(client);
   const controller = createListingSubmissionController({
     listingService,
     mediaService,
-    onState,
+    onState: stateHandler,
   });
   const formSubmission = createListingFormSubmission({ controller });
 
