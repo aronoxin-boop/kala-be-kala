@@ -462,7 +462,7 @@ textarea {
         const down=document.createElement('button');down.type='button';down.textContent='↓';down.setAttribute('aria-label','انتقال '+entry.source.name+' به پایین');down.disabled=index===mediaQueue.length-1;down.addEventListener('click',()=>moveMediaItem(entry.id,1));
         actions.append(up,down);
         if(entry.status==='failed'){
-          const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.disabled=entry.status==='processing';retry.addEventListener('click',()=>enqueueMediaPreparation(()=>prepareQueueItem(entry.id)));actions.appendChild(retry);
+          const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.disabled=entry.status==='processing';retry.addEventListener('click',()=>scheduleMediaPreparation(entry.id));actions.appendChild(retry);
         }
         const remove=document.createElement('button');remove.type='button';remove.className='remove-media';remove.textContent='حذف';remove.setAttribute('aria-label','حذف '+entry.source.name);remove.addEventListener('click',()=>removeMediaItem(entry.id));actions.appendChild(remove);
         item.appendChild(actions);mediaPreview.appendChild(item);
@@ -482,6 +482,14 @@ textarea {
       if(entry)entry.cancelled=true;
       mediaQueue=mediaQueue.filter(item=>item.id!==id);
       renderMediaQueue();
+    }
+    function scheduleMediaPreparation(id){
+      const entry=mediaQueue.find(item=>item.id===id);
+      if(!entry||entry.cancelled||entry.preparationScheduled||entry.status==='processing')return Promise.resolve();
+      entry.preparationScheduled=true;
+      return enqueueMediaPreparation(()=>prepareQueueItem(id)).finally(()=>{
+        entry.preparationScheduled=false;
+      });
     }
     async function prepareQueueItem(id){
       const entry=mediaQueue.find(item=>item.id===id);
@@ -524,7 +532,10 @@ textarea {
       renderMediaQueue();
       if(rejected.length)addText(mediaPreview,'p','media-preview-fallback',rejected.join(' '));
       const added=mediaQueue.filter(item=>item.status==='queued');
-      await Promise.all(added.map(item=>enqueueMediaPreparation(()=>prepareQueueItem(item.id))));
+      await Promise.all(accepted.map(file=>{
+        const item=mediaQueue.find(candidate=>candidate.source===file);
+        return item?scheduleMediaPreparation(item.id):Promise.resolve();
+      }));
       clearStaleFormFeedback();
       scheduleLocalDraftSave();
     });
@@ -673,7 +684,7 @@ textarea {
         localDraftStatus.textContent='پیش‌نویس و فایل‌ها بازیابی شدند؛ فایل‌های ناتمام با وضعیت ناموفق مشخص شده‌اند و می‌توانی آن‌ها را دوباره آماده‌سازی کنی.';
       }finally{isRestoringLocalDraft=false;}
       const queued=mediaQueue.filter(item=>!item.preparedFile&&item.status==='queued');
-      await Promise.all(queued.map(item=>enqueueMediaPreparation(()=>prepareQueueItem(item.id))));
+      await Promise.all(queued.map(item=>scheduleMediaPreparation(item.id)));
       if(scopeVersion!==localDraftScopeVersion)return;
       document.getElementById('adFormSection').scrollIntoView({behavior:'smooth',block:'start'});
     }
