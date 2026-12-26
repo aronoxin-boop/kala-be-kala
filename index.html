@@ -665,7 +665,7 @@ textarea {
         document.getElementById('adFormSection').hidden=false;
         document.getElementById('draftPreview').hidden=true;
         refreshRemove();
-        localDraftStatus.textContent='پیش‌نویس و رسانه‌های ذخیره‌شده بازیابی شدند.';
+        localDraftStatus.textContent='پیش‌نویس و فایل‌ها بازیابی شدند؛ فایل‌های ناتمام با وضعیت ناموفق مشخص شده‌اند و می‌توانی آن‌ها را دوباره آماده‌سازی کنی.';
       }finally{isRestoringLocalDraft=false;}
       const queued=mediaQueue.filter(item=>!item.preparedFile&&item.status==='queued');
       await Promise.all(queued.map(item=>enqueueMediaPreparation(()=>prepareQueueItem(item.id))));
