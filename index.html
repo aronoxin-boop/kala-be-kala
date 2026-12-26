@@ -581,7 +581,9 @@ textarea {
         const fields=payload.fields;
         const hasContent=[fields.title,fields.category,fields.province,fields.city,fields.offeredItem,fields.description,fields.cashAmount].some(value=>value!==''&&value!==null)||fields.wants.length>0||Object.keys(fields.categoryAttributes).length>0||payload.media.length>0;
         if(!hasContent){
-          await localDraftStore.clear();updateLocalDraftControls(false);
+          await localDraftStore.clear();
+          if(scopeVersion!==localDraftScopeVersion)return true;
+          updateLocalDraftControls(false);
           localDraftStatus.textContent='فرم خالی است؛ پیش‌نویس ذخیره‌شده پاک شد.';
           return true;
         }
@@ -591,6 +593,7 @@ textarea {
         localDraftStatus.textContent='پیش‌نویس و فایل‌های انتخابی روی همین دستگاه ذخیره شد؛ اعتبار آن تا ۷ روز است.';
         return true;
       }catch(error){
+        if(scopeVersion!==localDraftScopeVersion)return false;
         localDraftStatus.textContent=error?.name==='QuotaExceededError'
           ?'فضای ذخیره‌سازی دستگاه کافی نیست؛ فضای خالی ایجاد کن یا تعداد/حجم رسانه‌ها را کاهش بده.'
           :'ذخیره پیش‌نویس انجام نشد؛ فضای مرورگر یا پشتیبانی ذخیره‌سازی را بررسی کن.';
@@ -669,6 +672,7 @@ textarea {
       }finally{isRestoringLocalDraft=false;}
       const queued=mediaQueue.filter(item=>!item.preparedFile&&item.status==='queued');
       await Promise.all(queued.map(item=>enqueueMediaPreparation(()=>prepareQueueItem(item.id))));
+      if(scopeVersion!==localDraftScopeVersion)return;
       document.getElementById('adFormSection').scrollIntoView({behavior:'smooth',block:'start'});
     }
     document.getElementById('saveLocalDraftBtn').addEventListener('click',saveLocalDraft);
@@ -677,7 +681,7 @@ textarea {
       if(!localDraftScopeReady){localDraftStatus.textContent='تا زمان مشخص‌شدن وضعیت حساب، حذف پیش‌نویس ممکن نیست.';return;}
       const scopeVersion=localDraftScopeVersion;
       try{await localDraftStore.clear();if(scopeVersion!==localDraftScopeVersion)return;updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس ذخیره‌شده از این دستگاه حذف شد.';}
-      catch{localDraftStatus.textContent='حذف پیش‌نویس انجام نشد؛ دوباره تلاش کن.';}
+      catch{if(scopeVersion!==localDraftScopeVersion)return;localDraftStatus.textContent='حذف پیش‌نویس انجام نشد؛ دوباره تلاش کن.';}
     });
     autoSaveLocalDraft.addEventListener('change',()=>{
       if(autoSaveLocalDraft.checked){localDraftStatus.textContent='ذخیره خودکار فعال شد؛ تغییرات با کمی تأخیر روی همین دستگاه ذخیره می‌شوند.';scheduleLocalDraftSave();}
