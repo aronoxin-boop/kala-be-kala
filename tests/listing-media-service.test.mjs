@@ -9,7 +9,7 @@ const fileId = "44444444-4444-4444-8444-444444444444";
 const mediaId = "55555555-5555-4555-8555-555555555555";
 const file = (type = "image/jpeg") => new Blob(["1234567890"], { type });
 
-function makeClient({ reserve, upload, finalize, delivery, remove, user = { id: userId }, listing = { id: listingId, owner_id: userId, status: "draft", deleted_at: null, expires_at: null }, media = [] } = {}) {
+function makeClient({ reserve, upload, finalize, delivery, remove, user = { id: userId, is_anonymous: false }, listing = { id: listingId, owner_id: userId, status: "draft", deleted_at: null, expires_at: null }, media = [] } = {}) {
   const calls = [];
   const client = {
     auth: { getUser: async () => ({ data: { user }, error: null }) },
@@ -61,6 +61,15 @@ test("UUID listing upload reserves, uploads privately and finalizes in order", a
   assert.deepEqual(calls[2][2].body, {
     listingId, storagePath: `${userId}/${listingId}/${fileId}.jpg`, sortOrder: 0,
   });
+});
+
+test("rejects anonymous Auth user before reservation", async () => {
+  const { client, calls } = makeClient({ user: { id: userId, is_anonymous: true } });
+  await assert.rejects(
+    createListingMediaService(client).uploadForDraft({ listingId, files: [file()] }),
+    /حساب دائمی/,
+  );
+  assert.equal(calls.length, 0);
 });
 
 test("rejects unauthenticated user before reservation", async () => {
