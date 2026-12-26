@@ -68,7 +68,18 @@ begin
     raise exception 'Cash terms without payer_side were unexpectedly accepted';
   exception when sqlstate '22023' then null;
   end;
-end $$;
+  begin
+    perform public.submit_swap_offer(
+      '55555555-5555-4555-8555-555555555555',null,
+      '[{"listing_id":"44444444-4444-4444-8444-444444444444","giver":"proposer"},
+        {"listing_id":"55555555-5555-4555-8555-555555555555","giver":"recipient"}]'::jsonb,
+      '{"payer_side":"proposer"}'::jsonb,
+      pg_catalog.now()+interval '2 days'
+    );
+    raise exception 'Cash terms without an amount were unexpectedly accepted';
+  exception when sqlstate '22023' then null;
+  end;
+end $;
 
 -- A creates a two-sided offer with explicit cash direction.
 select public.submit_swap_offer(
