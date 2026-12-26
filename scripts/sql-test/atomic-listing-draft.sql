@@ -172,6 +172,44 @@ begin
   exception when invalid_parameter_value then null;
   end;
 
+  -- Category-specific allowlists, scalar types, ranges and select options are server-enforced.
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"make":"پژو","unexpected":"value"}'::jsonb
+    );
+    raise exception 'Unknown category attribute unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"year":"1398"}'::jsonb
+    );
+    raise exception 'Text value for numeric attribute unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"year":1800}'::jsonb
+    );
+    raise exception 'Out-of-range year unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.create_listing_draft(
+      'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
+      'خودرو','',array['زمین'],'none',null,
+      '{"gearbox":"telepathic"}'::jsonb
+    );
+    raise exception 'Unknown select option unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
   -- Force a child-row failure and verify the parent row rolls back.
   execute $ddl$
     create or replace function public.test_fail_listing_want_insert()
