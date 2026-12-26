@@ -148,8 +148,6 @@ export function restoreLocalDraftMediaQueue(media) {
 export function restoreLocalDraftRecord(record, options = {}) {
   const now = options.now ?? Date.now();
   const FileConstructor = options.FileConstructor ?? globalThis.File;
-  const scope = options.scope ?? "device";
-  const storageKey = getLocalDraftStorageKey(scope);
   if (!record || record.version !== 1 || !Number.isFinite(record.expiresAt)
     || record.expiresAt <= now || !FileConstructor
     || !record.fields || typeof record.fields !== "object"
@@ -231,6 +229,8 @@ export function createLocalDraftStore(options = {}) {
   const indexedDBRef = options.indexedDBRef ?? globalThis.indexedDB;
   const now = options.now ?? Date.now;
   const FileConstructor = options.FileConstructor ?? globalThis.File;
+  const scope = typeof options.scope === "function" ? options.scope() : (options.scope ?? "device");
+  const storageKey = getLocalDraftStorageKey(scope);
   if (!indexedDBRef || typeof indexedDBRef.open !== "function") {
     return Object.freeze({
       available: false,
