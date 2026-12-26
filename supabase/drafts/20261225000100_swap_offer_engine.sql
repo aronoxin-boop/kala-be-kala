@@ -725,6 +725,7 @@ declare
   v_version_no integer;
   v_version_id uuid;
   v_count integer;
+  v_lock_count integer;
   v_listing_id uuid;
 begin
   if v_user is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
@@ -747,6 +748,23 @@ begin
   where c.version_id=v_version_id and c.user_id in (v_proposer,v_recipient);
   if v_count<2 then
     return 'awaiting_other_party';
+  end if;
+
+  -- Fail closed if any asset lock is missing or belongs to another offer/version.
+  select count(*) into v_lock_count
+  from kala_private.swap_offer_listing_locks k
+  where k.offer_id=p_offer_id and k.version_id=v_version_id;
+  if v_lock_count<>(select count(*) from public.swap_offer_items i where i.version_id=v_version_id)
+     or exists (
+       select 1
+       from public.swap_offer_items i
+       left join kala_private.swap_offer_listing_locks k
+         on k.listing_id=i.listing_id
+        and k.offer_id=p_offer_id
+        and k.version_id=v_version_id
+       where i.version_id=v_version_id and k.listing_id is null
+     ) then
+    raise exception using errcode='23514',message='Accepted offer is missing one or more active listing locks';
   end if;
 
   -- Both parties confirmed. Complete all assets and release the active locks atomically.
