@@ -283,6 +283,7 @@ assert.match(barterOffers, /security definer[\s\S]*?set search_path = ''/i, 'Pri
 assert.match(barterOffers, /auth[.]uid\(\)/i, 'Offer routines must derive caller identity from auth.uid');
 assert.match(barterOffers, /for update of o/i, 'Counteroffers must serialize on the parent offer row');
 assert.match(barterOffers, /order by 1[\s\S]*?for update/i, 'Submission must lock listings in deterministic order');
+assert.match(barterOffers, /from public[.]listings l where l[.]id=p_target_listing_id;[\s\S]*?-- Serialize all involved listings in a stable order/i, 'Initial target lookup must not pre-lock one listing outside the deterministic lock order');
 assert.match(barterOffers, /unique \(version_id, listing_id\)/i, 'A listing may occur only once per offer version');
 assert.match(barterOffers, /target listing must remain on recipient side/i, 'Target listing must remain on recipient side');
 assert.match(barterOffers, /Both sides must contribute at least one listing/i, 'Both parties must contribute assets');
