@@ -12,12 +12,25 @@ values (
  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 );
 
+-- Use a separate draft with free media capacity; the schema test fills listing A to its 8-file limit.
+insert into public.listings(
+ id, owner_id, category_id, title, offered_item, description,
+ province_name, city_name, status
+)
+select
+ '33333333-3333-4333-8333-333333333333',
+ 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+ c.id, 'Storage policy draft', 'Test item', 'Storage policy test listing',
+ 'خوزستان', 'مسجدسلیمان', 'draft'
+from public.categories c where c.slug='other'
+on conflict (id) do nothing;
+
 -- Seed reservation records through the trusted server role.
 set role service_role;
-select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888.jpg','image/jpeg',1024);
-select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.jpg','image/jpeg',1024);
-select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.jpg','image/jpeg',1024);
-update kala_private.listing_media_upload_reservations set created_at=pg_catalog.clock_timestamp()-interval '30 minutes', expires_at=pg_catalog.clock_timestamp()-interval '15 minutes' where storage_path='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.jpg';
+select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/88888888-8888-4888-8888-888888888888.jpg','image/jpeg',1024);
+select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/66666666-6666-4666-8666-666666666666.jpg','image/jpeg',1024);
+select public.reserve_listing_media_upload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444.jpg','image/jpeg',1024);
+update kala_private.listing_media_upload_reservations set created_at=pg_catalog.clock_timestamp()-interval '30 minutes', expires_at=pg_catalog.clock_timestamp()-interval '15 minutes' where storage_path='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444.jpg';
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
@@ -31,19 +44,19 @@ BEGIN
   INSERT INTO storage.objects(bucket_id, name, owner_id)
   VALUES (
     'listing-media',
-    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888.jpg',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/88888888-8888-4888-8888-888888888888.jpg',
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   );
   v_failed := false;
   BEGIN
-    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/55555555-5555-4555-8555-555555555555.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
   END;
   IF NOT v_failed THEN RAISE EXCEPTION 'Owner A unexpectedly uploaded without a reservation'; END IF;
 
   v_failed := false;
   BEGIN
-    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
   END;
   IF NOT v_failed THEN RAISE EXCEPTION 'Owner A unexpectedly used an expired media reservation'; END IF;
@@ -51,7 +64,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":true}',false);
   v_failed := false;
   BEGIN
-    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/66666666-6666-4666-8666-666666666666.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
   END;
   IF NOT v_failed THEN RAISE EXCEPTION 'Anonymous Auth unexpectedly uploaded reserved media'; END IF;
@@ -76,7 +89,7 @@ BEGIN
     INSERT INTO storage.objects(bucket_id, name, owner_id)
     VALUES (
       'listing-media',
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/aaaaaaaa-9999-4999-8999-999999999999.jpg',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/aaaaaaaa-9999-4999-8999-999999999999.jpg',
       'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
     );
   EXCEPTION WHEN insufficient_privilege THEN
@@ -96,12 +109,12 @@ BEGIN
 
   DELETE FROM storage.objects
   WHERE bucket_id='listing-media'
-    AND name LIKE 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/%';
+    AND name LIKE 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/%';
 
   SELECT count(*)::integer INTO v_visible
   FROM storage.objects
   WHERE bucket_id='listing-media'
-    AND name LIKE 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/%';
+    AND name LIKE 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/%';
   IF v_visible <> 1 THEN
     RAISE EXCEPTION 'Client unexpectedly deleted a Storage object directly';
   END IF;
