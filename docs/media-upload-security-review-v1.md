@@ -50,7 +50,7 @@ The SQL migrations are staged in `supabase/drafts/`, not the conventional `supab
 
 ### Medium — supported formats are intentionally narrower than the browser preflight
 
-The browser preflight recognizes additional formats such as TIFF, DNG, HEIC/HEIF, AVIF, MOV, M4V, and 3GP. The current server reservation/finalization allowlists support only JPEG, PNG, WebP, MP4, and WebM. The browser check is therefore not a promise that every locally previewable format can be uploaded.
+The browser preflight recognizes additional formats such as TIFF, DNG, HEIC/HEIF, AVIF, MOV, M4V, and 3GP. The current server reservation/finalization allowlists support only JPEG, PNG, WebP, MP4, and WebM. The browser check is therefore not a promise that every locally previewable format can be uploaded. Client-side still-image preparation re-encodes supported browser-decodable inputs to JPEG/PNG/WebP derivatives, caps the decoded bitmap at 16 million pixels, and releases the bitmap/canvas after encoding. This is a user-experience and resource guard only: it does not prevent the browser decoder from encountering hostile inputs, and it does not replace isolated server-side full-object decoding or validation.
 
 **Required:** Keep the UI's accepted-upload list aligned with the server allowlist. Add formats only after server-side decode/probe, transformation, delivery, and test coverage exist. In particular, do not accept HEIC/AVIF/MOV merely because the browser can recognize their signatures.
 
