@@ -201,3 +201,55 @@ test("bounds restored text fields from locally modified IndexedDB records", () =
   assert.equal(restored.fields.cashAmount.length, 40);
   assert.equal(restored.fields.wants[0].length, 160);
 });
+
+
+function makeFakeIndexedDB() {
+  const records = new Map();
+  return {
+    open() {
+      const request = {};
+      queueMicrotask(() => {
+        request.result = {
+          objectStoreNames: { contains: () => true },
+          transaction() {
+            const transaction = {
+              objectStore() {
+                return {
+                  put(value, key) { records.set(key, value); return { result: key }; },
+                  get(key) { return { result: records.get(key) }; },
+                  delete(key) { records.delete(key); return { result: undefined }; },
+                };
+              },
+            };
+            queueMicrotask(() => transaction.oncomplete?.());
+            return transaction;
+          },
+          close() {},
+        };
+        request.onsuccess?.();
+      });
+      return request;
+    },
+  };
+}
+
+test("local draft store resolves the active account scope for each operation", async () => {
+  let activeScope = "user-a";
+  const store = createLocalDraftStore({
+    indexedDBRef: makeFakeIndexedDB(),
+    FileConstructor: FakeFile,
+    now: () => 2000,
+    scope: () => activeScope,
+  });
+
+  await store.save({ fields: { title: "پیش‌نویس حساب اول" } });
+  activeScope = "user-b";
+  await store.save({ fields: { title: "پیش‌نویس حساب دوم" } });
+
+  assert.equal((await store.load()).fields.title, "پیش‌نویس حساب دوم");
+  await store.clear();
+  assert.equal(await store.load(), null);
+
+  activeScope = "user-a";
+  assert.equal((await store.load()).fields.title, "پیش‌نویس حساب اول");
+});
