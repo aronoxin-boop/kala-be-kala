@@ -291,10 +291,13 @@ test("rejects duplicate or invalid media IDs in locally saved and restored recor
 
 function makeFakeIndexedDB() {
   const records = new Map();
+  let openCount = 0;
   return {
     open() {
       const request = {};
-      queueMicrotask(() => {
+      const currentOpen = ++openCount;
+      const delay = options.openDelay?.(currentOpen) ?? 0;
+      setTimeout(() => {
         request.result = {
           objectStoreNames: { contains: () => true },
           transaction() {
@@ -318,6 +321,21 @@ function makeFakeIndexedDB() {
     },
   };
 }
+
+test("serializes concurrent writes so the newest requested draft wins", async () => {
+  const store = createLocalDraftStore({
+    indexedDBRef: makeFakeIndexedDB({ openDelay: count => count === 1 ? 25 : 0 }),
+    FileConstructor: FakeFile,
+    now: () => 5000,
+  });
+
+  await Promise.all([
+    store.save({ fields: { title: "نسخه قدیمی" } }),
+    store.save({ fields: { title: "آخرین نسخه" } }),
+  ]);
+
+  assert.equal((await store.load()).fields.title, "آخرین نسخه");
+});
 
 test("local draft store resolves the active account scope for each operation", async () => {
   let activeScope = "user-a";
