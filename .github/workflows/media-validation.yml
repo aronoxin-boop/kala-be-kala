@@ -60,7 +60,11 @@ jobs:
           deno-version: v2.x
       - name: Type-check media Edge Functions
         run: deno check supabase/functions/finalize-ad-media/index.ts supabase/functions/finalize-listing-media/index.ts supabase/functions/get-listing-media-urls/index.ts supabase/functions/delete-listing-media/index.ts supabase/functions/cleanup-listing-media-orphans/index.ts supabase/functions/reserve-ad-media-upload/index.ts supabase/functions/reserve-listing-media-upload/index.ts supabase/functions/get-ad-media-urls/index.ts supabase/functions/delete-ad-media/index.ts supabase/functions/cleanup-ad-media-orphans/index.ts
+      - name: Type-check isolated WASM image sanitizer experiment
+        run: deno check supabase/functions/_shared/media-image-sanitizer-poc.ts supabase/functions/_shared/media-image-sanitizer-poc.test.ts
       - name: Run JavaScript service tests
         run: npm test
       - name: Run media validation, reservation and delivery tests
         run: deno test --deny-net supabase/functions/_shared/media-validation.test.ts supabase/functions/_shared/media-reservation.test.ts supabase/functions/_shared/media-delivery.test.ts
+      - name: Run isolated WASM image sanitizer experiment
+        run: deno test supabase/functions/_shared/media-image-sanitizer-poc.test.ts
