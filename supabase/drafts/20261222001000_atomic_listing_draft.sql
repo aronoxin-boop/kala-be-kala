@@ -191,7 +191,7 @@ declare
   v_category_attributes jsonb;
 begin
   v_user_id := auth.uid();
-  if v_user_id is null then
+  if v_user_id is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false' then
     raise exception using errcode = '28000', message = 'Authentication required';
   end if;
 
