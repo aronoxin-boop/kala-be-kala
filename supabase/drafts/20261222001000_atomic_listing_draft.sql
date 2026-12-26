@@ -133,7 +133,7 @@ begin
         raise exception using errcode = '22023', message = 'Category attribute must be text';
       end if;
       v_text := v_value #>> '{}';
-      if char_length(v_text) = 0 or char_length(v_text) > coalesce((v_rule ->> 'maxLength')::integer, 120) then
+      if char_length(btrim(v_text)) = 0 or char_length(v_text) > coalesce((v_rule ->> 'maxLength')::integer, 120) then
         raise exception using errcode = '22023', message = 'Category attribute text length is invalid';
       end if;
       if v_rule ->> 'type' = 'select'
