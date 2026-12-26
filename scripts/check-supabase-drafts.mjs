@@ -19,6 +19,13 @@ const finalizeEdge = readFileSync(new URL('supabase/functions/finalize-ad-media/
 const plan = readFileSync(new URL('docs/phase1-security-hardening-test-plan.md', root), 'utf8');
 const mediaDelivery = readFileSync(new URL('docs/media-upload-finalization-and-delivery-design.md', root), 'utf8');
 const moderationRunbook = readFileSync(new URL('docs/first-admin-bootstrap-and-moderation-runbook.md', root), 'utf8');
+const listingMediaStorage = readFileSync(new URL('supabase/drafts/20261223000400_listing_media_storage_policies.sql', root), 'utf8');
+const listingMediaStorageTest = readFileSync(new URL('scripts/sql-test/listing-media-storage-policies.sql', root), 'utf8');
+const listingMediaDeliveryShared = readFileSync(new URL('supabase/functions/_shared/media-delivery.ts', root), 'utf8');
+const listingMediaDeliveryTest = readFileSync(new URL('supabase/functions/_shared/media-delivery.test.ts', root), 'utf8');
+const listingMediaReserveEdge = readFileSync(new URL('supabase/functions/reserve-listing-media-upload/index.ts', root), 'utf8');
+const listingMediaFinalizeEdge = readFileSync(new URL('supabase/functions/finalize-listing-media/index.ts', root), 'utf8');
+const listingMediaDeleteEdge = readFileSync(new URL('supabase/functions/delete-listing-media/index.ts', root), 'utf8');
 
 assert.match(db, /revoke all privileges on table public[.]ads from public, anon, authenticated/i, 'All legacy ads table ACLs, including TRUNCATE, must be revoked before narrow grants');
 assert.match(db, /revoke all privileges \([\s\S]*?\)\s*on table public[.]ads from public, anon, authenticated/i, 'Legacy ads column ACLs must also be revoked');
@@ -342,3 +349,17 @@ assert.match(reportClient, /is_anonymous !== false/i, 'Client reporting must req
 assert.match(reportClient, /submit_content_report/i, 'Client must submit reports through the controlled RPC');
 assert.match(reportClientTest, /requires a permanent account/i, 'Client tests must reject anonymous Auth users');
 assert.match(reportClientTest, /fetish_or_sexualized_exchange/i, 'Client tests must cover sexualized-exchange reporting');
+assert.match(listingMediaStorage, /create or replace function public[.]can_upload_listing_media/i, 'Storage uploads must use the reservation-checking helper');
+assert.match(listingMediaStorage, /security definer[\s\S]*?set search_path = ''/i, 'The reservation helper must use a pinned empty search_path');
+assert.match(listingMediaStorage, /auth[.]jwt\(\) ->> 'is_anonymous' is distinct from 'false'/i, 'Storage upload helper must reject anonymous Auth users');
+assert.match(listingMediaStorage, /r[.]state = 'reserved'[\s\S]*?r[.]expires_at > pg_catalog[.]clock_timestamp\(\)/i, 'Storage upload helper must require an unexpired reservation');
+assert.match(listingMediaStorage, /public[.]can_upload_listing_media\(name\)/i, 'Storage INSERT policy must bind uploads to a live reservation');
+assert.match(listingMediaStorage, /auth[.]jwt\(\) ->> 'is_anonymous'\) = 'false'/i, 'Storage owner reads must reject anonymous Auth sessions');
+assert.match(listingMediaStorageTest, /unexpectedly uploaded without a reservation/i, 'Storage integration test must reject uploads without reservations');
+assert.match(listingMediaStorageTest, /unexpectedly used an expired media reservation/i, 'Storage integration test must reject expired reservations');
+assert.match(listingMediaStorageTest, /Anonymous Auth unexpectedly uploaded reserved media/i, 'Storage integration test must reject anonymous Auth even with a valid reservation');
+assert.match(listingMediaDeliveryShared, /export function isPermanentAuthUser/i, 'Media endpoints must share a fail-closed permanent-account check');
+assert.match(listingMediaDeliveryTest, /rejects anonymous Auth user/i, 'Media helper tests must reject anonymous Auth users');
+for (const [label, edge] of [['reservation', listingMediaReserveEdge], ['finalization', listingMediaFinalizeEdge], ['deletion', listingMediaDeleteEdge]]) {
+  assert.match(edge, /isPermanentAuthUser\(user\)/, `${label} endpoint must reject anonymous Auth users`);
+}
