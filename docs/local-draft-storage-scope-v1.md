@@ -23,6 +23,8 @@ Autosave is opt-in. Recovery can restore only the most recent save whose Indexed
 
 The live form schedules preparation only for newly accepted files and tracks an in-flight scheduling flag per queue entry. This avoids re-enqueuing older queued items when a second file-selection event occurs, and prevents rapid repeated clicks on a failed item's retry control from scheduling duplicate preparation tasks. Queue order remains the user's displayed order; moving or removing an entry does not change the identity of the file currently being prepared.
 
+The media preview uses a per-entry object-URL store: an unchanged prepared file reuses its existing URL across queue renders, while removed or replaced entries release only their own URL. Before replacing preview DOM nodes, video elements are paused and detached from their sources; page-hide/unload cleanup releases all remaining preview URLs. This reduces unnecessary URL churn and avoids retaining active video elements across repeated queue updates. It does not replace browser/device memory limits or a real-device media playback test.
+
 ## Verification
 
 Tests in `tests/local-draft-store.test.mjs` cover scope-key separation, invalid scope rejection, field-size/count bounds, dynamic scope changes, a session switch while an asynchronous save is pending, rejection of tampered media metadata/IDs and expiry, and the combined source/prepared-media storage cap. They are authored but must pass the repository CI before being treated as verified. No live Supabase, public deployment, or `main` branch change was made.
