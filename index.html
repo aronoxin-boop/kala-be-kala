@@ -167,7 +167,7 @@ textarea {
       <div id="cashAmountWrap" hidden><label for="cashAmount">مبلغ (تومان)</label><input type="number" id="cashAmount" min="1" step="1" inputmode="numeric"></div>
     </div>
     <label for="mediaFiles">تصاویر و ویدئوهای دارایی</label><input id="mediaFiles" type="file" accept="" multiple aria-describedby="mediaHint">
-    <p class="hint" id="mediaHint">فرمت عکس: JPG، PNG، WebP، HEIC/HEIF، AVIF، DNG و TIFF؛ ویدئو: MP4، WebM، MOV، 3GP/3G2 و M4V. پیش‌نمایش بعضی فرمت‌ها به مرورگر بستگی دارد. فعلاً فقط انتخاب و پیش‌نمایش محلی فعال است و بارگذاری واقعی هنوز راه‌اندازی نشده؛ حداکثر ۸ فایل و ۵۰ مگابایت برای هر فایل.</p>
+    <p class="hint" id="mediaHint">فرمت عکس: JPG، PNG، WebP، HEIC/HEIF، AVIF، DNG و TIFF؛ ویدئو: MP4، WebM، MOV، 3GP/3G2 و M4V. پیش‌نمایش بعضی فرمت‌ها به مرورگر بستگی دارد. فعلاً فقط انتخاب و پیش‌نمایش محلی فعال است و بارگذاری واقعی هنوز راه‌اندازی نشده؛ حداکثر ۸ فایل، ۵۰ مگابایت برای هر فایل و ۱۲۰ مگابایت حجم مجموع.</p>
     <div id="mediaPreview" class="media-preview" aria-live="polite"></div>
     <div class="local-draft-controls" aria-labelledby="localDraftTitle">
       <strong id="localDraftTitle">پیش‌نویس روی همین دستگاه</strong>
@@ -530,12 +530,9 @@ textarea {
       event.currentTarget.value='';
       const accepted=[],rejected=[];
       for(const file of selected){
-        const check=validateMediaFiles([file]);
+        const candidateFiles=[...mediaQueue.map(item=>item.source),...accepted,file];
+        const check=validateMediaFiles(candidateFiles);
         if(!check.valid){rejected.push(file.name+': '+check.errors.join(' '));continue;}
-        const sameFile=item=>item.source.name===file.name&&item.source.size===file.size&&item.source.lastModified===file.lastModified&&item.source.type===file.type;
-        const duplicate=mediaQueue.some(sameFile)||accepted.some(existing=>sameFile({source:existing}));
-        if(duplicate){rejected.push(file.name+': این فایل قبلاً به صف اضافه شده است.');continue;}
-        if(mediaQueue.length+accepted.length>=MEDIA_QUEUE_LIMIT){rejected.push(file.name+': ظرفیت صف (۸ فایل) تکمیل است.');continue;}
         accepted.push(file);
       }
       for(const file of accepted){
