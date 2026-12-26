@@ -159,6 +159,7 @@ RESET ROLE;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+SELECT set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 DO $block$
 DECLARE v_count integer;
 BEGIN
@@ -173,6 +174,7 @@ RESET ROLE;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+SELECT set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
 DO $block$
 DECLARE v_count integer;
 BEGIN
@@ -182,6 +184,19 @@ BEGIN
   SELECT count(id) INTO v_count FROM public.listing_media
   WHERE listing_id='22222222-2222-4222-8222-222222222222';
   IF v_count <> 1 THEN RAISE EXCEPTION 'Owner B must see their published media'; END IF;
+END $block$;
+RESET ROLE;
+
+-- Anonymous Auth uses the authenticated database role but must not read owner-only draft metadata.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+SELECT set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":true}',false);
+DO $block$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(id) INTO v_count FROM public.listing_media
+  WHERE listing_id='11111111-1111-4111-8111-111111111111';
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Anonymous Auth unexpectedly read owner draft media metadata'; END IF;
 END $block$;
 RESET ROLE;
 
