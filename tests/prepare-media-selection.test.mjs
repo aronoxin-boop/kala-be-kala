@@ -119,5 +119,5 @@ test("isolates signature inspection errors and continues preparing later files",
   assert.equal(result.ready, false);
   assert.deepEqual(result.files, [good]);
   assert.deepEqual(result.statuses.map((item) => item.status), ["unsupported", "ready"]);
-  assert.equal(result.statuses[0].reason, "media_signature_inspection_failed");
+  assert.equal(result.statuses[0].reason, "media_signature_unavailable");
 });

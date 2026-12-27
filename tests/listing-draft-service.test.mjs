@@ -56,7 +56,7 @@ test("does not call the RPC when the user is anonymous", async () => {
   const { client, calls } = makeClient({ user: null });
   await assert.rejects(
     createListingDraftService(client).createDraft(draft),
-    /وارد حساب شو/,
+    /وارد حساب دائمی شو/,
   );
   assert.equal(calls.auth, 1);
   assert.equal(calls.rpc.length, 0);
