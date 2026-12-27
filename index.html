@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#087f78">
+  <link rel="stylesheet" href="./src/app/content-report.css">
   <title>کالا به کالا | دنیای معاوضه</title>
   <style>
     *{box-sizing:border-box}
@@ -138,6 +139,7 @@ textarea {
 
     <section>
       <h2 id="adsHeading">آگهی‌های معاوضه</h2>
+      <div id="contentReportRoot" class="content-report-panel" hidden></div>
       <div id="adsList" class="ads">
         <div class="state">در حال دریافت آگهی‌ها...</div>
       </div>
@@ -227,6 +229,9 @@ textarea {
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
   <script type="module">
     import { mountMarketplace } from './src/app/marketplace-controller.js';
+    import { createContentReportsService } from './src/services/content-reports.js';
+    import { createContentReportController } from './src/app/content-report-controller.js';
+    import { mountContentReportView } from './src/app/content-report-view.js';
     import { createAuthEntryController } from './src/app/auth-entry-controller.js';
     import { mountAuthEntryView } from './src/app/auth-entry-view.js';
     import { handleAuthReturn } from './src/app/auth-return-handler.js';
@@ -272,6 +277,8 @@ textarea {
     let draftSaveTimer=null;
     let isRestoringLocalDraft=false;
     let marketplace=null;
+    let contentReportController=null;
+    let contentReportView=null;
     let stopWatchingAuth=()=>{};
     let authEntryController=null;
     let authEntryView=null;
@@ -481,7 +488,22 @@ textarea {
           profileBootstrap.reset();
         }
       });
-      marketplace=mountMarketplace({client,elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories'),loadMore:document.getElementById('loadMoreAds'),savedButton:document.getElementById('savedAdsBtn'),province:document.getElementById('provinceFilter'),city:document.getElementById('cityFilter')}});
+      contentReportController=createContentReportController({
+        reportService:createContentReportsService(client)
+      });
+      contentReportView=mountContentReportView({
+        root:document.getElementById('contentReportRoot'),
+        controller:contentReportController
+      });
+      marketplace=mountMarketplace({
+        client,
+        elements:{list:adsList,search:searchInput,searchButton:document.getElementById('searchBtn'),categories:document.getElementById('categories'),loadMore:document.getElementById('loadMoreAds'),savedButton:document.getElementById('savedAdsBtn'),province:document.getElementById('provinceFilter'),city:document.getElementById('cityFilter')},
+        onReport:target=>{
+          if(contentReportController?.open(target)){
+            document.getElementById('contentReportRoot').scrollIntoView({behavior:'smooth',block:'center'});
+          }
+        }
+      });
       marketplace.load().catch(()=>{});
     } catch (error) {
       // Keep raw initialization errors out of the browser console; show a safe message instead.
@@ -947,7 +969,7 @@ textarea {
     // the back-forward cache; rebuild previews if the page is restored.
     window.addEventListener('pagehide',()=>{revokeMediaUrls();});
     window.addEventListener('pageshow',event=>{if(event.persisted)renderMediaQueue();});
-    window.addEventListener('beforeunload',()=>{revokeMediaUrls();stopWatchingAuth();marketplace?.destroy();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
+    window.addEventListener('beforeunload',()=>{revokeMediaUrls();stopWatchingAuth();marketplace?.destroy();contentReportView?.destroy();contentReportController?.dispose();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
   </script>
 </body>
 </html>
