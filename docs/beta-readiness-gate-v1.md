@@ -27,7 +27,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Conversations | Access/service drafts and tests exist; real Auth/RLS/Realtime integration is not verified for the target environment. | BLOCKED |
 | Reporting/moderation | Drafts and design exist; live roles, queues, admin bootstrap and real project policies are not deployed/verified. | BLOCKED |
 | Security | Many static and disposable-PostgreSQL tests are authored. They do not prove the live Supabase project's grants, RLS, Storage, Auth or Edge Functions. | BLOCKED |
-| CI | Latest exact-candidate static and PostgreSQL 17 disposable-database workflows both pass: 409/409 frontend tests and all SQL compilation/RLS/concurrency steps. | PASS for isolated CI only; live-project verification still BLOCKED |
+| CI | Media validation passed on code candidate `50f83bd`; static quality passed on documentation-only descendant `6036ca2` with 410/410 frontend tests. PostgreSQL 17 disposable SQL workflow last passed on `a1819c7`; no SQL drafts changed since. | PASS for isolated CI only; live-project verification still BLOCKED |
 | Production isolation | No live Supabase migrations/settings or main-branch deployment were changed during this review. | PRESERVED |
 
 ## Hard blockers before inviting testers
@@ -218,6 +218,6 @@ Supabase project inventory was checked without applying any changes:
 - Root cause and correction: setting the normalized image to `TopLeft` could still write an orientation tag. The sanitizer now sets orientation to `Undefined` after `autoOrient()`, so already-rotated pixels are not accompanied by a stale camera orientation tag. The output test verifies that the EXIF orientation is absent.
 - No live Supabase project, Storage bucket, Auth provider, Edge Function deployment, production site or `main` branch was changed.
 
-The exact latest code commit has a successful media-validation workflow. Static quality and disposable PostgreSQL workflows last passed on `a1819c761f02971616da38979c8014cd9544142c`; no SQL draft files have changed since that SQL pass. This documentation update is intended to trigger a fresh static-quality run on the current branch head. The hosted beta still has zero public tables, migrations, Edge Functions and Storage buckets, so live integration remains blocked.
+The exact latest code commit has a successful media-validation workflow. The documentation-only descendant `6036ca22d77571c896d3608280cfadd9d669ff8c` triggered static quality workflow [52108288470](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52108288470), which passed all static guards, security draft guardrails and **410/410 frontend tests**. The disposable PostgreSQL 17 workflow last passed on `a1819c761f02971616da38979c8014cd9544142c`; no SQL draft files have changed since that SQL pass. The hosted beta still has zero public tables, migrations, Edge Functions and Storage buckets, so live integration remains blocked.
 
 **Release decision remains NO-GO for external testers.** The served form still creates a local preview only; the database-backed listing workflow is not mounted. Real Auth, media upload/delivery, barter/chat UI, moderation bootstrap, browser acceptance and backup/restore remain open gates.
