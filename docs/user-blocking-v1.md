@@ -21,5 +21,5 @@ Status: DRAFT / NOT DEPLOYED. Applies to the canonical UUID marketplace model on
 - This migration is ordered after content reporting and depends on the canonical listing, offer and conversation schema.
 - The disposable SQL integration test covers listing-owner resolution, idempotent blocking, self-block rejection, owner-only block listing, new offer denial, existing-conversation message denial, and history preservation.
 - The pair-lock logic still needs an explicit concurrent block-versus-message/offer test before hosted beta.
-- Client block controls, blocked-list screen, offer-state UI and account-support workflows are not implemented by this SQL draft.
+- Listing cards now expose a block-owner action and a private blocked-users panel with unblock controls in the development UI. These controls depend on the draft RPC migration and a permanent authenticated account; neither is active in hosted beta. Offer-state UI and account-support workflows remain pending.
 - No Auth, RLS, SQL, Storage, Edge Function or other hosted Supabase setting has been changed. The beta remains NO-GO.
