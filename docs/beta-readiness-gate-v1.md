@@ -221,3 +221,15 @@ Supabase project inventory was checked without applying any changes:
 The exact latest code commit has a successful media-validation workflow. The documentation-only descendant `6036ca22d77571c896d3608280cfadd9d669ff8c` triggered static quality workflow [52108288470](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52108288470), which passed all static guards, security draft guardrails and **410/410 frontend tests**. The disposable PostgreSQL 17 workflow last passed on `a1819c761f02971616da38979c8014cd9544142c`; no SQL draft files have changed since that SQL pass. The hosted beta still has zero public tables, migrations, Edge Functions and Storage buckets, so live integration remains blocked.
 
 **Release decision remains NO-GO for external testers.** The served form still creates a local preview only; the database-backed listing workflow is not mounted. Real Auth, media upload/delivery, barter/chat UI, moderation bootstrap, browser acceptance and backup/restore remain open gates.
+
+
+## Canonical beta data-model boundary — 2026-12-27
+
+A migration review confirmed that the repository still contains two separate listing/media generations:
+
+- **Canonical beta model:** `public.listings` with UUID identifiers, `listing_wants`, `listing_cash_terms`, and `public.listing_media`. The current marketplace service reads `listings`; the draft submission/media services also use UUID listing identifiers.
+- **Legacy model:** `public.ads` with numeric identifiers, `public.ad_contacts`, and `public.ad_media`. The old `ad-media` client service and its Edge Functions target this model.
+
+**Do not treat every file under `supabase/drafts/` as one ordered beta migration.** In particular, `20261222000400_harden_ads_and_add_ad_media.sql` and the following legacy `ad_media` drafts target the numeric `ads` model, not the canonical UUID `listings` model. They are retained for legacy compatibility/regression coverage and must not be applied to the empty beta project as part of the canonical rollout.
+
+The SQL CI workflow deliberately compiles/tests both generations against a disposable fixture. That proves the drafts compile and their isolated tests pass; it does **not** mean both schemas should be installed in staging. Before any hosted beta migration, prepare a reviewed, ordered canonical-only migration manifest, check every dependency and grant, and run it against a disposable Supabase-compatible environment. No live migration was run as part of this review.
