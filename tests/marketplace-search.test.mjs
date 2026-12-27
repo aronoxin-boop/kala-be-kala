@@ -37,15 +37,43 @@ function setupMarketplace(rows, failure = null, options = {}) {
   const savedButton = new FakeElement("button");
   const province = new FakeElement("input");
   const city = new FakeElement("input");
+  const categoryNames = {
+    "real-estate": "ملک و زمین",
+    vehicles: "خودرو",
+    digital: "موبایل و دیجیتال",
+    "home-appliances": "لوازم منزل",
+    "agriculture-industry": "کشاورزی و صنعتی",
+    business: "مغازه و کسب‌وکار",
+    other: "سایر کالاها",
+  };
+  const canonicalRows = rows.map((row) => ({
+    id: String(row.id),
+    title: row.title ?? "",
+    description: row.description ?? "",
+    province_name: row.province ?? "",
+    city_name: row.city ?? "",
+    offered_item: row.offered_item ?? "",
+    created_at: row.created_at ?? null,
+    category: {
+      slug: row.category ?? "other",
+      name_fa: categoryNames[row.category] ?? row.category ?? "سایر کالاها",
+    },
+    listing_wants: row.listing_wants ?? [],
+    listing_cash_terms: row.listing_cash_terms ?? {
+      direction: "none",
+      amount_minor: null,
+      currency_code: "IRR",
+    },
+  }));
   const client = {
     from(table) {
-      assert.equal(table, "ads");
+      assert.equal(table, "listings");
       const query = {
         select() { return this; },
         eq() { return this; },
-        in(_column, ids) { return options.listByIds ? options.listByIds(ids, rows) : Promise.resolve({ data: rows.filter((row) => ids.includes(String(row.id))), error: null }); },
+        in(_column, ids) { return options.listByIds ? options.listByIds(ids, canonicalRows) : Promise.resolve({ data: canonicalRows.filter((row) => ids.includes(String(row.id))), error: null }); },
         order() { return this; },
-        range(from, to) { return Promise.resolve({ data: failure ? null : rows.slice(from, to + 1), error: failure }); },
+        range(from, to) { return Promise.resolve({ data: failure ? null : canonicalRows.slice(from, to + 1), error: failure }); },
       };
       return query;
     },
