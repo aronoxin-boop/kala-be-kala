@@ -106,7 +106,7 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
   for (const [key, value] of Object.entries(rawAttributes).slice(0, 40)) {
     if (key.length <= 100 && ["string", "number", "boolean"].includes(typeof value)) {
       const normalized = String(value);
-      if (normalized.length <= 160) categoryAttributes[key] = normalized;
+      categoryAttributes[key] = normalized.slice(0, 160);
     }
   }
   const wants = Array.from(fields.wants ?? [], value => String(value)).slice(0, 5).map(value => value.slice(0, 160));
@@ -141,7 +141,7 @@ function restoreDraftFields(fields) {
   for (const [key, value] of Object.entries(rawAttributes).slice(0, 40)) {
     if (key.length <= 100 && ["string", "number", "boolean"].includes(typeof value)) {
       const normalized = String(value);
-      if (normalized.length <= 160) categoryAttributes[key] = normalized;
+      categoryAttributes[key] = normalized.slice(0, 160);
     }
   }
   return Object.freeze({

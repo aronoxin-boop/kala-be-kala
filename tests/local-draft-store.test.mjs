@@ -157,12 +157,13 @@ test("enforces a combined source and prepared-media storage limit", () => {
     size,
     slice: () => ({ size }),
   });
-  const oversized = sizedFile(50 * 1024 * 1024);
+  const sourceFile = sizedFile(40 * 1024 * 1024);
+  const preparedFile = sizedFile(50 * 1024 * 1024);
   const items = Array.from({ length: 3 }, (_, index) => ({
     id: index + 1,
     status: "ready",
-    source: oversized,
-    preparedFile: oversized,
+    source: sourceFile,
+    preparedFile,
   }));
   assert.equal(LOCAL_DRAFT_MAX_TOTAL_BYTES, 240 * 1024 * 1024);
   assert.throws(() => createLocalDraftRecord({
@@ -171,7 +172,7 @@ test("enforces a combined source and prepared-media storage limit", () => {
   }), /total storage limit/);
   assert.throws(() => restoreLocalDraftMediaQueue(items.map(item => ({
     ...item,
-    source: oversized,
+    source: sourceFile,
   }))), /total storage limit/);
 });
 
