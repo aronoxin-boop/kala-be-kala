@@ -94,24 +94,32 @@ begin
  if n<>1 then raise exception 'B should only see B-owned notifications'; end if;
 end $$;
 select public.open_offer_conversation(current_setting('test.notification_offer_id')::uuid) as notification_conversation_id \gset
-select public.send_conversation_message(:'notification_conversation_id'::uuid,'متن خصوصی نباید در اعلان کپی شود.');
 
+-- User B is temporarily chat-restricted by the earlier moderation suite.
+-- Have A send the message so this suite tests recipient notification, not bypassing moderation.
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
-do $$
+select public.open_offer_conversation(current_setting('test.notification_offer_id')::uuid);
+select public.send_conversation_message(:'notification_conversation_id'::uuid,'متن خصوصی نباید در اعلان کپی شود.');
+
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
+do $
 declare n integer;
 begin
  select count(*) into n from public.list_my_notifications(50)
  where offer_id=current_setting('test.notification_offer_id')::uuid and kind='new_message';
  if n<>1 then raise exception 'Message recipient did not receive exactly one notification'; end if;
-end $$;
+end $;
 select public.mark_my_notification_read((select notification_id from public.list_my_notifications(50) where kind='new_message' limit 1));
-do $$
+do $
 begin
  if public.count_my_unread_notifications()<>0 then raise exception 'Mark-one-read did not clear unread count'; end if;
-end $$;
+end $;
 
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":true}',false);
 do $$
