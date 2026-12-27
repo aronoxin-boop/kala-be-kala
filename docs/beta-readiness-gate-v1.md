@@ -90,3 +90,17 @@ Defer ratings/reputation, payments, automated dispute adjudication, broad public
 ## Operating rule for this phase
 
 Work in this order: staging/auth → listing persistence/media → barter/chat → moderation/security → browser acceptance → release candidate. Fix only blockers and regressions needed for these gates. Every completed item must have a reproducible test result; source code or a design document alone is not proof of readiness.
+
+
+## Phone OTP UI integration progress — 2026-12-27
+
+The Iranian phone OTP path now has a browser-view adapter and a visible entry panel in the served development page:
+
+- `src/app/phone-otp-view.js` renders the controller state, routes phone/code button actions, and detaches listeners on teardown.
+- `index.html` mounts the phone-entry panel against the existing Auth service and phone OTP controller.
+- `isConfigured` remains explicitly `false`. Phone/code inputs and both actions are disabled; no OTP request can be sent from this UI.
+- `tests/phone-otp-view.test.mjs` covers the fail-closed state, code-sent state, input forwarding, listener cleanup and dependency validation.
+
+Four focused view tests passed in a temporary local Node mirror of the new view and test files. This is not a full repository test run and does not establish GitHub Actions success. The latest known Static quality checks run at the time of this update was still queued with no runner assigned; it must be rechecked after the new commits.
+
+This UI wiring does not close the Auth beta blocker: no SMS provider has been selected, no credentials/secrets have been configured, no hosted Auth Hook or Edge Function has been deployed, no real SMS has been sent, and no real staging Auth/browser flow has been verified. External tester invitation remains **NO-GO**.
