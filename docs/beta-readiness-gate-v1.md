@@ -2,7 +2,7 @@
 
 Status date: 2026-12-27  
 Target branch: `architecture/blueprint-v1`  
-Reviewed code/test candidate: `a1819c761f02971616da38979c8014cd9544142c`  
+Reviewed code/test candidate (before this documentation-only update): `50f83bd86f43ed8a76557901dcac352beb23a1a8`  
 Main branch reference (not deployed): `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`  
 Production deployment: unchanged; no deployment or live Supabase mutation was performed
 
@@ -202,3 +202,22 @@ Supabase project inventory was checked without applying any changes:
 - The browser currently embeds the beta publishable key directly. This is a publishable client key, not a service-role secret; nevertheless, a reusable build-time environment configuration is still required before producing separate staging and production artifacts.
 - No SQL, migrations, Auth settings, Storage buckets, Edge Functions, secrets, provider credentials or deployments were changed during this inventory.
 
+
+
+## Media sanitizer verification and latest branch status — 2026-12-27
+
+**Verified code candidate:** `50f83bd86f43ed8a76557901dcac352beb23a1a8` on `architecture/blueprint-v1`.
+
+- Media validation workflow [52108180026](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52108180026) completed successfully.
+- The workflow type-checked the media Edge Functions, production sanitizer and isolated experiment; all succeeded.
+- Node service suite: **410 passed, 0 failed**.
+- Media validation/reservation/delivery tests: **22 passed, 0 failed**.
+- Standard Webhooks signature tests: **2 passed, 0 failed**.
+- Production image sanitizer: **6 passed, 0 failed**, including a real EXIF orientation fixture, rotated dimensions, removal of an actual GPS IFD and free-form metadata.
+- Isolated sanitizer experiment: **5 passed, 0 failed**. Its orientation fixture was changed from a Magick-generated orientation setting that the JPEG decoder did not recognize to a real EXIF APP1/TIFF orientation segment.
+- Root cause and correction: setting the normalized image to `TopLeft` could still write an orientation tag. The sanitizer now sets orientation to `Undefined` after `autoOrient()`, so already-rotated pixels are not accompanied by a stale camera orientation tag. The output test verifies that the EXIF orientation is absent.
+- No live Supabase project, Storage bucket, Auth provider, Edge Function deployment, production site or `main` branch was changed.
+
+The exact latest code commit has a successful media-validation workflow. Static quality and disposable PostgreSQL workflows last passed on `a1819c761f02971616da38979c8014cd9544142c`; no SQL draft files have changed since that SQL pass. This documentation update is intended to trigger a fresh static-quality run on the current branch head. The hosted beta still has zero public tables, migrations, Edge Functions and Storage buckets, so live integration remains blocked.
+
+**Release decision remains NO-GO for external testers.** The served form still creates a local preview only; the database-backed listing workflow is not mounted. Real Auth, media upload/delivery, barter/chat UI, moderation bootstrap, browser acceptance and backup/restore remain open gates.
