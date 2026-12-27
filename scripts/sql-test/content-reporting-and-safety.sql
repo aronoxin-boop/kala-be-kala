@@ -362,7 +362,7 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
 select set_config('request.jwt.claims',
  '{"sub":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","role":"authenticated","is_anonymous":false}',false);
-do $$
+do $rate_limit_check$
 declare v_listing uuid;
 begin
   foreach v_listing in array array[
@@ -382,7 +382,7 @@ begin
   exception when raise_exception then
     if sqlerrm<>'Content report rate limit exceeded' then raise; end if;
   end;
-end $;
+end $rate_limit_check$;
 
 -- Disabling a reviewer immediately removes queue access on the next request.
 reset session authorization;
