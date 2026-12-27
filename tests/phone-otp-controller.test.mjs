@@ -61,6 +61,25 @@ test("verifies code only for the phone that received the OTP", async () => {
   assert.equal(states.at(-1).status, "verified");
 });
 
+test("never reports success when Auth returns no verified user id", async () => {
+  const states = [];
+  const controller = createPhoneOtpController({
+    authService: {
+      async requestPhoneOtp() {},
+      async verifyPhoneOtp() { return { user: { id: " " } }; },
+    },
+    isConfigured: true,
+    onState: state => states.push(state),
+  });
+  await controller.requestCode("09123456789");
+  assert.deepEqual(await controller.verifyCode("123456"), {
+    verified: false,
+    reason: "verification-failed",
+  });
+  assert.equal(states.at(-1).status, "error");
+  assert.equal(states.some(state => state.status === "verified"), false);
+});
+
 test("hides provider errors from UI state", async () => {
   const { controller, states } = setup({ requestError: new Error("private provider details") });
   assert.deepEqual(await controller.requestCode("09123456789"), { started: false, reason: "request-failed" });
