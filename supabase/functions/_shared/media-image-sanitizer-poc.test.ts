@@ -99,6 +99,41 @@ function injectGpsExif(jpeg: Uint8Array): Uint8Array {
   return result;
 }
 
+
+function injectOrientationExif(jpeg: Uint8Array, orientation = 6): Uint8Array {
+  if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) {
+    throw new Error("orientation fixture base is not a JPEG");
+  }
+
+  // TIFF header + one IFD0 Orientation SHORT entry (6 = right-top).
+  const tiff = new Uint8Array(26);
+  const view = new DataView(tiff.buffer);
+  tiff.set([0x49, 0x49], 0);
+  writeU16LE(view, 2, 42);
+  writeU32LE(view, 4, 8);
+  writeU16LE(view, 8, 1);
+  writeU16LE(view, 10, 0x0112);
+  writeU16LE(view, 12, 3);
+  writeU32LE(view, 14, 1);
+  writeU16LE(view, 18, orientation);
+  writeU32LE(view, 22, 0);
+
+  const payload = new Uint8Array(6 + tiff.length);
+  payload.set([0x45, 0x78, 0x69, 0x66, 0, 0], 0);
+  payload.set(tiff, 6);
+  const segment = new Uint8Array(4 + payload.length);
+  const segmentView = new DataView(segment.buffer);
+  segment.set([0xff, 0xe1], 0);
+  segmentView.setUint16(2, payload.length + 2, false);
+  segment.set(payload, 4);
+
+  const result = new Uint8Array(jpeg.length + segment.length);
+  result.set(jpeg.subarray(0, 2), 0);
+  result.set(segment, 2);
+  result.set(jpeg.subarray(2), 2 + segment.length);
+  return result;
+}
+
 function containsGpsIfd(jpeg: Uint8Array): boolean {
   for (let offset = 2; offset + 14 < jpeg.length; offset++) {
     if (
@@ -144,17 +179,17 @@ Deno.test("decodes, normalizes and re-encodes a valid image", () => {
 });
 
 Deno.test("applies EXIF orientation before writing normalized pixels", () => {
-  const fixture = ImageMagick.read(
+  const baseJpeg = ImageMagick.read(
     new MagickColor("#336699"),
     24,
     16,
     (image) => {
       image.format = MagickFormat.Jpeg;
       image.quality = 90;
-      image.orientation = Orientation.RightTop;
       return image.write(MagickFormat.Jpeg, (bytes) => bytes);
     },
   );
+  const fixture = injectOrientationExif(baseJpeg);
 
   ImageMagick.read(fixture, (image) => {
     if (image.orientation !== Orientation.RightTop) {
@@ -167,8 +202,8 @@ Deno.test("applies EXIF orientation before writing normalized pixels", () => {
     if (image.width !== 16 || image.height !== 24) {
       throw new Error("EXIF orientation was not applied to output dimensions");
     }
-    if (image.orientation !== Orientation.TopLeft) {
-      throw new Error("normalized output retained a non-default orientation");
+    if (image.orientation !== Orientation.Undefined) {
+      throw new Error("normalized output retained an EXIF orientation tag");
     }
   });
 });
