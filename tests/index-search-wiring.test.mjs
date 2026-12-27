@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 
 test("index search delegates filtering to the mounted marketplace controller", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /mountMarketplace\(\{client,elements:\{list:adsList,search:searchInput,searchButton:/);
+  assert.match(html, /mountMarketplace\(\{[\s\S]*?client,[\s\S]*?elements:\{list:adsList,search:searchInput,searchButton:/);
+  assert.match(html, /onReport:target=>\{[\s\S]*?contentReportController\?\.open\(target\)/);
   assert.doesNotMatch(html, /renderAds\s*\(/);
 });
 
