@@ -11,7 +11,7 @@ function json(status, body) {
 }
 
 function isIranianMobile(value) {
-  return typeof value === "string" && /^\+989\d{9}$/.test(value);
+  return typeof value === "string" && /^\\+989\\d{9}$/.test(value);
 }
 
 async function readLimitedBody(request) {
@@ -42,7 +42,22 @@ async function readLimitedBody(request) {
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
-export function createSendSmsHookHandler({ getSecret, verifyWebhook, sendSms }) {
+/**
+ * idempotencyStore must be backed by a durable shared store and provide:
+ * - claim(eventId): atomic first-writer-wins claim; returns {status:
+ *   "claimed"|"sent"|"processing"|"uncertain"}.
+ * - markSent(eventId): durable terminal success.
+ * - markUncertain(eventId): durable terminal/hold state for ambiguous delivery.
+ *
+ * A processing claim is never automatically stolen after a timeout/lease.
+ * That intentionally favors avoiding duplicate OTPs over automatic recovery.
+ */
+export function createSendSmsHookHandler({
+  getSecret,
+  verifyWebhook,
+  sendSms,
+  idempotencyStore,
+}) {
   if (typeof getSecret !== "function") throw new TypeError("getSecret is required");
   if (typeof verifyWebhook !== "function") throw new TypeError("verifyWebhook is required");
 
@@ -79,10 +94,8 @@ export function createSendSmsHookHandler({ getSecret, verifyWebhook, sendSms }) 
       return json(401, { error: "invalid_webhook_signature" });
     }
 
-    // Preserve the signed Standard Webhooks event ID for a future durable
-    // deduplication/provider-idempotency layer. This alone does not deduplicate.
     const eventId = request.headers.get("webhook-id");
-    if (typeof eventId !== "string" || !/^[\x21-\x7e]{1,256}$/.test(eventId)) {
+    if (typeof eventId !== "string" || !/^[\\x21-\\x7e]{1,256}$/.test(eventId)) {
       return json(401, { error: "invalid_webhook_signature" });
     }
 
@@ -95,12 +108,54 @@ export function createSendSmsHookHandler({ getSecret, verifyWebhook, sendSms }) 
     if (typeof sendSms !== "function") {
       return json(503, { error: "sms_provider_not_configured" });
     }
+    if (!idempotencyStore
+      || typeof idempotencyStore.claim !== "function"
+      || typeof idempotencyStore.markSent !== "function"
+      || typeof idempotencyStore.markUncertain !== "function") {
+      return json(503, { error: "sms_idempotency_store_unavailable" });
+    }
+
+    let claim;
+    try {
+      claim = await idempotencyStore.claim(eventId);
+    } catch {
+      return json(503, { error: "sms_idempotency_store_unavailable" });
+    }
+
+    if (claim?.status === "sent") {
+      return new Response(null, { status: 200, headers: { "cache-control": "no-store" } });
+    }
+    if (claim?.status === "processing") {
+      return json(503, { error: "sms_event_in_progress" });
+    }
+    if (claim?.status === "uncertain") {
+      return json(503, { error: "sms_delivery_status_unknown" });
+    }
+    if (claim?.status !== "claimed") {
+      return json(503, { error: "sms_idempotency_store_unavailable" });
+    }
 
     try {
       await sendSms({ phone, otp, eventId });
-      return new Response(null, { status: 200, headers: { "cache-control": "no-store" } });
     } catch {
+      // A timeout/rejection may happen after the provider accepted the SMS.
+      // Never release the claim for an automatic resend.
+      try {
+        await idempotencyStore.markUncertain(eventId);
+      } catch {
+        // The durable processing claim still blocks duplicate dispatch.
+      }
       return json(502, { error: "sms_delivery_failed" });
     }
+
+    try {
+      await idempotencyStore.markSent(eventId);
+    } catch {
+      // Provider accepted the SMS but durable success could not be recorded.
+      // The processing claim remains non-retryable until reconciliation.
+      return json(503, { error: "sms_delivery_status_unknown" });
+    }
+
+    return new Response(null, { status: 200, headers: { "cache-control": "no-store" } });
   };
 }
