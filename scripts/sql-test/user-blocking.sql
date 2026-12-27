@@ -10,7 +10,9 @@ on conflict(id) do nothing;
 insert into public.listings(id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at)
 values
  ('44444444-4444-4444-8444-444444444444','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select id from public.categories where slug='vehicles'),'خودرو الف','خودرو','شرح تستی','خوزستان','اهواز','active',pg_catalog.now()),
- ('55555555-5555-4555-8555-555555555555','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',(select id from public.categories where slug='real-estate'),'زمین ب','زمین','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
+ ('55555555-5555-4555-8555-555555555555','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',(select id from public.categories where slug='real-estate'),'زمین ب','زمین','شرح تستی','خوزستان','اهواز','active',pg_catalog.now()),
+ ('66666666-6666-4666-8666-666666666666','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select id from public.categories where slug='digital'),'موبایل الف','موبایل','شرح تستی','خوزستان','اهواز','active',pg_catalog.now()),
+ ('77777777-7777-4777-8777-777777777777','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',(select id from public.categories where slug='home-appliances'),'یخچال ب','یخچال','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
 on conflict(id) do nothing;
 
 set session authorization authenticated;
@@ -63,8 +65,8 @@ begin
  end;
  begin
    perform public.submit_swap_offer(
-    '44444444-4444-4444-8444-444444444444',null,
-    '[{"listing_id":"55555555-5555-4555-8555-555555555555","giver":"proposer"},{"listing_id":"44444444-4444-4444-8444-444444444444","giver":"recipient"}]'::jsonb,
+    '66666666-6666-4666-8666-666666666666',null,
+    '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},{"listing_id":"66666666-6666-4666-8666-666666666666","giver":"recipient"}]'::jsonb,
     null,pg_catalog.now()+interval '2 days'
    );
    raise exception 'New offer after block was unexpectedly accepted';
