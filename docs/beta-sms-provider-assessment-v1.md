@@ -158,3 +158,17 @@ Sources reviewed:
 - This gives a future adapter a stable idempotency input, but it does **not** itself deduplicate webhook retries. A durable shared deduplication claim or a provider-supported idempotency contract is still required before enabling the hosted hook.
 - Added focused Node tests for malformed event IDs and event ID propagation. The tests are committed but have not yet been executed locally; CI runner allocation remains unresolved.
 - No provider adapter, database deduplication store, hosted hook, secret, or live project setting was added.
+
+## Durable webhook idempotency contract — 2026-12-27
+
+Development-branch code now requires an injected idempotency store before dispatching any OTP:
+- `claim(eventId)` must be an atomic, shared, durable first-writer-wins operation. Only the request receiving `{ status: "claimed" }` may call the SMS provider.
+- A previously completed event returns `sent` and is acknowledged without another provider call.
+- A concurrent event in `processing` receives a retryable generic 503 response but is never allowed to dispatch.
+- An ambiguous provider failure is recorded as `uncertain`. It is not automatically retried because the provider may already have accepted the SMS.
+- If the provider accepts the SMS but persisting `sent` fails, the processing claim remains non-dispatchable. This requires reconciliation rather than blind resend.
+- Storage errors fail closed before provider dispatch. No process-local Map is accepted as production storage.
+
+Important limitation: the current tests use a deterministic in-memory Map as a test double only. **No production durable adapter or database schema has been implemented yet.** The next implementation gate is a reviewed Postgres-backed atomic claim/state store with a unique event key, narrowly scoped server-only access, retention/cleanup, and explicit operator reconciliation for uncertain events. Draft SQL may be authored and tested in disposable PostgreSQL only; no live SQL is authorized.
+
+Added tests cover sequential duplicate delivery, concurrent duplicate claims, provider timeout/ambiguous failure, failure to persist success, missing storage and storage errors. These tests are committed; local and CI execution status must be recorded separately. No provider, database schema, hosted setting, secret, Edge Function deployment or real SMS delivery has been enabled. External tester invitation remains **NO-GO**.
