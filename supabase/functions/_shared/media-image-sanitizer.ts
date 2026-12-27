@@ -2,6 +2,7 @@ import {
   ImageMagick,
   initializeImageMagick,
   MagickFormat,
+  Orientation,
   ResourceLimits,
 } from "npm:@imagemagick/magick-wasm@0.0.47";
 
@@ -65,6 +66,9 @@ export function sanitizeListingImage(input: Uint8Array): Uint8Array {
     }
 
     image.autoOrient();
+    // autoOrient transforms pixels but may preserve the source EXIF flag;
+    // clear it so downstream viewers do not rotate the normalized pixels twice.
+    image.orientation = Orientation.TopLeft;
 
     if (image.width > MAX_SANITIZER_EDGE_PIXELS) {
       image.resize(MAX_SANITIZER_EDGE_PIXELS, 0);
