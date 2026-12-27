@@ -411,7 +411,7 @@ end $$;
 
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":true}',false);
-DO $
+DO $$
 BEGIN
   BEGIN
     PERFORM public.create_listing_draft(
@@ -421,5 +421,5 @@ BEGIN
     RAISE EXCEPTION 'Anonymous Auth unexpectedly created a listing draft';
   EXCEPTION WHEN SQLSTATE '28000' THEN NULL;
   END;
-END $;
+END $$;
 select 'Atomic listing draft RPC tests passed.' as result;
