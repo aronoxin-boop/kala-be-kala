@@ -79,3 +79,19 @@ Run only in beta and only after explicit owner approval:
 - No Auth settings, database migrations, Edge Functions, or live project configuration have been changed.
 
 **NO-GO** for enabling Phone Auth until one provider passes the acceptance test, current pricing is confirmed, and the owner explicitly approves the provider and expected spend.
+
+
+## Signed hook scaffold implementation (2026-12-27)
+
+Implemented on the development branch only:
+- `supabase/functions/_shared/send-sms-hook.mjs`: dependency-free Standard Webhooks v1 HMAC-SHA256 verification, timestamp tolerance, support for secret rotation values separated by `|`, strict Iranian E.164 destination validation, OTP shape validation, bounded request-body streaming (20 KiB), fatal UTF-8 decoding, no payload logging, and generic provider failure responses.
+- `supabase/functions/send-sms/index.ts`: Supabase Edge Function entry point. It reads only `SEND_SMS_HOOK_SECRET`; no SMS provider adapter is configured, so valid requests fail closed with HTTP 503.
+- `supabase/config.toml`: `[functions.send-sms]` sets `verify_jwt = false` because Auth invokes the hook before a user session exists. The handler itself verifies the Standard Webhooks signature. This local configuration does not enable the hook in the hosted beta project.
+- `tests/send-sms-hook.test.mjs`: Node tests for unsigned/stale/malformed requests, no-provider fail-closed behavior, valid signed delivery through an injected test adapter, invalid phone formats, and generic provider errors.
+
+Important boundary:
+- No Edge Function has been deployed.
+- No hosted Auth hook has been configured or enabled.
+- No secrets or provider credentials have been created.
+- No SMS was sent and no paid provider was activated.
+- These tests have not yet been executed locally or in CI; the GitHub Actions runner backlog remains unresolved. Do not treat the scaffold as production-ready until tests run and the provider integration is reviewed.
