@@ -104,3 +104,10 @@ The Iranian phone OTP path now has a browser-view adapter and a visible entry pa
 Four focused view tests passed in a temporary local Node mirror of the new view and test files. This is not a full repository test run and does not establish GitHub Actions success. The latest known Static quality checks run at the time of this update was still queued with no runner assigned; it must be rechecked after the new commits.
 
 This UI wiring does not close the Auth beta blocker: no SMS provider has been selected, no credentials/secrets have been configured, no hosted Auth Hook or Edge Function has been deployed, no real SMS has been sent, and no real staging Auth/browser flow has been verified. External tester invitation remains **NO-GO**.
+
+
+## OTP verification hardening — 2026-12-27
+
+A review found that the phone OTP controller had a fallback path which could return a positive verification result when the Auth adapter returned no user ID. This conflicted with the Auth service contract, which requires a successful `auth.getUser()` lookup. The controller now fails closed unless a non-empty verified user ID is present; the obsolete `verification-pending` UI state has been removed. A regression test covers a whitespace-only user ID.
+
+Abuse-control boundary remains explicit: the browser's resend cooldown is only a usability guard. Before enabling Phone Auth, configure Supabase Auth rate limits and CAPTCHA/Turnstile or hCaptcha in the isolated beta project, verify the provider's own per-number/IP limits, and test the complete flow. No live project settings were changed. External tester invitation remains **NO-GO**.
