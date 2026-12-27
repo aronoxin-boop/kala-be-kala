@@ -302,7 +302,7 @@ function makeFakeIndexedDB(options = {}) {
       setTimeout(() => {
         request.result = {
           objectStoreNames: { contains: () => true },
-          transaction(mode) {
+          transaction(_storeName, mode) {
             const transaction = {
               objectStore() {
                 return {
