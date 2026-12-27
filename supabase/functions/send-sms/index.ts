@@ -1,10 +1,26 @@
+import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { createSendSmsHookHandler } from "../_shared/send-sms-hook.mjs";
 
-// Auth hooks run before a user session exists, so gateway JWT verification is
-// disabled for this endpoint. The handler independently verifies the signed
-// Standard Webhooks request before inspecting or acting on its payload.
+function verifySupabaseAuthHook(rawBody: string, headers: Headers, configuredSecrets: string) {
+  const candidates = configuredSecrets.split("|").map((value) => value.trim()).filter(Boolean);
+  const webhookHeaders = Object.fromEntries(headers.entries());
+
+  for (const candidate of candidates) {
+    const match = /^v1,whsec_(.+)$/.exec(candidate);
+    if (!match) continue;
+    try {
+      const verifier = new Webhook(match[1]);
+      return verifier.verify(rawBody, webhookHeaders);
+    } catch {
+      // Try the next explicitly configured rotation secret.
+    }
+  }
+  throw new Error("Webhook signature verification failed");
+}
+
 Deno.serve(createSendSmsHookHandler({
   getSecret: () => Deno.env.get("SEND_SMS_HOOK_SECRET"),
-  // Deliberately absent until an Iranian SMS provider is selected, verified,
-  // and its credentials are explicitly approved for the isolated beta.
+  verifyWebhook: verifySupabaseAuthHook,
+  // No provider adapter is configured until an Iranian SMS provider is
+  // selected, verified, and its credentials are explicitly approved.
 }));
