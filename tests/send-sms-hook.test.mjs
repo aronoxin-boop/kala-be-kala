@@ -1,15 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { createSendSmsHookHandler } from "../supabase/functions/_shared/send-sms-hook.mjs";
 
 const now = 1798000000;
-const key = randomBytes(32);
-const secret = `v1,whsec_${key.toString("base64")}`;
+const secret = "test-only-secret";
 
-function request(body, timestamp = now) {
+function sign(body, timestamp = now, id = "test-event") {
+  return createHmac("sha256", secret).update(`${id}.${timestamp}.${body}`).digest("base64");
+}
+
+function request(body, timestamp = now, signature = sign(body, timestamp)) {
   const id = "test-event";
-  const signature = createHmac("sha256", key).update(`${id}.${timestamp}.${body}`).digest("base64");
   return new Request("https://beta.invalid/hook", {
     method: "POST",
     headers: {
@@ -22,15 +24,38 @@ function request(body, timestamp = now) {
   });
 }
 
+function testVerifier(rawBody, headers, configuredSecret) {
+  if (configuredSecret !== secret) throw new Error("invalid test secret");
+  const id = headers.get("webhook-id");
+  const timestampText = headers.get("webhook-timestamp");
+  const timestamp = Number(timestampText);
+  if (!id || !Number.isSafeInteger(timestamp) || Math.abs(now - timestamp) > 300) {
+    throw new Error("invalid timestamp");
+  }
+  const supplied = headers.get("webhook-signature")?.match(/^v1,([A-Za-z0-9+/]+={0,2})$/)?.[1];
+  if (!supplied) throw new Error("missing signature");
+  const expected = Buffer.from(sign(rawBody, timestamp, id), "base64");
+  const actual = Buffer.from(supplied, "base64");
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+    throw new Error("invalid signature");
+  }
+  return JSON.parse(rawBody);
+}
+
 function makeHandler(sendSms) {
-  return createSendSmsHookHandler({ getSecret: () => secret, sendSms, nowSeconds: () => now });
+  return createSendSmsHookHandler({
+    getSecret: () => secret,
+    verifyWebhook: testVerifier,
+    sendSms,
+  });
 }
 
 test("rejects unsigned, stale and invalid requests", async () => {
   const unsigned = await makeHandler()(new Request("https://beta.invalid/hook", { method: "POST", body: "{}" }));
   assert.equal(unsigned.status, 401);
   assert.equal((await makeHandler()(request("{}", now - 301))).status, 401);
-  assert.equal((await makeHandler()(request("{"))).status, 400);
+  assert.equal((await makeHandler()(request("{"))).status, 401);
+  assert.equal((await makeHandler()(request("{}", now, "ZmFrZQ=="))).status, 401);
 });
 
 test("fails closed when no provider is configured", async () => {
@@ -39,7 +64,7 @@ test("fails closed when no provider is configured", async () => {
   assert.equal(response.status, 503);
 });
 
-test("passes only signed payload to injected provider", async () => {
+test("passes only verified payload to injected provider", async () => {
   const sent = [];
   const body = JSON.stringify({ user: { phone: "+989123456789" }, sms: { otp: "123456" } });
   const response = await makeHandler(async (message) => sent.push(message))(request(body));
