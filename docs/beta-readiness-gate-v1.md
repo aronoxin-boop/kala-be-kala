@@ -111,3 +111,12 @@ This UI wiring does not close the Auth beta blocker: no SMS provider has been se
 A review found that the phone OTP controller had a fallback path which could return a positive verification result when the Auth adapter returned no user ID. This conflicted with the Auth service contract, which requires a successful `auth.getUser()` lookup. The controller now fails closed unless a non-empty verified user ID is present; the obsolete `verification-pending` UI state has been removed. A regression test covers a whitespace-only user ID.
 
 Abuse-control boundary remains explicit: the browser's resend cooldown is only a usability guard. Before enabling Phone Auth, configure Supabase Auth rate limits and CAPTCHA/Turnstile or hCaptcha in the isolated beta project, verify the provider's own per-number/IP limits, and test the complete flow. No live project settings were changed. External tester invitation remains **NO-GO**.
+
+
+## OTP anti-abuse integration contract — 2026-12-27
+
+- The phone OTP Auth adapter accepts an optional CAPTCHA proof and forwards a non-empty token as `options.captchaToken` to Supabase `signInWithOtp`. The UI/controller can pass a proof supplied by a future CAPTCHA adapter; no CAPTCHA vendor or widget is selected or configured in this commit.
+- An absent token is intentionally omitted rather than replaced with a fake value. If CAPTCHA is enabled in the hosted Supabase project, the server must reject requests without a valid proof. The browser must not be treated as the enforcement point.
+- The in-browser 60-second resend cooldown remains a UX-only guard and is bypassable. It is not a per-IP, per-phone, per-device or project-wide rate limiter.
+- Before enabling phone OTP, configure and verify Supabase Auth's project-wide SMS limit, per-IP OTP limit, per-phone SMS frequency, CAPTCHA provider and provider-side anti-abuse controls in the isolated beta project. Test expected 429 and CAPTCHA-failure handling without exposing provider diagnostics to users.
+- No hosted settings, CAPTCHA secrets, SMS provider credentials, deployments or real SMS sends were changed or performed. External tester invitation remains **NO-GO**.
