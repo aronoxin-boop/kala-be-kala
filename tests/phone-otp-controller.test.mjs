@@ -44,7 +44,7 @@ test("validates number, requests OTP and enforces a resend cooldown", async () =
   const blocked = await controller.requestCode("09123456789");
   assert.deepEqual(blocked, { started: false, reason: "cooldown", retryAfterMs: 60_000 });
   advance(60_000);
-  assert.deepEqual(await controller.requestCode("09123456789"), { started: true, status: "code-sent" });
+  assert.deepEqual(await controller.requestCode("09123456789", { captchaToken: "test-proof" }), { started: true, status: "code-sent" });
   assert.equal(states.at(-1).status, "code-sent");
 });
 
@@ -111,7 +111,7 @@ test("allows OTP request when CAPTCHA is required and proof is present", async (
 test("verifies code only for the phone that received the OTP", async () => {
   const { controller, calls, states } = setup();
   assert.deepEqual(await controller.verifyCode("123456"), { verified: false, reason: "phone-required" });
-  await controller.requestCode("09123456789");
+  await controller.requestCode("09123456789", { captchaToken: "test-proof" });
   assert.deepEqual(await controller.verifyCode("12345"), { verified: false, reason: "invalid-code" });
   assert.deepEqual(await controller.verifyCode("۱۲۳۴۵۶"), {
     verified: true,
@@ -132,7 +132,7 @@ test("never reports success when Auth returns no verified user id", async () => 
     isConfigured: true,
     onState: state => states.push(state),
   });
-  await controller.requestCode("09123456789");
+  await controller.requestCode("09123456789", { captchaToken: "test-proof" });
   assert.deepEqual(await controller.verifyCode("123456"), {
     verified: false,
     reason: "verification-failed",
@@ -143,7 +143,7 @@ test("never reports success when Auth returns no verified user id", async () => 
 
 test("hides provider errors from UI state", async () => {
   const { controller, states } = setup({ requestError: new Error("private provider details") });
-  assert.deepEqual(await controller.requestCode("09123456789"), { started: false, reason: "request-failed" });
+  assert.deepEqual(await controller.requestCode("09123456789", { captchaToken: "test-proof" }), { started: false, reason: "request-failed" });
   assert.equal(states.at(-1).status, "error");
   assert.equal(JSON.stringify(states).includes("private provider details"), false);
 });
@@ -158,7 +158,7 @@ test("does not publish state after disposal", async () => {
 
 test("reset does not bypass the resend cooldown", async () => {
   const { controller, advance } = setup();
-  await controller.requestCode("09123456789");
+  await controller.requestCode("09123456789", { captchaToken: "test-proof" });
   assert.equal(controller.reset(), true);
   assert.deepEqual(await controller.requestCode("09123456789"), {
     started: false,
@@ -166,7 +166,7 @@ test("reset does not bypass the resend cooldown", async () => {
     retryAfterMs: 60_000,
   });
   advance(60_000);
-  assert.deepEqual(await controller.requestCode("09123456789"), {
+  assert.deepEqual(await controller.requestCode("09123456789", { captchaToken: "test-proof" }), {
     started: true,
     status: "code-sent",
   });
