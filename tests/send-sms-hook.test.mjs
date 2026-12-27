@@ -52,7 +52,10 @@ function createMemoryStore() {
       events.set(eventId, "processing");
       return { status: "claimed" };
     },
-    async markSent(eventId) { events.set(eventId, "sent"); },
+    async markSent(eventId) {
+      events.set(eventId, "sent");
+      return true;
+    },
     async markUncertain(eventId) { events.set(eventId, "uncertain"); },
   };
 }
@@ -174,6 +177,31 @@ test("failure to persist success leaves processing claim non-retryable", async (
   assert.equal((await first.json()).error, "sms_delivery_status_unknown");
   assert.equal((await handler(request(validBody))).status, 503);
   assert.equal(sends, 1);
+});
+
+
+test("does not acknowledge delivery unless durable success returns exactly true", async () => {
+  for (const result of [false, undefined]) {
+    let sends = 0;
+    const base = createMemoryStore();
+    const store = {
+      claim: base.claim,
+      markUncertain: base.markUncertain,
+      async markSent(eventId) {
+        base.events.set(eventId, "processing");
+        return result;
+      },
+    };
+    const handler = makeHandler(async () => { sends += 1; }, store);
+    const first = await handler(request(validBody));
+    assert.equal(first.status, 503);
+    assert.deepEqual(await first.json(), { error: "sms_delivery_status_unknown" });
+    assert.equal(base.events.get("test-event"), "processing");
+    const retry = await handler(request(validBody));
+    assert.equal(retry.status, 503);
+    assert.deepEqual(await retry.json(), { error: "sms_event_in_progress" });
+    assert.equal(sends, 1);
+  }
 });
 
 test("idempotency store errors fail closed before provider dispatch", async () => {

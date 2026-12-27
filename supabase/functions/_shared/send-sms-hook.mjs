@@ -149,7 +149,12 @@ export function createSendSmsHookHandler({
     }
 
     try {
-      await idempotencyStore.markSent(eventId);
+      const markedSent = await idempotencyStore.markSent(eventId);
+      if (markedSent !== true) {
+        // The provider accepted the SMS, but durable success was not confirmed.
+        // Keep the processing claim non-retryable until manual reconciliation.
+        return json(503, { error: "sms_delivery_status_unknown" });
+      }
     } catch {
       // Provider accepted the SMS but durable success could not be recorded.
       // The processing claim remains non-retryable until reconciliation.
