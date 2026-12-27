@@ -11,7 +11,7 @@ function json(status, body) {
 }
 
 function isIranianMobile(value) {
-  return typeof value === "string" && /^\\+989\\d{9}$/.test(value);
+  return typeof value === "string" && /^\+989\d{9}$/.test(value);
 }
 
 async function readLimitedBody(request) {
@@ -95,7 +95,7 @@ export function createSendSmsHookHandler({
     }
 
     const eventId = request.headers.get("webhook-id");
-    if (typeof eventId !== "string" || !/^[\\x21-\\x7e]{1,256}$/.test(eventId)) {
+    if (typeof eventId !== "string" || !/^[\x21-\x7e]{1,256}$/.test(eventId)) {
       return json(401, { error: "invalid_webhook_signature" });
     }
 
