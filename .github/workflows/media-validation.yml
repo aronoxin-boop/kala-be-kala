@@ -74,6 +74,10 @@ jobs:
         run: deno test --deny-net supabase/functions/_shared/media-validation.test.ts supabase/functions/_shared/media-reservation.test.ts supabase/functions/_shared/media-delivery.test.ts
       - name: Run Standard Webhooks SMS hook signature tests
         run: deno test supabase/functions/_shared/send-sms-hook.standardwebhooks.test.ts
+      - name: Inspect resolved ImageMagick package files
+        run: |
+          echo "ImageMagick npm package files:"
+          find node_modules/.deno -path '*magick-wasm*' -o -path '*magick-native*' 2>/dev/null | sort | head -120
       - name: Run production image sanitization and EXIF/GPS removal tests
         run: deno test --allow-read supabase/functions/_shared/media-image-sanitizer.test.ts
       - name: Run isolated WASM image sanitizer experiment
