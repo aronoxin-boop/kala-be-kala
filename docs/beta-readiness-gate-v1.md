@@ -155,3 +155,12 @@ Abuse-control boundary remains explicit: the browser's resend cooldown is only a
 - The signed SMS hook handler validates the authenticated Standard Webhooks event ID and passes it to the provider adapter as an idempotency input.
 - Regression tests cover malformed IDs and propagation of the verified ID. They are committed but not locally executed; current CI runs have not received a runner.
 - This is not durable deduplication. A shared persistent dedupe claim or provider idempotency contract remains a blocker before the hosted hook can be enabled. No database schema, hosted setting or provider was changed.
+
+## SMS webhook idempotency implementation progress — 2026-12-27
+
+- The shared hook handler now fails closed unless an idempotency-store adapter is injected.
+- Only an atomic `claim(eventId)` result of `claimed` can dispatch. Existing `sent` events are acknowledged without sending; `processing` and `uncertain` events cannot dispatch again.
+- Provider errors are treated as ambiguous: the handler attempts to persist `uncertain` and never releases the claim for an automatic retry. If writing the success state fails after provider acceptance, the event remains blocked in `processing` until reconciliation.
+- Added deterministic tests for sequential and concurrent duplicates, provider ambiguity, state-write failure, missing store and store errors. The test Map is an in-memory fake only; it is not evidence of durable persistence.
+- **Still BLOCKED:** no production Postgres-backed store, atomic SQL claim function/table, disposable-Postgres integration test, operator reconciliation workflow, or provider idempotency contract exists yet. The hook remains undeployed and has no provider.
+- No live SQL, Supabase settings, secrets, Auth hook activation, deployment or SMS send was performed. CI status must be checked on the exact code commit; no unrun test is represented as passing. External tester invitation remains **NO-GO**.
