@@ -69,8 +69,8 @@ assert.match(localDraftStore, /accessToken|categoryAttributes/, 'The draft seria
 
 
 assert.match(html, /createSerialTaskQueue/, 'Media preparation must use a serial task queue to limit peak memory');
-assert.match(html, /enqueueMediaPreparation\(\(\)=>prepareQueueItem\(item\.id\)\)/, 'New media files must enter the serial preparation queue');
-assert.match(html, /enqueueMediaPreparation\(\(\)=>prepareQueueItem\(entry\.id\)\)/, 'Media retries must enter the same serial preparation queue');
+assert.match(html, /function scheduleMediaPreparation\(id\)/, 'New media files and retries must use the shared preparation scheduler');
+assert.match(html, /enqueueMediaPreparation\(\(\)=>prepareQueueItem\(id\)\)/, 'The shared scheduler must serialize preparation work by queue item ID');
 assert.match(serialMediaQueue, /tail = current\.catch/, 'A failed media task must not poison later queued work');
 assert.match(html, /getMediaPreparationErrorMessage/, 'The media queue must map preparation failures to safe user guidance');
 assert.match(html, /entry\.failureMessage\|\|/, 'The media queue must display mapped preparation guidance');
