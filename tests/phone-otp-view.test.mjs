@@ -7,12 +7,12 @@ class FakeElement {
   addEventListener(type, fn) { this.listeners.set(type, fn); }
   removeEventListener(type, fn) { if(this.listeners.get(type)===fn)this.listeners.delete(type); }
   setAttribute(name,value) { this.attributes.set(name,value); }
-  click() { if(!this.disabled)this.listeners.get("click")?.(); }
+  click() { if(!this.disabled)return this.listeners.get("click")?.(); }
 }
 
-function setup(controller) {
+function setup(controller, getCaptchaToken) {
   const elements=Object.fromEntries(["phoneInput","otpInput","requestButton","verifyButton","status"].map(k=>[k,new FakeElement()]));
-  const view=mountPhoneOtpView({...elements,controller});
+  const view=mountPhoneOtpView({...elements,controller,getCaptchaToken});
   return {...elements,view};
 }
 
@@ -62,6 +62,36 @@ test("click handlers pass values to controller and are detached on destroy", () 
   view.destroy();
   assert.equal(requestButton.listeners.has("click"),false);
   assert.equal(verifyButton.listeners.has("click"),false);
+});
+
+test("requests a CAPTCHA proof from the injected adapter and forwards it", async () => {
+  const calls=[];
+  const {phoneInput,requestButton,view}=setup({
+    getState:()=>({status:"unconfigured",message:"disabled"}),
+    async requestCode(phone,options){calls.push([phone,options]);},
+    async verifyCode(){},
+  }, async () => "  turnstile-proof  ");
+  view.update({status:"phone-entry",message:"شماره را وارد کن"});
+  phoneInput.value="09123456789";
+  await requestButton.click();
+  assert.deepEqual(calls,[["09123456789",{captchaToken:"turnstile-proof"}]]);
+  view.destroy();
+});
+
+test("does not call Auth when CAPTCHA token retrieval fails", async () => {
+  let requests=0;
+  const {phoneInput,requestButton,status,view}=setup({
+    getState:()=>({status:"unconfigured",message:"disabled"}),
+    async requestCode(){requests++;},
+    async verifyCode(){},
+  }, async () => { throw new Error("private captcha diagnostic"); });
+  view.update({status:"phone-entry",message:"شماره را وارد کن"});
+  phoneInput.value="09123456789";
+  await requestButton.click();
+  assert.equal(requests,0);
+  assert.match(status.textContent,/تأیید ضدربات انجام نشد/);
+  assert.equal(status.textContent.includes("private captcha diagnostic"),false);
+  view.destroy();
 });
 
 test("validates dependencies", () => {
