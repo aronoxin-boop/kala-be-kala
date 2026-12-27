@@ -1,0 +1,122 @@
+import { normalizeIranianMobile } from "../services/iranian-phone.js";
+
+/**
+ * Coordinates the phone OTP UI. The configuration gate stays closed until
+ * the beta SMS provider, Supabase Phone Auth and abuse controls are approved.
+ */
+export function createPhoneOtpController({
+  authService,
+  isConfigured = false,
+  onState,
+  cooldownMs = 60_000,
+  now = () => Date.now(),
+} = {}) {
+  if (!authService || typeof authService.requestPhoneOtp !== "function"
+    || typeof authService.verifyPhoneOtp !== "function"
+    || typeof onState !== "function" || typeof isConfigured !== "boolean"
+    || !Number.isFinite(cooldownMs) || cooldownMs < 1 || typeof now !== "function") {
+    throw new TypeError("Phone OTP service, configuration, clock and state callback are required.");
+  }
+
+  let disposed = false;
+  let pending = false;
+  let phone = null;
+  let nextRequestAt = 0;
+
+  const publish = (status, message, extra = {}) => {
+    if (!disposed) onState(Object.freeze({ status, message, ...extra }));
+  };
+
+  return Object.freeze({
+    getState() {
+      return Object.freeze({
+        status: isConfigured ? "phone-entry" : "unconfigured",
+        message: isConfigured
+          ? "شماره موبایل ایران را وارد کن."
+          : "ورود پیامکی پس از تأیید سرویس پیامک فعال می‌شود.",
+      });
+    },
+
+    async requestCode(input) {
+      if (disposed || pending) return Object.freeze({ started: false, reason: "busy-or-disposed" });
+      if (!isConfigured) {
+        publish("unconfigured", "ورود پیامکی هنوز پیکربندی و تأیید نشده است.");
+        return Object.freeze({ started: false, reason: "not-configured" });
+      }
+      const normalized = normalizeIranianMobile(input);
+      if (!normalized) {
+        publish("invalid-phone", "شماره موبایل ایران معتبر نیست؛ نمونه: 09123456789");
+        return Object.freeze({ started: false, reason: "invalid-phone" });
+      }
+      const remaining = nextRequestAt - now();
+      if (remaining > 0) {
+        publish("cooldown", "برای ارسال دوباره کد کمی صبر کن.", { retryAfterMs: remaining });
+        return Object.freeze({ started: false, reason: "cooldown", retryAfterMs: remaining });
+      }
+
+      pending = true;
+      phone = normalized;
+      publish("sending", "در حال درخواست کد تأیید…");
+      try {
+        await authService.requestPhoneOtp(phone);
+        nextRequestAt = now() + cooldownMs;
+        publish("code-sent", "کد تأیید ارسال شد؛ آن را وارد کن.", {
+          phone,
+          retryAfterMs: cooldownMs,
+        });
+        return Object.freeze({ started: true, status: "code-sent" });
+      } catch {
+        publish("error", "ارسال کد انجام نشد؛ بعداً دوباره تلاش کن.");
+        return Object.freeze({ started: false, reason: "request-failed" });
+      } finally {
+        pending = false;
+      }
+    },
+
+    async verifyCode(token) {
+      if (disposed || pending) return Object.freeze({ verified: false, reason: "busy-or-disposed" });
+      if (!isConfigured) return Object.freeze({ verified: false, reason: "not-configured" });
+      if (!phone) {
+        publish("phone-required", "ابتدا شماره موبایل را ثبت کن.");
+        return Object.freeze({ verified: false, reason: "phone-required" });
+      }
+      if (typeof token !== "string" || !/^\d{6}$/.test(token)) {
+        publish("invalid-code", "کد تأیید باید شش رقم باشد.");
+        return Object.freeze({ verified: false, reason: "invalid-code" });
+      }
+
+      pending = true;
+      publish("verifying", "در حال بررسی کد تأیید…", { phone });
+      try {
+        const result = await authService.verifyPhoneOtp(phone, token);
+        const userId = result?.user?.id ?? result?.session?.user?.id ?? null;
+        if (!userId) {
+          publish("verification-pending", "کد پذیرفته شد؛ در حال تأیید نشست کاربری…", { phone });
+          return Object.freeze({ verified: true, status: "verification-pending" });
+        }
+        publish("verified", "ورود تأیید شد.", { userId });
+        return Object.freeze({ verified: true, status: "verified", userId });
+      } catch {
+        publish("error", "کد تأیید معتبر نیست یا منقضی شده است.");
+        return Object.freeze({ verified: false, reason: "verification-failed" });
+      } finally {
+        pending = false;
+      }
+    },
+
+    reset() {
+      if (pending) return false;
+      phone = null;
+      nextRequestAt = 0;
+      publish(isConfigured ? "phone-entry" : "unconfigured",
+        isConfigured ? "شماره موبایل ایران را وارد کن." : "ورود پیامکی هنوز فعال نیست.");
+      return true;
+    },
+
+    dispose() {
+      disposed = true;
+      pending = false;
+      phone = null;
+    },
+  });
+}
