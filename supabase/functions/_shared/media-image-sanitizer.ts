@@ -14,8 +14,8 @@ await initializeImageMagick(wasmBytes);
 // Strict Edge Function limits for the first beta media pipeline.
 ResourceLimits.width = 4096n;
 ResourceLimits.height = 4096n;
-// Bound animated/multi-frame expansion before the explicit single-frame rejection.
-ResourceLimits.listLength = 16n;
+// Keep ImageMagick's internal list limit at its safe default; the decoded
+// collection is explicitly rejected unless it contains exactly one frame.
 ResourceLimits.maxProfileSize = 1_048_576n;
 ResourceLimits.memory = 96n * 1024n * 1024n;
 ResourceLimits.maxMemoryRequest = 96n * 1024n * 1024n;
