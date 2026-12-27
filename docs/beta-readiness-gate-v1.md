@@ -150,3 +150,8 @@ Abuse-control boundary remains explicit: the browser's resend cooldown is only a
 - Important architecture finding: the documented Send SMS Hook payload contains `user` and `sms` but no trusted client IP. Per-IP enforcement must stay in Supabase Auth; reading arbitrary headers inside the SMS hook would not be a valid substitute.
 - The document proposes lower initial invite-only beta ceilings for owner review, but no hosted settings were changed. Provider-level quota/spend controls and durable duplicate-webhook handling remain unresolved acceptance items.
 - No provider, CAPTCHA vendor, secrets, hosted hook, Auth settings or Edge Function deployment were configured. No SQL or live Supabase changes were made. External tester invitation remains **NO-GO**.
+## Signed SMS webhook event identity — 2026-12-27
+
+- The signed SMS hook handler validates the authenticated Standard Webhooks event ID and passes it to the provider adapter as an idempotency input.
+- Regression tests cover malformed IDs and propagation of the verified ID. They are committed but not locally executed; current CI runs have not received a runner.
+- This is not durable deduplication. A shared persistent dedupe claim or provider idempotency contract remains a blocker before the hosted hook can be enabled. No database schema, hosted setting or provider was changed.
