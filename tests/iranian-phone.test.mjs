@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidIranianMobile, normalizeIranianMobile } from "../src/services/iranian-phone.js";
+import { isValidIranianMobile, normalizeIranianMobile, normalizeIranianOtp } from "../src/services/iranian-phone.js";
 
 test("normalizes common Iranian mobile formats to E.164", () => {
   for (const input of [
@@ -37,4 +37,11 @@ test("rejects foreign, landline, malformed and ambiguous numbers", () => {
 test("validity helper agrees with normalization", () => {
   assert.equal(isValidIranianMobile("۰۹۱۲۳۴۵۶۷۸۹"), true);
   assert.equal(isValidIranianMobile("02112345678"), false);
+});
+
+test("normalizes six-digit OTP entered with Persian and Arabic numerals", () => {
+  assert.equal(normalizeIranianOtp("۱۲۳۴۵۶"), "123456");
+  assert.equal(normalizeIranianOtp("١٢٣٤٥٦"), "123456");
+  assert.equal(normalizeIranianOtp("12345"), null);
+  assert.equal(normalizeIranianOtp("12ab56"), null);
 });
