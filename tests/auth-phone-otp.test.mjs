@@ -63,3 +63,12 @@ test("normalizes Persian and Arabic OTP digits before verification", async () =>
     assert.equal(calls[0][1].token, "123456");
   }
 });
+
+test("does not accept an OTP if the subsequent server user lookup fails", async () => {
+  const { client } = fakeClient();
+  client.auth.getUser = async () => ({ data: { user: null }, error: null });
+  await assert.rejects(
+    () => createAuthService(client).verifyPhoneOtp("09123456789", "123456"),
+    /Auth user verification failed/,
+  );
+});
