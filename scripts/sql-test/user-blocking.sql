@@ -23,6 +23,7 @@ select public.submit_swap_offer(
 ) as offer_id \gset
 select public.open_offer_conversation(:'offer_id') as conversation_id \gset
 select set_config('test.conversation_id', :'conversation_id', false);
+select set_config('test.offer_id', :'offer_id', false);
 select public.block_user('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 select public.block_user('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 do $$
@@ -49,6 +50,15 @@ begin
  begin
    perform public.send_conversation_message(current_setting('test.conversation_id')::uuid,'پیام پس از مسدودسازی');
    raise exception 'Message after block was unexpectedly accepted';
+ exception when sqlstate '42501' then null;
+ end;
+ begin
+   perform public.submit_swap_offer(
+    null,current_setting('test.offer_id')::uuid,
+    '[{"listing_id":"44444444-4444-4444-8444-444444444444","giver":"proposer"},{"listing_id":"55555555-5555-4555-8555-555555555555","giver":"recipient"}]'::jsonb,
+    null,pg_catalog.now()+interval '2 days'
+   );
+   raise exception 'Counteroffer after block was unexpectedly accepted';
  exception when sqlstate '42501' then null;
  end;
  begin
