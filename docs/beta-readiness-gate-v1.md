@@ -2,8 +2,9 @@
 
 Status date: 2026-12-27  
 Target branch: `architecture/blueprint-v1`  
-Reviewed branch head: `0a1e4f250b494911ad571835bb7d79df22364233`  
-Production/main reference: `main` at `b612a59ebc4bd84303ced7e6ced7a7cc6e37f641`
+Reviewed branch head: `a1819c761f02971616da38979c8014cd9544142c`  
+Main branch reference (not deployed): `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`  
+Production deployment: unchanged; no deployment or live Supabase mutation was performed
 
 ## Release decision
 
@@ -26,7 +27,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Conversations | Access/service drafts and tests exist; real Auth/RLS/Realtime integration is not verified for the target environment. | BLOCKED |
 | Reporting/moderation | Drafts and design exist; live roles, queues, admin bootstrap and real project policies are not deployed/verified. | BLOCKED |
 | Security | Many static and disposable-PostgreSQL tests are authored. They do not prove the live Supabase project's grants, RLS, Storage, Auth or Edge Functions. | BLOCKED |
-| CI | Latest static run `52012906839` remains queued. At inspection, GitHub reported 314 queued runs and 20 in-progress runs repo-wide; sample static/media runs had been in the `npm test` step for hours. Job-log retrieval returned 404, so the exact hanging test is not yet identified. | BLOCKED |
+| CI | Latest exact-candidate static and PostgreSQL 17 disposable-database workflows both pass: 409/409 frontend tests and all SQL compilation/RLS/concurrency steps. | PASS for isolated CI only; live-project verification still BLOCKED |
 | Production isolation | No live Supabase migrations/settings or main-branch deployment were changed during this review. | PRESERVED |
 
 ## Hard blockers before inviting testers
@@ -164,3 +165,28 @@ Abuse-control boundary remains explicit: the browser's resend cooldown is only a
 - Added deterministic tests for sequential and concurrent duplicates, provider ambiguity, state-write failure, missing store and store errors. The test Map is an in-memory fake only; it is not evidence of durable persistence.
 - **Still BLOCKED:** no production Postgres-backed store, atomic SQL claim function/table, disposable-Postgres integration test, operator reconciliation workflow, or provider idempotency contract exists yet. The hook remains undeployed and has no provider.
 - No live SQL, Supabase settings, secrets, Auth hook activation, deployment or SMS send was performed. CI status must be checked on the exact code commit; no unrun test is represented as passing. External tester invitation remains **NO-GO**.
+
+
+## Full frontend and PostgreSQL CI verification — 2026-12-27
+
+**Verified candidate commit:** `a1819c761f02971616da38979c8014cd9544142c` on `architecture/blueprint-v1`.
+
+- Static quality workflow [52094772677](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52094772677) completed successfully. Its Node test summary is **409 tests, 409 passed, 0 failed**.
+- SQL draft compilation workflow [52094772680](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52094772680) completed successfully using an isolated PostgreSQL 17 service container.
+- SQL coverage passed for the core schema, private listing contacts, listing-media schema and Storage RLS, media reservation/finalization/deletion/orphan cleanup, atomic listing drafts, versioned barter offers, bilateral acceptance/completion, offer-scoped conversations, content reports/moderation, competing-offer reservation locking, upload reservation, quotas, eight-media limits and concurrent media uploads.
+- The barter-offer SQL draft was normalized to a single `BEGIN`/`COMMIT` transaction. Duplicate appended function blocks and incomplete SQL fragments were removed; the final draft has no duplicate function definitions.
+- The concurrency test now captures only offer IDs and successfully proves that two competing offers cannot both reserve the same listing.
+- These are reproducible CI results against a disposable PostgreSQL 17 fixture. They do **not** establish that the same drafts have been applied to, or verified against, the hosted beta or production Supabase projects.
+
+## Current release blockers after CI pass
+
+- The served `index.html` still points directly to the production Supabase project. A separate staging build/environment configuration is still required; browser integration must fail closed rather than fall back to production.
+- Auth provider, callback/redirect allowlist, CAPTCHA and server-side rate limits are not configured and have not been verified with real staging accounts.
+- The listing form still does not complete the live server-side draft workflow in the served page. The tested atomic RPC is a draft artifact, not proof of a connected user journey.
+- Media SQL and tests pass, but the live private bucket, Edge Function deployments and end-to-end browser upload/delivery workflow remain unverified.
+- Barter SQL and PostgreSQL integration tests pass, but a real browser UI connected to the hosted staging database is not yet verified.
+- Chat, report and moderation SQL/RLS tests pass in the isolated fixture; hosted Realtime, moderator bootstrap, real Auth JWTs and operational review queues remain unverified.
+- SMS idempotency is still fail-closed: `send-sms/index.ts` injects neither a provider adapter nor the durable idempotency-store adapter. The Postgres adapter and `docs/drafts/sms-webhook-idempotency.sql` are draft-only. No provider, credentials, migration, hosted hook or real SMS send has been configured.
+- The main branch still points to `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`. It contains the two previously disclosed unintended commits; no revert was performed because explicit authorization is still required. No deployment was made from them.
+
+**Release decision remains NO-GO for external testers.** The CI pass closes the isolated-code and disposable-PostgreSQL test gate only. It does not close staging configuration, hosted Auth, real media upload, browser integration, moderation operations, backup/restore or owner approval.
