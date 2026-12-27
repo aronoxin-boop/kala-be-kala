@@ -86,6 +86,7 @@ textarea {
     .category-attributes{border:1px solid #e5eeeb;border-radius:14px;padding:14px;margin:18px 0 8px;min-width:0}
     .category-attributes legend{font-weight:bold;color:#176b65;padding:0 6px}
     .category-attributes .hint{margin:4px 0 10px}
+    .notifications-panel{max-width:760px;margin:18px auto;padding:18px}.notifications-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.notifications-heading h2{margin:0 auto 0 0}.notifications-status{color:#647773;min-height:22px}.notification-item{border-top:1px solid #e5eeeb;padding:12px 0}.notification-item.unread{background:#f4faf6;border-radius:10px;padding:12px;margin:8px 0}.notification-row,.notification-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.notification-date{font-size:12px;color:#71817d}.notification-actions{justify-content:flex-start;margin-top:8px}.notifications-panel button{margin-top:5px}
     [hidden]{display:none!important}
     @media(max-width:560px){.form-grid{grid-template-columns:1fr}.panel{padding:17px;margin:22px 10px}}
   </style>
@@ -97,6 +98,7 @@ textarea {
     <button class="secondary" id="savedAdsBtn" type="button" aria-pressed="false">♥ ذخیره‌شده‌ها (0)</button>
     <button class="secondary" id="mySwapOffersBtn" type="button">پیشنهادهای من</button>
     <button class="secondary" id="manageBlockedUsersBtn" type="button">کاربران مسدودشده</button>
+    <button class="secondary" id="notificationsBtn" type="button" aria-expanded="false" aria-controls="notificationsRoot">اعلان‌ها</button>
     <div id="accountStatus" class="hint" role="status" aria-live="polite">وضعیت حساب: در حال بررسی…</div>
     <button id="signInBtn" class="secondary" type="button" disabled aria-describedby="signInStatus">ورود / ثبت‌نام</button>
     <span id="signInStatus" class="hint" role="status">ورود با Google پس از تکمیل تنظیمات امن فعال می‌شود.</span>
@@ -146,6 +148,7 @@ textarea {
       <section id="swapOfferInboxRoot" class="swap-offer-panel" aria-label="پیشنهادهای معاوضه من" hidden></section>
       <section id="swapOfferCounterofferRoot" class="swap-offer-panel" aria-label="ثبت پیشنهاد متقابل" hidden></section>
       <section id="offerConversationRoot" class="swap-offer-panel offer-chat" aria-label="گفتگوی معامله" hidden></section>
+      <section id="notificationsRoot" class="panel notifications-panel" aria-label="مرکز اعلان‌ها" hidden></section>
       <section id="userBlockingRoot" class="panel" aria-label="مدیریت کاربران مسدودشده" hidden></section>
       <div id="adsList" class="ads">
         <div class="state">در حال دریافت آگهی‌ها...</div>
@@ -247,6 +250,9 @@ textarea {
     import { createOfferConversationsService } from './src/services/offer-conversations.js';
     import { createOfferConversationController } from './src/app/offer-conversation-controller.js';
     import { mountOfferConversationView } from './src/app/offer-conversation-view.js';
+    import { createNotificationsService } from './src/services/notifications.js';
+    import { createNotificationsController } from './src/app/notifications-controller.js';
+    import { mountNotificationsView } from './src/app/notifications-view.js';
     import { createMyListingsService } from './src/services/my-listings.js';
     import { createSwapOfferController } from './src/app/swap-offer-controller.js';
     import { mountSwapOfferView } from './src/app/swap-offer-view.js';
@@ -306,6 +312,8 @@ textarea {
     let swapOfferCounteroffer=null;
     let offerConversationController=null;
     let offerConversationView=null;
+    let notificationsController=null;
+    let notificationsView=null;
     let userBlockingController=null;
     let userBlockingView=null;
     let stopWatchingAuth=()=>{};
@@ -497,10 +505,12 @@ textarea {
         if(state.status==='loading'){
           updateLocalDraftScope('pending',false);
           accountStatus.textContent='وضعیت حساب: در حال بررسی…';
+          notificationsController?.reset();
         }
         else if(state.status==='error'){
           updateLocalDraftScope('pending',false);
           accountStatus.textContent='وضعیت حساب فعلاً قابل دریافت نیست.';
+          notificationsController?.reset();
         }
         else if(state.user) {
           const scopeChanged=updateLocalDraftScope(state.user.id,true);
@@ -509,6 +519,7 @@ textarea {
           accountStatus.textContent='وارد شده‌ای: '+label;
           signOutButton.hidden=false;
           profileBootstrap.start(state.user);
+          void notificationsController?.refresh();
         } else {
           const scopeChanged=updateLocalDraftScope('anonymous',true);
           if(scopeChanged&&localDraftUiReady)refreshLocalDraftAvailability();
@@ -529,6 +540,24 @@ textarea {
       swapOfferInboxController=createSwapOfferInboxController({service:createSwapOfferInboxService(client)});
       offerConversationController=createOfferConversationController({service:createOfferConversationsService(client)});
       offerConversationView=mountOfferConversationView({root:document.getElementById('offerConversationRoot'),controller:offerConversationController,onReport:target=>{if(contentReportController?.open(target))document.getElementById('contentReportRoot').scrollIntoView({behavior:'smooth',block:'center'});}});
+      notificationsController=createNotificationsController({service:createNotificationsService(client)});
+      notificationsView=mountNotificationsView({
+        root:document.getElementById('notificationsRoot'),
+        button:document.getElementById('notificationsBtn'),
+        controller:notificationsController,
+        onOpen:async notification=>{
+          await swapOfferInboxController?.refresh();
+          document.getElementById('swapOfferInboxRoot').scrollIntoView({behavior:'smooth',block:'center'});
+          if(notification.kind==='new_message'){
+            const offer=swapOfferInboxController?.getState().offers.find(item=>item.id===notification.offerId);
+            if(offer){await offerConversationController?.open(offer);document.getElementById('offerConversationRoot').scrollIntoView({behavior:'smooth',block:'center'});}
+          }
+        }
+      });
+      void client.auth.getUser().then(({data,error})=>{
+        if(!error&&data?.user?.is_anonymous===false)void notificationsController?.refresh();
+        else notificationsController?.reset();
+      });
       swapOfferCounteroffer=mountSwapOfferCounteroffer({root:document.getElementById('swapOfferCounterofferRoot'),myListingsService:createMyListingsService(client),offersService:createSwapOffersService(client),onSubmitted:()=>swapOfferInboxController?.refresh()});
       swapOfferInboxView=mountSwapOfferInboxView({root:document.getElementById('swapOfferInboxRoot'),controller:swapOfferInboxController,onCounteroffer:offer=>{void swapOfferCounteroffer?.open(offer);document.getElementById('swapOfferCounterofferRoot').scrollIntoView({behavior:'smooth',block:'center'});},onConversation:offer=>{void offerConversationController?.open(offer);document.getElementById('offerConversationRoot').scrollIntoView({behavior:'smooth',block:'center'});}});
       userBlockingController=createUserBlockingController({service:createUserBlockingService(client)});
@@ -1024,7 +1053,7 @@ textarea {
     window.addEventListener('pagehide',()=>{revokeMediaUrls();});
     window.addEventListener('pageshow',event=>{if(event.persisted)renderMediaQueue();});
     window.addEventListener('beforeunload',()=>{revokeMediaUrls();stopWatchingAuth();marketplace?.destroy();contentReportView?.destroy();contentReportController?.dispose();swapOfferView?.destroy();swapOfferController?.dispose();swapOfferInboxView?.destroy();swapOfferInboxController?.dispose();
-      swapOfferCounteroffer?.destroy();offerConversationView?.destroy();offerConversationController?.dispose();userBlockingView?.destroy();userBlockingController?.dispose();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
+      swapOfferCounteroffer?.destroy();offerConversationView?.destroy();offerConversationController?.dispose();notificationsView?.destroy();notificationsController?.dispose();userBlockingView?.destroy();userBlockingController?.dispose();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
   </script>
 </body>
 </html>

@@ -63,3 +63,13 @@ test("marketplace wires a private swap-offer inbox with server-side actions", as
   assert.match(html, /swapOfferInboxController\?\.refresh\(\)/);
   assert.match(html, /swapOfferInboxController\?\.dispose\(\)/);
 });
+
+test("marketplace wires a recipient-scoped notification center", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /createNotificationsService/);
+  assert.match(html, /createNotificationsController/);
+  assert.match(html, /mountNotificationsView/);
+  assert.match(html, /notificationsBtn/);
+  assert.match(html, /notificationsController\?\.reset\(\)/);
+  assert.match(html, /notificationsController\?\.dispose\(\)/);
+});

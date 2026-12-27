@@ -25,6 +25,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Listing media | Reservation/upload/finalization/delivery/deletion components and tests exist, but the live form is not connected. Live Storage bucket and Edge Function deployment are unverified. | BLOCKED |
 | Barter offers | Initial-offer composer and sent/received inbox are wired. Current-version items/cash/acceptances and a sanitized event timeline display; accept/reject/withdraw use server RPC adapters. Counteroffer composer is now wired in source, retaining the other party's current items and the recipient target listing while replacing only the current responder's side. Real staging Auth/RLS/RPC and browser lifecycle remain unverified. | BLOCKED |
 | Conversations | Access/service drafts and tests exist; real Auth/RLS/Realtime integration is not verified for the target environment. | BLOCKED |
+| Notifications | Private notification table and server-derived offer/message event triggers, recipient-only RPCs, unread count and mark-read actions are drafted; client center uses manual refresh and no message body is copied into notification rows. Real JWT/RLS behavior remains unverified. | BLOCKED |
 | Reporting/moderation | Private report schema, server-controlled queue/actions, append-only audit events, reviewer-role checks, standalone review view and listing-card report form/controller exist on the development branch. The form calls the existing report service but cannot submit successfully until real Auth and the draft RPCs are deployed in staging; message-report UI awaits chat. | BLOCKED |
 | Security | Many static and disposable-PostgreSQL tests are authored. They do not prove the live Supabase project's grants, RLS, Storage, Auth or Edge Functions. | BLOCKED |
 | CI | Static quality + frontend tests passed on `4322f6c` (run 52136720341); PostgreSQL 17 disposable SQL compile/integration passed on `33dcbf7` (run 52136565106); media validation + JavaScript service tests passed on `aadaa17` (run 52136115725). | PASS for isolated CI only; live-project verification still BLOCKED |
@@ -37,7 +38,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 3. **Listing persistence:** connect the served form to the atomic draft workflow. A successful submit must create an unpublished draft and show explicit saving/upload/retry states. Do not publish automatically.
 4. **Media:** deploy and verify the canonical private listing-media bucket and matching Edge Functions in staging. Test actual image/video uploads, signed delivery, deletion, quotas, refresh recovery and cross-account denial. After refresh, ask users to reselect local files that are no longer available.
 5. **Barter core:** complete browser acceptance of counteroffer UI, full Trading Table and timeline; deploy and verify the RPCs in staging. Test two-party acceptance, counteroffer, expiry, cancellation, completion, dispute and deterministic listing locks with two real accounts. Confirm cash-difference direction and IRR units.
-6. **Conversation and safety:** verify participant-only chat, message rate limits, report submission, contextual scam warnings and safe handling of links/contact details.
+6. **Conversation, notifications and safety:** verify participant-only chat, message rate limits, recipient-only notifications, unread/read actions, report submission, contextual scam warnings and safe handling of links/contact details.
 7. **Moderation:** establish a controlled first-admin bootstrap, reviewer/admin separation, report queue and an auditable publication action. No client-side status change may publish a listing.
 8. **Security:** run RLS/column-grant/Storage tests with real Supabase JWTs for anon, user A, user B and a third user C. Verify draft isolation, private media, contact access, chat access and privileged RPC denial.
 9. **Browser acceptance:** execute the documented mobile and desktop flows on real browsers; record PASS/FAIL, device/browser, reproduction steps and evidence.
@@ -51,7 +52,7 @@ Include only:
 - create, edit and delete one's own unpublished draft;
 - upload and view supported images/videos through private storage and authorized delivery;
 - submit, receive, accept/reject and counter a barter offer;
-- participant-only conversation and contextual safety notices;
+- participant-only conversation, private notifications and contextual safety notices;
 - report a listing/user/message;
 - controlled moderator review and publication.
 
