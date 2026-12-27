@@ -1,5 +1,5 @@
 const BUSY = new Set(["sending", "verifying"]);
-const CODE_READY = new Set(["code-sent", "invalid-code", "verification-pending"]);
+const CODE_READY = new Set(["code-sent", "invalid-code"]);
 
 function assertTarget(value, name) {
   if (!value || typeof value.addEventListener !== "function") {
