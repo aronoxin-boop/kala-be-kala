@@ -288,7 +288,7 @@ assert.match(barterOffers, /unique \(version_id, listing_id\)/i, 'A listing may 
 assert.match(barterOffers, /target listing must remain on recipient side/i, 'Target listing must remain on recipient side');
 assert.match(barterOffers, /Both sides must contribute at least one listing/i, 'Both parties must contribute assets');
 assert.match(barterOffers, /coalesce\(p_cash->>'payer_side',''\) not in \('proposer','recipient'\)/i, 'Cash terms must reject a missing payer side under SQL NULL semantics');
-assert.match(barterOffers, /pg_catalog[.]substring\(coalesce\(p_cash->>'amount_minor',''\) from '\^\[1-9\]\[0-9\]\{0,17\}'\) is distinct from coalesce\(p_cash->>'amount_minor',''\) then/i, 'Cash amount must be a positive, bounded integer string and must reject null');
+assert.match(barterOffers, /pg_catalog[.]substring\(coalesce\(p_cash->>'amount_minor',''\), '\^\[1-9\]\[0-9\]\{0,17\}'\) is distinct from coalesce\(p_cash->>'amount_minor',''\) then/i, 'Cash amount must be a positive, bounded integer string and must reject null');
 assert.doesNotMatch(barterOffers, /amount_minor',''\) !~ '\^\[1-9\]\[0-9\]\{0,17\}[^$]/i, 'Cash amount validation must not contain a truncated regular expression');
 assert.match(barterOffers, /swap_offer_acceptances[\s\S]*?primary key \(version_id, user_id\)/i, 'Acceptance must be unique per party and version');
 assert.match(barterOffers, /insert into kala_private[.]swap_offer_listing_locks/i, 'Final acceptance must reserve all listings atomically');
