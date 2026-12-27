@@ -1,4 +1,4 @@
-import { normalizeIranianMobile } from "../services/iranian-phone.js";
+import { normalizeIranianMobile, normalizeIranianOtp } from "../services/iranian-phone.js";
 
 /**
  * Coordinates the phone OTP UI. The configuration gate stays closed until
@@ -80,7 +80,8 @@ export function createPhoneOtpController({
         publish("phone-required", "ابتدا شماره موبایل را ثبت کن.");
         return Object.freeze({ verified: false, reason: "phone-required" });
       }
-      if (typeof token !== "string" || !/^\d{6}$/.test(token)) {
+      const otp = normalizeIranianOtp(token);
+      if (!otp) {
         publish("invalid-code", "کد تأیید باید شش رقم باشد.");
         return Object.freeze({ verified: false, reason: "invalid-code" });
       }
@@ -88,7 +89,7 @@ export function createPhoneOtpController({
       pending = true;
       publish("verifying", "در حال بررسی کد تأیید…", { phone });
       try {
-        const result = await authService.verifyPhoneOtp(phone, token);
+        const result = await authService.verifyPhoneOtp(phone, otp);
         const userId = result?.user?.id ?? result?.session?.user?.id ?? null;
         if (!userId) {
           publish("verification-pending", "کد پذیرفته شد؛ در حال تأیید نشست کاربری…", { phone });
@@ -107,7 +108,6 @@ export function createPhoneOtpController({
     reset() {
       if (pending) return false;
       phone = null;
-      nextRequestAt = 0;
       publish(isConfigured ? "phone-entry" : "unconfigured",
         isConfigured ? "شماره موبایل ایران را وارد کن." : "ورود پیامکی هنوز فعال نیست.");
       return true;
