@@ -72,6 +72,24 @@ create table if not exists kala_private.content_report_events (
 create index if not exists content_report_events_report_idx
   on kala_private.content_report_events(report_id,created_at);
 
+-- Audit history is append-only for every application role and ordinary owner path.
+create or replace function kala_private.reject_content_report_event_mutation()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  raise exception using errcode='55000',message='Content report audit events are append-only';
+end;
+$function$;
+alter function kala_private.reject_content_report_event_mutation() owner to postgres;
+revoke all on function kala_private.reject_content_report_event_mutation() from public,anon,authenticated;
+
+drop trigger if exists content_report_events_append_only on kala_private.content_report_events;
+create trigger content_report_events_append_only
+before update or delete on kala_private.content_report_events
+for each row execute function kala_private.reject_content_report_event_mutation();
+
 create table if not exists kala_private.chat_restrictions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -351,6 +369,7 @@ as $function$
 declare
   v_actor uuid := auth.uid();
   v_report kala_private.content_reports%rowtype;
+  v_affected_rows integer;
 begin
   if v_actor is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false'
      or not kala_private.is_enabled_moderator() then
@@ -378,6 +397,13 @@ begin
     update public.listings
       set status='paused',updated_at=pg_catalog.now()
       where id=v_report.target_id and status='active' and deleted_at is null;
+    get diagnostics v_affected_rows = row_count;
+    if v_affected_rows=0 and not exists (
+      select 1 from public.listings l
+      where l.id=v_report.target_id and l.status='paused' and l.deleted_at is null
+    ) then
+      raise exception using errcode='P0002',message='Reported listing could not be hidden';
+    end if;
   elsif p_action='hide_message' then
     if v_report.target_kind<>'message' then
       raise exception using errcode='22023',message='This action requires a message report';
@@ -387,8 +413,16 @@ begin
           moderation_hidden_at=pg_catalog.now(),
           moderation_hidden_reason='content_report'
       where id=v_report.target_id and moderation_hidden_at is null;
+    get diagnostics v_affected_rows = row_count;
+    if v_affected_rows=0 and not exists (
+      select 1 from public.messages m
+      where m.id=v_report.target_id and m.moderation_hidden_at is not null
+    ) then
+      raise exception using errcode='P0002',message='Reported message could not be hidden';
+    end if;
   elsif p_action='restrict_chat' then
-    if v_report.reported_user_id is null
+    if v_report.target_kind<>'message'
+       or v_report.reported_user_id is null
        or p_restriction_hours is null
        or p_restriction_hours not between 1 and 720 then
       raise exception using errcode='22023',message='Chat restriction must be between 1 and 720 hours';

@@ -31,12 +31,12 @@ class FakeDocument {
 function flatten(node) {
   return [node, ...(node.children ?? []).flatMap(flatten)];
 }
-function setup() {
+function setup({ targetKind = "message" } = {}) {
   const documentRef = new FakeDocument();
   const root = new FakeElement("main", documentRef);
   const report = Object.freeze({
     reportId: "11111111-1111-4111-8111-111111111111",
-    targetKind: "message",
+    targetKind,
     reportedUserId: "22222222-2222-4222-8222-222222222222",
     reasonCode: "unwanted_sexual_message",
     priority: "high",
@@ -91,6 +91,16 @@ test("disables decisions that do not match the report target", () => {
   assert.equal(options.find(node => node.value === "hide_listing").disabled, true);
   assert.equal(options.find(node => node.value === "hide_message").disabled, false);
   assert.equal(options.find(node => node.value === "restrict_chat").disabled, false);
+  view.destroy();
+});
+
+test("listing reports cannot trigger chat restrictions", () => {
+  const { root, controller } = setup({ targetKind: "listing" });
+  const view = mountModerationConsoleView({ root, controller });
+  const action = flatten(root).find(node => node.tagName === "select");
+  assert.equal(action.children.find(node => node.value === "restrict_chat").disabled, true);
+  assert.equal(action.children.find(node => node.value === "hide_listing").disabled, false);
+  assert.equal(action.children.find(node => node.value === "hide_message").disabled, true);
   view.destroy();
 });
 

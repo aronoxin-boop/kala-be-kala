@@ -383,6 +383,16 @@ assert.match(contentReports, /create or replace function kala_private[.]get_mode
 assert.match(contentReports, /create or replace function kala_private[.]resolve_content_report/i, 'Moderator actions must be server controlled');
 assert.match(contentReports, /'hide_listing','hide_message','restrict_chat'/i, 'Moderation must support hiding listings/messages and restricting chat');
 assert.match(contentReports, /create trigger enforce_chat_restriction_before_message/i, 'Chat restrictions must be enforced at the database insert boundary');
+assert.match(contentReports, /create trigger content_report_events_append_only/i, 'Moderation audit events must reject updates and deletes');
+assert.match(contentReports, /raise exception using errcode='55000',message='Content report audit events are append-only'/i, 'Audit immutability must be enforced in the database');
+assert.match(contentReports, /get diagnostics v_affected_rows = row_count/i, 'Moderation actions must verify that the target mutation actually took effect');
+assert.match(contentReports, /Reported listing could not be hidden/i, 'Missing or unavailable listings must not be recorded as successfully hidden');
+assert.match(contentReports, /Reported message could not be hidden/i, 'Missing messages must not be recorded as successfully hidden');
+assert.match(contentReports, /v_report.target_kind<>'message'[\s\S]*?Chat restriction must be between/i, 'Chat restrictions must be limited to reports on messages');
+assert.match(contentReportTest, /Authenticated role unexpectedly has direct reviewer-table privileges/i, 'SQL tests must prove reviewer roles cannot be self-assigned through table access');
+assert.match(contentReportTest, /Authenticated role unexpectedly has audit mutation privileges/i, 'SQL tests must prove clients cannot mutate moderation audit events');
+assert.match(contentReportTest, /Content report audit event was unexpectedly updated/i, 'SQL tests must verify append-only audit updates are blocked');
+assert.match(contentReportTest, /Content report audit event was unexpectedly deleted/i, 'SQL tests must verify append-only audit deletes are blocked');
 assert.match(contentReportTest, /A report alone must not automatically hide a listing/i, 'SQL test must prevent automatic punishment on a single report');
 assert.match(contentReportTest, /normal shoe-for-shoe exchange with a box must not be automatically flagged/i, 'Ordinary shoe barter must not be treated as sexual abuse without context');
 assert.match(contentReportTest, /Report rate limit was not enforced/i, 'SQL test must verify per-user report rate limits');

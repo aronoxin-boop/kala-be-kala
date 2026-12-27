@@ -82,7 +82,7 @@ function createReportCard(documentRef, report, controller, busy) {
     option.disabled =
       (value === "hide_listing" && report.targetKind !== "listing") ||
       (value === "hide_message" && report.targetKind !== "message") ||
-      (value === "restrict_chat" && !report.reportedUserId);
+      (value === "restrict_chat" && (report.targetKind !== "message" || !report.reportedUserId));
     action.append(option);
   }
   action.value = report.targetKind === "listing" ? "hide_listing" : "hide_message";

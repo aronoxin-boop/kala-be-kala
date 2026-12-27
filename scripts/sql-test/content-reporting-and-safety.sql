@@ -215,6 +215,24 @@ begin
   end;
 end $$;
 
+-- Regular authenticated users cannot read or mutate reviewer assignments or audit history.
+do $
+begin
+  if has_table_privilege('authenticated','kala_private.ad_reviewers','SELECT')
+     or has_table_privilege('authenticated','kala_private.ad_reviewers','INSERT')
+     or has_table_privilege('authenticated','kala_private.ad_reviewers','UPDATE')
+     or has_table_privilege('authenticated','kala_private.ad_reviewers','DELETE') then
+    raise exception 'Authenticated role unexpectedly has direct reviewer-table privileges';
+  end if;
+  if has_table_privilege('authenticated','kala_private.content_report_events','UPDATE')
+     or has_table_privilege('authenticated','kala_private.content_report_events','DELETE') then
+    raise exception 'Authenticated role unexpectedly has audit mutation privileges';
+  end if;
+  if has_function_privilege('authenticated','kala_private.is_enabled_moderator()','EXECUTE') then
+    raise exception 'Authenticated role unexpectedly can invoke the private moderator predicate';
+  end if;
+end $;
+
 -- Bootstrap a test reviewer as database owner, not through a client-facing API.
 reset session authorization;
 insert into kala_private.ad_reviewers(user_id,role,is_enabled)
@@ -303,6 +321,25 @@ begin
     if sqlerrm<>'Chat sending is temporarily restricted' then raise; end if;
   end;
 end $$;
+
+-- Audit rows cannot be edited or deleted after insertion.
+reset session authorization;
+do $
+begin
+  begin
+    update kala_private.content_report_events
+    set metadata='{"tampered":true}'::jsonb
+    where report_id=current_setting('test.message_report_id')::uuid;
+    raise exception 'Content report audit event was unexpectedly updated';
+  exception when sqlstate '55000' then null;
+  end;
+  begin
+    delete from kala_private.content_report_events
+    where report_id=current_setting('test.message_report_id')::uuid;
+    raise exception 'Content report audit event was unexpectedly deleted';
+  exception when sqlstate '55000' then null;
+  end;
+end $;
 
 -- A reporter can read only their own report status and not internal evidence.
 reset session authorization;
