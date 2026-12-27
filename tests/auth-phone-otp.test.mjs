@@ -5,7 +5,7 @@ import { createAuthService } from "../src/services/auth.js";
 function fakeClient() {
   const calls = [];
   const auth = {
-    async getUser() { return { data: { user: null }, error: null }; },
+    async getUser() { calls.push(["getUser"]); return { data: { user: { id: "verified-user" } }, error: null }; },
     async signInWithOAuth() { return { data: null, error: null }; },
     async signInWithOtp(value) { calls.push(["request", value]); return { data: { messageId: "test" }, error: null }; },
     async verifyOtp(value) { calls.push(["verify", value]); return { data: { user: { id: "verified-user" }, session: {} }, error: null }; },
@@ -39,7 +39,7 @@ test("verifies a six-digit SMS OTP against the normalized phone", async () => {
     phone: "+989123456789",
     token: "123456",
     type: "sms",
-  }]]);
+  }], ["getUser"]]);
 });
 
 test("rejects malformed OTP codes before calling Supabase", async () => {
