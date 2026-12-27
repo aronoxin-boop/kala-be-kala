@@ -216,6 +216,7 @@ begin
 end $$;
 
 -- A forged user_metadata role must not grant moderator access.
+reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
 select set_config('request.jwt.claims',
