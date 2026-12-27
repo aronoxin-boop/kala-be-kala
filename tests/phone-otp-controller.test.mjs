@@ -171,3 +171,54 @@ test("reset does not bypass the resend cooldown", async () => {
     status: "code-sent",
   });
 });
+
+
+test("maps Supabase Auth HTTP 429 send failures to a generic rate-limited state", async () => {
+  const { controller, states } = setup({ requestError: Object.assign(new Error("private provider diagnostic"), {
+    status: 429,
+    code: "over_sms_send_rate_limit",
+  }) });
+  assert.deepEqual(await controller.requestCode("09123456789", { captchaToken: "test-proof" }), {
+    started: false,
+    reason: "rate-limited",
+  });
+  assert.equal(states.at(-1).status, "rate-limited");
+  assert.match(states.at(-1).message, /کمی صبر کن/);
+  assert.equal(JSON.stringify(states).includes("private provider diagnostic"), false);
+});
+
+test("maps stable Supabase Auth rate-limit codes even without an HTTP status", async () => {
+  const { controller, states } = setup({ requestError: Object.assign(new Error("internal detail"), {
+    code: "over_request_rate_limit",
+  }) });
+  await controller.requestCode("09123456789", { captchaToken: "test-proof" });
+  assert.equal(states.at(-1).status, "rate-limited");
+  assert.equal(JSON.stringify(states).includes("internal detail"), false);
+});
+
+test("maps OTP verification rate limits without exposing server diagnostics", async () => {
+  const { controller, states } = setup({
+    verifyError: Object.assign(new Error("secret response body"), {
+      status: 429,
+      code: "over_request_rate_limit",
+    }),
+  });
+  await controller.requestCode("09123456789", { captchaToken: "test-proof" });
+  assert.deepEqual(await controller.verifyCode("123456"), {
+    verified: false,
+    reason: "rate-limited",
+  });
+  assert.equal(states.at(-1).status, "rate-limited");
+  assert.equal(JSON.stringify(states).includes("secret response body"), false);
+});
+
+test("does not classify unrelated Auth errors as rate limits", async () => {
+  const { controller, states } = setup({
+    requestError: Object.assign(new Error("invalid captcha"), { status: 400, code: "captcha_failed" }),
+  });
+  assert.deepEqual(await controller.requestCode("09123456789", { captchaToken: "test-proof" }), {
+    started: false,
+    reason: "request-failed",
+  });
+  assert.equal(states.at(-1).status, "error");
+});
