@@ -231,6 +231,8 @@ textarea {
     import { mountAuthEntryView } from './src/app/auth-entry-view.js';
     import { handleAuthReturn } from './src/app/auth-return-handler.js';
     import { createAuthService } from './src/services/auth.js';
+    import { createPhoneOtpController } from './src/app/phone-otp-controller.js';
+    import { mountPhoneOtpView } from './src/app/phone-otp-view.js';
     import { watchAuthSession } from './src/services/auth-session.js';
     import { createProfileService } from './src/services/profiles.js';
     import { createProfileBootstrapController } from './src/app/profile-bootstrap-controller.js';
@@ -295,6 +297,70 @@ textarea {
       else if(authReturn.status==='provider-error') signInStatus.textContent='فرایند ورود لغو شد یا ارائه‌دهنده ورود خطا داد؛ در صورت تمایل دوباره تلاش کن.';
       else if(authReturn.status==='exchange-failed'||authReturn.status==='verification-failed') signInStatus.textContent='تأیید ورود کامل نشد؛ دوباره تلاش کن.';
       const authService=createAuthService(client);
+      // Phone OTP UI is wired but deliberately fail-closed until provider/Auth
+      // configuration, rate limits, CAPTCHA and staging verification are approved.
+      const phoneOtpPanel=document.createElement('section');
+      phoneOtpPanel.className='panel';
+      phoneOtpPanel.setAttribute('aria-labelledby','phoneOtpTitle');
+      const phoneOtpTitle=document.createElement('h2');
+      phoneOtpTitle.id='phoneOtpTitle';
+      phoneOtpTitle.textContent='ورود با شماره موبایل';
+      const phoneOtpIntro=document.createElement('p');
+      phoneOtpIntro.className='muted';
+      phoneOtpIntro.textContent='ورود با شماره موبایل ایران و کد یک‌بارمصرف؛ این روش پس از تکمیل تنظیمات امن فعال می‌شود.';
+      const phoneOtpPhoneLabel=document.createElement('label');
+      phoneOtpPhoneLabel.htmlFor='phoneOtpPhone';
+      phoneOtpPhoneLabel.textContent='شماره موبایل';
+      const phoneOtpPhone=document.createElement('input');
+      phoneOtpPhone.id='phoneOtpPhone';
+      phoneOtpPhone.type='tel';
+      phoneOtpPhone.autocomplete='tel-national';
+      phoneOtpPhone.inputMode='tel';
+      phoneOtpPhone.placeholder='09123456789';
+      phoneOtpPhone.setAttribute('aria-describedby','phoneOtpStatus');
+      const phoneOtpCodeLabel=document.createElement('label');
+      phoneOtpCodeLabel.htmlFor='phoneOtpCode';
+      phoneOtpCodeLabel.textContent='کد شش‌رقمی';
+      const phoneOtpCode=document.createElement('input');
+      phoneOtpCode.id='phoneOtpCode';
+      phoneOtpCode.type='text';
+      phoneOtpCode.inputMode='numeric';
+      phoneOtpCode.autocomplete='one-time-code';
+      phoneOtpCode.maxLength=6;
+      phoneOtpCode.placeholder='------';
+      const phoneOtpActions=document.createElement('div');
+      phoneOtpActions.className='local-draft-actions';
+      const phoneOtpRequest=document.createElement('button');
+      phoneOtpRequest.type='button';
+      phoneOtpRequest.className='primary';
+      phoneOtpRequest.textContent='ارسال کد تأیید';
+      const phoneOtpVerify=document.createElement('button');
+      phoneOtpVerify.type='button';
+      phoneOtpVerify.className='secondary';
+      phoneOtpVerify.textContent='تأیید و ورود';
+      phoneOtpActions.append(phoneOtpRequest,phoneOtpVerify);
+      const phoneOtpStatus=document.createElement('p');
+      phoneOtpStatus.id='phoneOtpStatus';
+      phoneOtpStatus.className='hint';
+      phoneOtpStatus.setAttribute('role','status');
+      phoneOtpStatus.setAttribute('aria-live','polite');
+      phoneOtpPanel.append(phoneOtpTitle,phoneOtpIntro,phoneOtpPhoneLabel,phoneOtpPhone,
+        phoneOtpCodeLabel,phoneOtpCode,phoneOtpActions,phoneOtpStatus);
+      document.querySelector('.hero').insertAdjacentElement('beforebegin',phoneOtpPanel);
+      let phoneOtpView=null;
+      const phoneOtpController=createPhoneOtpController({
+        authService,
+        isConfigured:false,
+        onState(state){phoneOtpView?.update(state);}
+      });
+      phoneOtpView=mountPhoneOtpView({
+        phoneInput:phoneOtpPhone,
+        otpInput:phoneOtpCode,
+        requestButton:phoneOtpRequest,
+        verifyButton:phoneOtpVerify,
+        status:phoneOtpStatus,
+        controller:phoneOtpController
+      });
       // Provider/redirect are intentionally not configured; keep sign-in disabled.
       authEntryController=createAuthEntryController({
         authService,
