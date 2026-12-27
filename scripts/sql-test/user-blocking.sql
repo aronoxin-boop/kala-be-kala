@@ -24,8 +24,8 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
- current_setting('test.listing_b')::uuid,null,
- jsonb_build_array(jsonb_build_object('listing_id',current_setting('test.listing_a')::uuid,'giver','proposer'),jsonb_build_object('listing_id',current_setting('test.listing_b')::uuid,'giver','recipient')),
+ :'listing_b'::uuid,null,
+ jsonb_build_array(jsonb_build_object('listing_id',:'listing_a'::uuid,'giver','proposer'),jsonb_build_object('listing_id',:'listing_b'::uuid,'giver','recipient')),
  null,pg_catalog.now()+interval '2 days'
 ) as offer_id \gset
 select public.open_offer_conversation(:'offer_id') as conversation_id \gset
