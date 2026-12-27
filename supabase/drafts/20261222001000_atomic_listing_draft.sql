@@ -70,7 +70,7 @@ declare
   v_normalized jsonb := '{}'::jsonb;
 begin
   if p_attributes is null or jsonb_typeof(p_attributes) <> 'object'
-     or jsonb_object_length(p_attributes) > 12 then
+     or (select count(*) from pg_catalog.jsonb_object_keys(p_attributes)) > 12 then
     raise exception using errcode = '22023', message = 'Invalid category attributes object';
   end if;
 
