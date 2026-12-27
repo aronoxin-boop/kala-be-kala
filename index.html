@@ -144,6 +144,7 @@ textarea {
       <div id="contentReportRoot" class="content-report-panel" hidden></div>
       <div id="swapOfferRoot" class="swap-offer-panel" hidden></div>
       <section id="swapOfferInboxRoot" class="swap-offer-panel" aria-label="پیشنهادهای معاوضه من" hidden></section>
+      <section id="swapOfferCounterofferRoot" class="swap-offer-panel" aria-label="ثبت پیشنهاد متقابل" hidden></section>
       <section id="userBlockingRoot" class="panel" aria-label="مدیریت کاربران مسدودشده" hidden></section>
       <div id="adsList" class="ads">
         <div class="state">در حال دریافت آگهی‌ها...</div>
@@ -241,6 +242,7 @@ textarea {
     import { createSwapOfferInboxService } from './src/services/swap-offer-inbox.js';
     import { createSwapOfferInboxController } from './src/app/swap-offer-inbox-controller.js';
     import { mountSwapOfferInboxView } from './src/app/swap-offer-inbox-view.js';
+    import { mountSwapOfferCounteroffer } from './src/app/swap-offer-counteroffer.js';
     import { createMyListingsService } from './src/services/my-listings.js';
     import { createSwapOfferController } from './src/app/swap-offer-controller.js';
     import { mountSwapOfferView } from './src/app/swap-offer-view.js';
@@ -297,6 +299,7 @@ textarea {
     let swapOfferView=null;
     let swapOfferInboxController=null;
     let swapOfferInboxView=null;
+    let swapOfferCounteroffer=null;
     let userBlockingController=null;
     let userBlockingView=null;
     let stopWatchingAuth=()=>{};
@@ -518,7 +521,8 @@ textarea {
       swapOfferController=createSwapOfferController({offersService:createSwapOffersService(client),myListingsService:createMyListingsService(client)});
       swapOfferView=mountSwapOfferView({root:document.getElementById('swapOfferRoot'),controller:swapOfferController});
       swapOfferInboxController=createSwapOfferInboxController({service:createSwapOfferInboxService(client)});
-      swapOfferInboxView=mountSwapOfferInboxView({root:document.getElementById('swapOfferInboxRoot'),controller:swapOfferInboxController});
+      swapOfferCounteroffer=mountSwapOfferCounteroffer({root:document.getElementById('swapOfferCounterofferRoot'),myListingsService:createMyListingsService(client),offersService:createSwapOffersService(client),onSubmitted:()=>swapOfferInboxController?.refresh()});
+      swapOfferInboxView=mountSwapOfferInboxView({root:document.getElementById('swapOfferInboxRoot'),controller:swapOfferInboxController,onCounteroffer:offer=>{void swapOfferCounteroffer?.open(offer);document.getElementById('swapOfferCounterofferRoot').scrollIntoView({behavior:'smooth',block:'center'});}});
       userBlockingController=createUserBlockingController({service:createUserBlockingService(client)});
       userBlockingView=mountUserBlockingView({root:document.getElementById('userBlockingRoot'),controller:userBlockingController});
       marketplace=mountMarketplace({
@@ -1011,7 +1015,8 @@ textarea {
     // the back-forward cache; rebuild previews if the page is restored.
     window.addEventListener('pagehide',()=>{revokeMediaUrls();});
     window.addEventListener('pageshow',event=>{if(event.persisted)renderMediaQueue();});
-    window.addEventListener('beforeunload',()=>{revokeMediaUrls();stopWatchingAuth();marketplace?.destroy();contentReportView?.destroy();contentReportController?.dispose();swapOfferView?.destroy();swapOfferController?.dispose();swapOfferInboxView?.destroy();swapOfferInboxController?.dispose();userBlockingView?.destroy();userBlockingController?.dispose();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
+    window.addEventListener('beforeunload',()=>{revokeMediaUrls();stopWatchingAuth();marketplace?.destroy();contentReportView?.destroy();contentReportController?.dispose();swapOfferView?.destroy();swapOfferController?.dispose();swapOfferInboxView?.destroy();swapOfferInboxController?.dispose();
+      swapOfferCounteroffer?.destroy();userBlockingView?.destroy();userBlockingController?.dispose();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
   </script>
 </body>
 </html>

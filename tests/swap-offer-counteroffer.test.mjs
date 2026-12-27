@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildCounterofferSubmission } from "../src/app/swap-offer-counteroffer.js";
+const a="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",b="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",target="cccccccc-cccc-4ccc-8ccc-cccccccccccc",la="dddddddd-dddd-4ddd-8ddd-dddddddddddd",lb="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+function offer(user=a){return{id:"99999999-9999-4999-8999-999999999999",target_listing_id:target,proposer_id:a,recipient_id:b,current_user_id:user,status:"countered",currentVersion:{created_by:user===a?b:a,items:[{listing_id:la,giver_id:a},{listing_id:target,giver_id:b}]}};}
+test("proposer counteroffer replaces only proposer items and retains recipient target items",()=>{const p=buildCounterofferSubmission(offer(a),[la],{direction:"me",amountToman:500000});assert.deepEqual(p.proposerListingIds,[la]);assert.deepEqual(p.recipientListingIds,[target]);assert.deepEqual(p.cash,{payerSide:"proposer",amountToman:500000});});
+test("recipient counteroffer replaces recipient items, preserves proposer side and target",()=>{const p=buildCounterofferSubmission(offer(b),[lb],{direction:"other",amountToman:250000});assert.deepEqual(p.proposerListingIds,[la]);assert.deepEqual(p.recipientListingIds,[lb,target]);assert.deepEqual(p.cash,{payerSide:"proposer",amountToman:250000});});
+test("rejects current version creator and non-member",()=>{const o=offer(a);o.currentVersion.created_by=a;assert.throws(()=>buildCounterofferSubmission(o,[la]));assert.throws(()=>buildCounterofferSubmission(offer("ffffffff-ffff-4fff-8fff-ffffffffffff"),[la]));});
+test("rejects missing recipient target and invalid cash",()=>{const o=offer(a);o.currentVersion.items=[];assert.throws(()=>buildCounterofferSubmission(o,[la]));assert.throws(()=>buildCounterofferSubmission(offer(a),[la],{direction:"me",amountToman:0}));});

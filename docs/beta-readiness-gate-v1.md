@@ -23,7 +23,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Listing form | Validation, category attributes, media selection/preparation, local preview and optional IndexedDB draft are wired. Submit only creates a local preview; it does not persist or publish a listing. | BLOCKED |
 | Listing draft backend | Atomic draft RPC and service exist in branch drafts/code, but the served page does not instantiate the submission workflow. | BLOCKED |
 | Listing media | Reservation/upload/finalization/delivery/deletion components and tests exist, but the live form is not connected. Live Storage bucket and Edge Function deployment are unverified. | BLOCKED |
-| Barter offers | Initial-offer composer and sent/received inbox are wired. Current-version items/cash/acceptances display; accept/reject/withdraw use server RPC adapters. Counteroffer UI, timeline, real staging Auth/RLS/RPC and browser lifecycle remain unverified. | BLOCKED |
+| Barter offers | Initial-offer composer and sent/received inbox are wired. Current-version items/cash/acceptances and a sanitized event timeline display; accept/reject/withdraw use server RPC adapters. Counteroffer composer is now wired in source, retaining the other party's current items and the recipient target listing while replacing only the current responder's side. Real staging Auth/RLS/RPC and browser lifecycle remain unverified. | BLOCKED |
 | Conversations | Access/service drafts and tests exist; real Auth/RLS/Realtime integration is not verified for the target environment. | BLOCKED |
 | Reporting/moderation | Private report schema, server-controlled queue/actions, append-only audit events, reviewer-role checks, standalone review view and listing-card report form/controller exist on the development branch. The form calls the existing report service but cannot submit successfully until real Auth and the draft RPCs are deployed in staging; message-report UI awaits chat. | BLOCKED |
 | Security | Many static and disposable-PostgreSQL tests are authored. They do not prove the live Supabase project's grants, RLS, Storage, Auth or Edge Functions. | BLOCKED |
@@ -36,7 +36,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 2. **Environment split + Auth:** the development page is now hard-pinned to the beta project and rejects a URL/ref mismatch, with no production fallback. Preserve that fail-closed behavior; before a production release, move the URL/key into an explicit build-time environment configuration. Then select and configure one usable sign-in method, exact Site URL and redirect allowlist, and verify callback, session persistence, sign-out and account switching using real test accounts.
 3. **Listing persistence:** connect the served form to the atomic draft workflow. A successful submit must create an unpublished draft and show explicit saving/upload/retry states. Do not publish automatically.
 4. **Media:** deploy and verify the canonical private listing-media bucket and matching Edge Functions in staging. Test actual image/video uploads, signed delivery, deletion, quotas, refresh recovery and cross-account denial. After refresh, ask users to reselect local files that are no longer available.
-5. **Barter core:** finish counteroffer UI, full Trading Table and timeline; deploy and verify the RPCs in staging. Test two-party acceptance, counteroffer, expiry, cancellation, completion, dispute and deterministic listing locks with two real accounts. Confirm cash-difference direction and IRR units.
+5. **Barter core:** complete browser acceptance of counteroffer UI, full Trading Table and timeline; deploy and verify the RPCs in staging. Test two-party acceptance, counteroffer, expiry, cancellation, completion, dispute and deterministic listing locks with two real accounts. Confirm cash-difference direction and IRR units.
 6. **Conversation and safety:** verify participant-only chat, message rate limits, report submission, contextual scam warnings and safe handling of links/contact details.
 7. **Moderation:** establish a controlled first-admin bootstrap, reviewer/admin separation, report queue and an auditable publication action. No client-side status change may publish a listing.
 8. **Security:** run RLS/column-grant/Storage tests with real Supabase JWTs for anon, user A, user B and a third user C. Verify draft isolation, private media, contact access, chat access and privileged RPC denial.
@@ -297,3 +297,12 @@ The SQL CI workflow deliberately compiles/tests both generations against a dispo
 - UI فقط نوع رویداد، زمان، نسبت actor به کاربر جاری و دو مقدار عددی مجاز (شماره نسخه و تعداد اقلام) را نمایش می‌دهد؛ JSON خام `details` هرگز به رابط منتقل/نمایش داده نمی‌شود.
 - رویدادها تحت RLS پرونده و محدود به دو طرف معامله خوانده می‌شوند؛ هیچ تغییر دیتابیس زنده‌ای انجام نشده است.
 - آزمون سرویس، دریافت timeline و پاک‌سازی داده‌های نمایشی را پوشش می‌دهد. آزمون مرورگر و staging هنوز انجام نشده است.
+
+
+### Counteroffer composer — 2026-12-27
+
+- Added a counteroffer entry point to actionable received versions in the private inbox. The composer loads the signed-in user's active listings and replaces only that user's side of the current Trading Table; the other party's current items are retained.
+- The original target listing remains on the recipient side. Cash payer direction is mapped to canonical proposer/recipient identities before calling the existing server RPC adapter.
+- The server remains authoritative for membership, current-version responder eligibility, ownership, active listing state, locks and expiry. The UI does not bypass those checks.
+- Added mapping tests for proposer/recipient counteroffers, retained target placement, cash direction, current-creator/non-member rejection and invalid amounts. CI and browser execution are pending.
+- No SQL draft, hosted Supabase project, Auth configuration, Storage, Edge Function, production deployment or main branch was changed. Beta remains **NO-GO** pending real staging integration and browser acceptance.
