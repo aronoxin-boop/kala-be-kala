@@ -53,6 +53,10 @@ test("marketplace wires a private swap-offer inbox with server-side actions", as
   assert.match(html, /createSwapOfferInboxController/);
   assert.match(html, /mountSwapOfferInboxView/);
   assert.match(html, /mountSwapOfferCounteroffer/);
+  assert.match(html, /createOfferConversationsService/);
+  assert.match(html, /mountOfferConversationView/);
+  assert.match(html, /onConversation:offer=>/);
+  assert.match(html, /offerConversationController\?\.dispose\(\)/);
   assert.match(html, /onCounteroffer:offer=>/);
   assert.match(html, /swapOfferCounteroffer\?\.destroy\(\)/);
   assert.match(html, /mySwapOffersBtn/);

@@ -306,3 +306,12 @@ The SQL CI workflow deliberately compiles/tests both generations against a dispo
 - The server remains authoritative for membership, current-version responder eligibility, ownership, active listing state, locks and expiry. The UI does not bypass those checks.
 - Added mapping tests for proposer/recipient counteroffers, retained target placement, cash direction, current-creator/non-member rejection and invalid amounts. CI and browser execution are pending.
 - No SQL draft, hosted Supabase project, Auth configuration, Storage, Edge Function, production deployment or main branch was changed. Beta remains **NO-GO** pending real staging integration and browser acceptance.
+
+
+### Offer chat UI — 2026-12-27
+
+- Added a private offer conversation panel reachable from eligible inbox cards (pending, countered, accepted, disputed). The existing server RPC creates/returns the single conversation for an offer; database membership RLS remains authoritative.
+- UI supports text messages up to 2,000 characters, manual refresh, text-only rendering, per-message reporting, and clearing message cache on close. Attachments are disabled.
+- Realtime remains disabled. Supabase requires private-channel authorization through `realtime.messages` RLS and private client channels; configure only after explicit staging approval and test with real Auth JWTs. [Supabase Realtime authorization](https://supabase.com/docs/guides/realtime/authorization).
+- Controller tests cover opening eligible offers, terminal-state rejection, send/refresh, duplicate-send prevention, close-time cache clearing and send failures. CI and browser acceptance are pending.
+- No hosted Supabase configuration/schema, production, or main branch was changed. Beta remains **NO-GO** pending real Auth/RLS/RPC/Realtime and browser acceptance.
