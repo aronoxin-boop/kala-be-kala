@@ -78,3 +78,15 @@ Run only after explicit owner approval, with test accounts and owner-controlled 
 - Supabase CAPTCHA: https://supabase.com/docs/guides/auth/auth-captcha
 - Supabase Send SMS Hook: https://supabase.com/docs/guides/auth/auth-hooks/send-sms-hook
 - Supabase Auth Hooks security model: https://supabase.com/docs/guides/auth/auth-hooks
+
+
+## Durable duplicate-webhook handling — implementation contract (2026-12-27)
+
+The development handler now requires a shared idempotency-store adapter:
+1. Atomically claim the signed `webhook-id` before contacting the provider. A unique event key and first-writer-wins claim are mandatory.
+2. Dispatch only when the claim returns `claimed`. Existing `sent` events are acknowledged; `processing` and `uncertain` states never dispatch again.
+3. On provider timeout/rejection, record `uncertain` where possible. Do not clear the claim or automatically resend: provider acceptance may have occurred despite the timeout.
+4. If provider success is returned but persisting `sent` fails, retain the non-dispatchable processing state and require reconciliation.
+5. If the store is absent or unavailable, fail closed before sending.
+
+The tests currently inject an in-memory Map solely as a deterministic test double. This does not satisfy the durable-store gate. A production adapter still needs a reviewed Postgres atomic claim/state design, unique event identity, service-only access, retention, and a manual reconciliation path for ambiguous events. No SQL or live Supabase project change is authorized or has been performed.
