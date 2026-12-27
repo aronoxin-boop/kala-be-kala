@@ -21,6 +21,8 @@ function verifySupabaseAuthHook(rawBody: string, headers: Headers, configuredSec
 Deno.serve(createSendSmsHookHandler({
   getSecret: () => Deno.env.get("SEND_SMS_HOOK_SECRET"),
   verifyWebhook: verifySupabaseAuthHook,
-  // No provider adapter is configured until an Iranian SMS provider is
-  // selected, verified, and its credentials are explicitly approved.
+  // Explicitly fail closed: neither provider nor durable idempotency storage
+  // is configured until the provider and database migration are approved.
+  sendSms: undefined,
+  idempotencyStore: undefined,
 }));

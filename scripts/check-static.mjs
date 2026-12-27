@@ -43,7 +43,8 @@ for (const [index, match] of inlineScripts.entries()) {
 
 assert.match(html, /wantedList\.children\.length\s*>=\s*5/, 'The form must cap swap wants at five');
 assert.match(html, /import \{ validateMediaFiles, getMediaKind, MEDIA_ACCEPT \} from '\.\/src\/features\/media\/validation\.js'/, 'The listing form must use the tested media validator and mobile format allowlist');
-assert.match(html, /validateMediaFiles\(\[file\]\)/, 'The media queue must validate each selected file independently before preparation');
+assert.match(html, /const candidateFiles=\[\.\.\.mediaQueue\.map\(item=>item\.source\),\.\.\.accepted,file\]/, 'Each selected file must be validated together with the existing and already accepted queue entries');
+assert.match(html, /validateMediaFiles\(candidateFiles\)/, 'The media queue must validate the accumulated selection before accepting each file');
 assert.match(html, /mediaQueue\.length\+accepted\.length>=MEDIA_QUEUE_LIMIT/, 'The media queue must enforce the eight-file cap across repeated selections');
 assert.match(html, /function removeMediaItem/, 'The media queue must support removing an individual file');
 assert.match(html, /function moveMediaItem/, 'The media queue must preserve user-controlled media ordering');

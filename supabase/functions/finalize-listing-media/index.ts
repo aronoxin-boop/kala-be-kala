@@ -130,8 +130,17 @@ function getProjectKeys() {
   return { publishable, secret };
 }
 
+type AdminStorageClient = {
+  storage: {
+    from(bucket: string): {
+      download(path: string): Promise<{ data: Blob | null; error: unknown }>;
+      remove(paths: string[]): Promise<unknown>;
+    };
+  };
+};
+
 async function processUploadedImage(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminStorageClient,
   storagePath: string,
   userId: string,
   listingId: string,
@@ -164,7 +173,7 @@ async function processUploadedImage(
 }
 
 async function removeUntrustedObject(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminStorageClient,
   storagePath: string,
 ): Promise<void> {
   try {
