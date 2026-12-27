@@ -8,7 +8,7 @@ import { normalizeIranianMobile, normalizeIranianOtp } from "../services/iranian
 export function createPhoneOtpController({
   authService,
   isConfigured = false,
-  captchaRequired = false,
+  captchaRequired = true,
   onState,
   cooldownMs = 60_000,
   now = () => Date.now(),
