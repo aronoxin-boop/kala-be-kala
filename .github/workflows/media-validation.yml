@@ -75,6 +75,6 @@ jobs:
       - name: Run Standard Webhooks SMS hook signature tests
         run: deno test supabase/functions/_shared/send-sms-hook.standardwebhooks.test.ts
       - name: Run production image sanitization and EXIF/GPS removal tests
-        run: deno test supabase/functions/_shared/media-image-sanitizer.test.ts
+        run: deno test --allow-read=node_modules/.deno/@imagemagick+magick-wasm@0.0.47/node_modules/@imagemagick/magick-wasm/dist/magick.wasm supabase/functions/_shared/media-image-sanitizer.test.ts
       - name: Run isolated WASM image sanitizer experiment
-        run: deno test supabase/functions/_shared/media-image-sanitizer-poc.test.ts
+        run: deno test --allow-read=node_modules/.deno/@imagemagick+magick-wasm@0.0.47/node_modules/@imagemagick/magick-wasm/dist/magick.wasm supabase/functions/_shared/media-image-sanitizer-poc.test.ts
