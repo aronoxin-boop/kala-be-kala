@@ -289,3 +289,11 @@ The SQL CI workflow deliberately compiles/tests both generations against a dispo
 - Accept/reject eligibility follows the creator of the current version, including counteroffers; withdrawal is available only to the current version creator. Every mutation calls a guarded server RPC.
 - Added service/controller/wiring tests for Auth gating, ownership filters, version details, action routing and counteroffer-response direction.
 - This remains frontend source only. The beta Supabase project has no deployed offer schema/RPC/Auth; hosted and browser acceptance are untested. Counteroffer creation UI, complete event timeline and chat/notifications remain open. Release remains NO-GO.
+
+
+### تاریخچه رویداد پیشنهادها — ۱۴۰۵/۱۰/۰۶
+
+- صندوق پیشنهادها اکنون رویدادهای ثبت‌شده در `swap_offer_events` را نیز می‌خواند و به ترتیب زمان نمایش می‌دهد.
+- UI فقط نوع رویداد، زمان، نسبت actor به کاربر جاری و دو مقدار عددی مجاز (شماره نسخه و تعداد اقلام) را نمایش می‌دهد؛ JSON خام `details` هرگز به رابط منتقل/نمایش داده نمی‌شود.
+- رویدادها تحت RLS پرونده و محدود به دو طرف معامله خوانده می‌شوند؛ هیچ تغییر دیتابیس زنده‌ای انجام نشده است.
+- آزمون سرویس، دریافت timeline و پاک‌سازی داده‌های نمایشی را پوشش می‌دهد. آزمون مرورگر و staging هنوز انجام نشده است.

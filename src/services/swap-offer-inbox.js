@@ -17,12 +17,13 @@ export function createSwapOfferInboxService(client){
    const versions=await rows("swap_offer_versions","id,offer_id,version_no,created_by,status,created_at,response_expires_at",offers.map(o=>o.id),"offer_id",{column:"version_no",ascending:false});
    const current=offers.map(o=>versions.find(v=>v.offer_id===o.id&&v.version_no===o.current_version_no)).filter(Boolean);
    const ids=current.map(v=>v.id);
-   const [items,cash,acceptances]=await Promise.all([
+   const [items,cash,acceptances,events]=await Promise.all([
     rows("swap_offer_items","id,version_id,listing_id,giver_id,snapshot_title,position",ids,"version_id",{column:"position",ascending:true}),
     rows("swap_offer_cash_terms","version_id,payer_id,payee_id,amount_minor,currency_code",ids,"version_id"),
-    rows("swap_offer_acceptances","version_id,user_id,accepted_at",ids,"version_id")
+    rows("swap_offer_acceptances","version_id,user_id,accepted_at",ids,"version_id"),
+    rows("swap_offer_events","id,offer_id,version_id,actor_id,event_type,details,created_at",offers.map(o=>o.id),"offer_id",{column:"created_at",ascending:true})
    ]);
-   return offers.map(o=>{const v=current.find(x=>x.offer_id===o.id)||null;return Object.freeze({...o,current_user_id:user.id,direction:o.proposer_id===user.id?"sent":"received",currentVersion:v?Object.freeze({...v,items:Object.freeze(items.filter(x=>x.version_id===v.id).sort((a,b)=>a.position-b.position)),cash:cash.find(x=>x.version_id===v.id)||null,acceptances:Object.freeze(acceptances.filter(x=>x.version_id===v.id))}):null});});
+   return offers.map(o=>{const v=current.find(x=>x.offer_id===o.id)||null;const timeline=events.filter(e=>e.offer_id===o.id).map(e=>{const d=e.details&&typeof e.details==="object"?e.details:{};return Object.freeze({id:e.id,event_type:e.event_type,actor_is_me:e.actor_id===user.id,created_at:e.created_at,version_no:Number.isSafeInteger(d.version_no)?d.version_no:null,item_count:Number.isSafeInteger(d.item_count)?d.item_count:null});});return Object.freeze({...o,current_user_id:user.id,direction:o.proposer_id===user.id?"sent":"received",timeline:Object.freeze(timeline),currentVersion:v?Object.freeze({...v,items:Object.freeze(items.filter(x=>x.version_id===v.id).sort((a,b)=>a.position-b.position)),cash:cash.find(x=>x.version_id===v.id)||null,acceptances:Object.freeze(acceptances.filter(x=>x.version_id===v.id))}):null});});
   },
   async accept(id){await requireUser();const {data,error}=await client.rpc("accept_swap_offer",{p_offer_id:assertUuid(id)});if(error)throw error;return data;},
   async reject(id){await requireUser();const {error}=await client.rpc("reject_swap_offer",{p_offer_id:assertUuid(id)});if(error)throw error;return true;},

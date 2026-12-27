@@ -13,7 +13,8 @@ test("loads sent and received offers with current-version Trading Table details"
   swap_offer_versions:[{id:version,offer_id:offer,version_no:1,created_by:user,status:"pending"}],
   swap_offer_items:[{id:"1",version_id:version,listing_id:offer,giver_id:user,snapshot_title:"موتور",position:1}],
   swap_offer_cash_terms:[{version_id:version,payer_id:user,payee_id:other,amount_minor:10000000,currency_code:"IRR"}],
-  swap_offer_acceptances:[{version_id:version,user_id:user}]
+  swap_offer_acceptances:[{version_id:version,user_id:user}],
+  swap_offer_events:[{id:1,offer_id:offer,version_id:version,actor_id:user,event_type:"created",details:{version_no:1,item_count:2},created_at:"2026-01-01T10:00:00Z"}]
  }});
  const rows=await createSwapOfferInboxService(c).listMine();
  assert.equal(rows.length,1);assert.equal(rows[0].direction,"sent");assert.equal(rows[0].current_user_id,user);
