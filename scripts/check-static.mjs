@@ -13,6 +13,7 @@ const serialMediaQueue = readFileSync(new URL('src/features/media/serial-task-qu
 const imageNormalization = readFileSync(new URL('src/features/media/image-normalization.js', root), 'utf8');
 const mediaSignatureInspection = readFileSync(new URL('src/features/media/inspect-media-signature.js', root), 'utf8');
 const mediaPreparation = readFileSync(new URL('src/features/media/prepare-media-selection.js', root), 'utf8');
+const mediaPreviewUrlStoreSource = readFileSync(new URL('src/features/media/media-preview-url-store.js', root), 'utf8');
 
 assert.match(html, /<!doctype html>/i, 'HTML5 doctype is required');
 assert.match(html, /<html[^>]*lang="fa"[^>]*dir="rtl"/i, 'The document must be Persian RTL');
@@ -88,7 +89,7 @@ assert.match(html, /querySelectorAll\('img'\)\.forEach\(image=>image\.removeAttr
 assert.match(mediaSignatureInspection, /file\.slice\(0, 64\)\.arrayBuffer\(\)/, 'Media signature inspection must read only a bounded header');
 assert.match(mediaSignatureInspection, /media_signature_mismatch/, 'Mismatched media signatures must fail closed');
 assert.match(mediaPreparation, /inspectMediaSignature\(sourceFile\)/, 'Browser File media must pass through signature inspection before preparation');
-assert.match(html, /URL\.revokeObjectURL/, 'Temporary media URLs must be released');
+assert.match(mediaPreviewUrlStoreSource, /revokeObjectURL/, 'Temporary media URLs must be released by the dedicated URL store');
 assert.match(html, /addEventListener\('pagehide',\(\)=>\{revokeMediaUrls\(\);\}\)/, 'Preview object URLs must be released on pagehide');
 assert.match(html, /addEventListener\('pageshow',event=>\{if\(event\.persisted\)renderMediaQueue\(\);\}\)/, 'Previews must be rebuilt when restored from the back-forward cache');
 assert.match(html, /reportValidity\(\)/, 'Native form validation must run before preview');
