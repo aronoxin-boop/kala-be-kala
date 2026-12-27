@@ -118,15 +118,18 @@ test("duplicate delivery after success is acknowledged without sending twice", a
 test("concurrent duplicate delivery cannot claim or send twice", async () => {
   let sends = 0;
   let releaseSend;
+  let signalStarted;
   const pendingSend = new Promise(resolve => { releaseSend = resolve; });
+  const started = new Promise(resolve => { signalStarted = resolve; });
   const store = createMemoryStore();
   const handler = makeHandler(async () => {
     sends += 1;
+    signalStarted();
     await pendingSend;
   }, store);
 
   const first = handler(request(validBody));
-  await Promise.resolve();
+  await started;
   const second = await handler(request(validBody));
   assert.equal(second.status, 503);
   assert.deepEqual(await second.json(), { error: "sms_event_in_progress" });
