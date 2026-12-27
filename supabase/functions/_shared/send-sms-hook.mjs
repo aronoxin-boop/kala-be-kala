@@ -82,7 +82,7 @@ export function createSendSmsHookHandler({ getSecret, verifyWebhook, sendSms }) 
     // Preserve the signed Standard Webhooks event ID for a future durable
     // deduplication/provider-idempotency layer. This alone does not deduplicate.
     const eventId = request.headers.get("webhook-id");
-    if (typeof eventId !== "string" || !/^[\\x21-\\x7e]{1,256}$/.test(eventId)) {
+    if (typeof eventId !== "string" || !/^[\x21-\x7e]{1,256}$/.test(eventId)) {
       return json(401, { error: "invalid_webhook_signature" });
     }
 
