@@ -74,7 +74,7 @@ assert.match(html, /enqueueMediaPreparation\(\(\)=>prepareQueueItem\(id\)\)/, 'T
 assert.match(serialMediaQueue, /tail = current\.catch/, 'A failed media task must not poison later queued work');
 assert.match(html, /getMediaPreparationErrorMessage/, 'The media queue must map preparation failures to safe user guidance');
 assert.match(html, /entry\.failureMessage\|\|/, 'The media queue must display mapped preparation guidance');
-assert.match(mediaPreparationErrors, /QuotaExceededError/, 'Storage quota failures must be recognized');
+assert.match(mediaPreparationErrors, /quotaexceedederror/, 'Storage quota failures must be recognized case-insensitively');
 assert.match(mediaPreparationErrors, /out of memory/, 'Memory allocation failures must be recognized');
 assert.match(mediaPreparationErrors, /GENERIC_MESSAGE/, 'Unknown failures must use a safe generic message');
 assert.match(mediaValidation, /MAX_MEDIA_FILES\s*=\s*8/, 'The media validator must cap selection at eight files');
