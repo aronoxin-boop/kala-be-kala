@@ -47,6 +47,24 @@ test("validates number, requests OTP and enforces a resend cooldown", async () =
   assert.equal(states.at(-1).status, "code-sent");
 });
 
+
+test("passes a supplied CAPTCHA token to the Auth adapter", async () => {
+  const calls = [];
+  const controller = createPhoneOtpController({
+    authService: {
+      async requestPhoneOtp(phone, options) { calls.push([phone, options]); },
+      async verifyPhoneOtp() { return { user: { id: "verified-user" } }; },
+    },
+    isConfigured: true,
+    onState() {},
+  });
+  assert.deepEqual(await controller.requestCode("09123456789", { captchaToken: " captcha-proof " }), {
+    started: true,
+    status: "code-sent",
+  });
+  assert.deepEqual(calls, [[" +989123456789".trim(), { captchaToken: "captcha-proof" }]]);
+});
+
 test("verifies code only for the phone that received the OTP", async () => {
   const { controller, calls, states } = setup();
   assert.deepEqual(await controller.verifyCode("123456"), { verified: false, reason: "phone-required" });
