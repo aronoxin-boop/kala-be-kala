@@ -133,3 +133,12 @@ Abuse-control boundary remains explicit: the browser's resend cooldown is only a
 - The Static quality and Media validation workflows associated with the latest OTP test commit are still queued (runs `52081388725` and `52081388707`); each job has no runner assignment or steps at inspection. No PASS/FAIL result is available.
 - This browser guard is not a security boundary by itself. Supabase Auth CAPTCHA verification and provider/project-side rate limits must be enabled and verified in the isolated beta project before any OTP configuration is enabled.
 - Current development branch head: `6920ff101f6c9831c80edec40cbb0c1957355f99`. Main remains untouched. External tester invitation remains **NO-GO**.
+
+## OTP rate-limit response handling — 2026-12-27
+
+- The phone OTP controller now recognizes Supabase Auth rate-limit responses using the documented JavaScript Auth error fields (`status` and stable `code`), including HTTP 429, `over_request_rate_limit` and `over_sms_send_rate_limit`.
+- Both OTP-send and OTP-verification paths publish a generic `rate-limited` UI state and return a non-sensitive result. Raw provider messages, response bodies and diagnostics are not surfaced.
+- Unrelated errors continue through the existing generic failure states. No browser-side retry timer or lockout is presented as server-side enforcement; the existing resend cooldown remains UX-only.
+- Focused controller tests were added for 429, stable error codes without status, verification throttling, diagnostic suppression and unrelated errors. These tests are committed but have **not** been executed locally. GitHub Actions status must be checked on the exact candidate commit; queued/no-runner jobs are not test results.
+- This is response handling only. It does not configure or enforce project-wide SMS limits, per-IP/per-phone quotas, CAPTCHA verification or SMS-provider controls. Those remain mandatory server-side staging gates. No live Supabase setting, secret, provider account, deployment or SMS send was changed/performed.
+- External tester invitation remains **NO-GO**.
