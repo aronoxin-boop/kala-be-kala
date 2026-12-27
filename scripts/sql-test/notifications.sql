@@ -92,7 +92,8 @@ begin
  select count(*) into n from public.list_my_notifications(50)
  where offer_id=current_setting('test.notification_offer_id')::uuid;
  if n<>1 then raise exception 'B should only see B-owned notifications'; end if;
-end $$;
+end $;
+select public.mark_all_my_notifications_read();
 select public.open_offer_conversation(current_setting('test.notification_offer_id')::uuid) as notification_conversation_id \gset
 
 -- User B is temporarily chat-restricted by the earlier moderation suite.
