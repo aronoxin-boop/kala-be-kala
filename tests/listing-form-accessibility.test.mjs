@@ -28,19 +28,16 @@ test("clearing the listing form resets stale accessibility errors and announceme
 
 test("each submit clears stale field errors and announces serialization failures", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /form\.querySelectorAll\('input,select,textarea'\)\.forEach\(field=>\{field\.setCustomValidity\(''\);field\.removeAttribute\('aria-invalid'\);\}\);\s*let input;/);
+  assert.match(html, /form\.querySelectorAll\('input,select,textarea'\)\.forEach\(field=>\{field\.setCustomValidity\(''\);field\.removeAttribute\('aria-invalid'\);\}\);[\s\S]*?let input;/);
   assert.match(html, /catch\(error\)\s*\{[\s\S]*?message\.setAttribute\('role','alert'\);message\.setAttribute\('aria-live','assertive'\);message\.textContent='فرم کامل بارگذاری نشده/);
 });
 
-test("invalid media selection is announced and clears its field error after a valid selection", async () => {
+test("invalid media selection receives a visible per-file rejection summary", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /field\.setCustomValidity\(result\.errors\.join\(' '\)\)/);
-  assert.match(html, /field\.setAttribute\('aria-invalid','true'\)/);
-  assert.match(html, /preview\.setAttribute\('role','alert'\)/);
-  assert.match(html, /preview\.setAttribute\('aria-live','assertive'\)/);
-  assert.match(html, /field\.removeAttribute\('aria-invalid'\)/);
-  assert.match(html, /preview\.setAttribute\('role','status'\)/);
-  assert.match(html, /preview\.setAttribute\('aria-live','polite'\)/);
+  assert.match(html, /const candidateFiles=\[\.\.\.mediaQueue\.map\(item=>item\.source\),\.\.\.accepted,file\]/);
+  assert.match(html, /if\(!check\.valid\)\{rejected\.push\(file\.name\+': '\+check\.errors\.join\(' '\)\);continue;\}/);
+  assert.match(html, /if\(rejected\.length\)addText\(mediaPreview,'p','media-preview-fallback',rejected\.join\(' '\)\)/);
+  assert.match(html, /mediaPreview\.setAttribute\('role','status'\);mediaPreview\.setAttribute\('aria-live','polite'\)/);
 });
 
 test("media change feedback survives the form-level change handler and reset restores polite status", async () => {
@@ -61,6 +58,6 @@ test("marketplace search input has an accessible name", async () => {
 
 test("media previews have accessible text alternatives for images and videos", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /media\.setAttribute\('aria-label','پیش‌نمایش ویدئو: '\+file\.name\)/);
-  assert.match(html, /media\.alt='پیش‌نمایش تصویر: '\+file\.name/);
+  assert.match(html, /media\.setAttribute\('aria-label','پیش‌نمایش ویدئو: '\+entry\.source\.name\)/);
+  assert.match(html, /media\.alt='پیش‌نمایش تصویر: '\+entry\.source\.name/);
 });

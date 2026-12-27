@@ -14,7 +14,7 @@ const draft = {
   cashAmount: 125000,
 };
 
-function makeClient({ user = { id: "user-1" }, authError = null, rpcError = null } = {}) {
+function makeClient({ user = { id: "user-1", is_anonymous: false }, authError = null, rpcError = null } = {}) {
   const calls = { auth: 0, rpc: [] };
   return {
     calls,
@@ -112,7 +112,7 @@ test("rejects an incomplete Supabase client at construction", () => {
 
 test("fails closed when media files are supplied outside the coordinated upload workflow", async () => {
   const { client, calls } = makeClient();
-  const file = new Blob(["image"], { type: "image/jpeg" });
+  const file = { name: "image.jpg", type: "image/jpeg", size: 5 };
   await assert.rejects(
     createListingDraftService(client).createDraft({
       ...draft,

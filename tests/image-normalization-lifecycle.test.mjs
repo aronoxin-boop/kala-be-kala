@@ -15,6 +15,7 @@ function makeHarness({ failEncoding = false } = {}) {
     getContext() {
       return {
         drawImage() {},
+        clearRect() {},
         fillRect() {},
       };
     },

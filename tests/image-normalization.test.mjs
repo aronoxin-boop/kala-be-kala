@@ -53,7 +53,7 @@ test("re-encodes canonical JPEG, PNG and WebP to create metadata-free derivative
 test("normalizes HEIC into a resized WebP derivative and closes the decoder", async () => {
   const draws = [];
   let closed = false;
-  const bitmap = { width: 6000, height: 4000, close() { closed = true; } };
+  const bitmap = { width: 3000, height: 2000, close() { closed = true; } };
   const result = await normalizeImageForUpload(makeFile(), {
     createImageBitmapImpl: async (_file, options) => {
       assert.equal(options.resizeWidth, 3000);
