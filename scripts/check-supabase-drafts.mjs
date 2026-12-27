@@ -289,6 +289,7 @@ assert.match(barterOffers, /target listing must remain on recipient side/i, 'Tar
 assert.match(barterOffers, /Both sides must contribute at least one listing/i, 'Both parties must contribute assets');
 assert.match(barterOffers, /coalesce\(p_cash->>'payer_side',''\) not in \('proposer','recipient'\)/i, 'Cash terms must reject a missing payer side under SQL NULL semantics');
 assert.match(barterOffers, /pg_catalog[.]substring\(coalesce\(p_cash->>'amount_minor',''\) from '\^\[1-9\]\[0-9\]\{0,17\}'\) is distinct from coalesce\(p_cash->>'amount_minor',''\) then/i, 'Cash amount must be a positive, bounded integer string and must reject null');
+assert.doesNotMatch(barterOffers, /amount_minor',''\) !~ '\^\[1-9\]\[0-9\]\{0,17\}[^$]/i, 'Cash amount validation must not contain a truncated regular expression');
 assert.match(barterOffers, /swap_offer_acceptances[\s\S]*?primary key \(version_id, user_id\)/i, 'Acceptance must be unique per party and version');
 assert.match(barterOffers, /insert into kala_private[.]swap_offer_listing_locks/i, 'Final acceptance must reserve all listings atomically');
 assert.match(barterOffers, /update public[.]listings set status='reserved'/i, 'Final acceptance must reserve source listings');
@@ -400,61 +401,6 @@ assert.match(listingImageSanitizerTest, /removes a real GPS IFD/i, 'Production s
 assert.match(listingMediaFinalizeEdge, /sanitizeListingImage\(bytes\)/i, 'Listing media must be sanitized before finalization');
 assert.match(listingMediaFinalizeEdge, /video_processing_unavailable/i, 'Unprocessed video must fail closed instead of being published');
 assert.doesNotMatch(listingMediaFinalizeEdge, /inspectObjectHeader/i, 'A 16-byte header check must not be treated as media sanitization');
-assert.doesNotMatch(barterOffers, /amount_minor',''\) !~ '\^\[1-9\]\[0-9\]\{0,17\}[^$]/i, 'Cash amount validation must not contain a truncated regular expression');
-assert.match(barterOffers, /swap_offer_acceptances[\s\S]*?primary key \(version_id, user_id\)/i, 'Acceptance must be unique per party and version');
-assert.match(barterOffers, /insert into kala_private[.]swap_offer_listing_locks/i, 'Final acceptance must reserve all listings atomically');
-assert.match(barterOffers, /update public[.]listings set status='reserved'/i, 'Final acceptance must reserve source listings');
-assert.match(barterOffers, /awaiting_other_party/i, 'One-sided acceptance must not finalize a trade');
-assert.match(barterOffers, /grant execute on function public[.]submit_swap_offer[\s\S]*to authenticated/i, 'Offer submission RPC must be granted only to authenticated users');
-assert.match(barterOffers, /grant execute on function public[.]accept_swap_offer[\s\S]*to authenticated/i, 'Offer acceptance RPC must be granted only to authenticated users');
-assert.doesNotMatch(barterOffers, /grant (insert|update|delete|all) on table public[.]swap_offer/i, 'Clients must not directly mutate offer tables');
-assert.equal((barterOffers.match(/^commit;$/gim) ?? []).length, 1, 'Barter offer draft must contain one transaction commit');
-
-const barterOfferTest = readFileSync(new URL('scripts/sql-test/barter-offer-engine.sql', root), 'utf8');
-assert.match(barterOfferTest, /Cash terms without payer_side were unexpectedly accepted/i, 'SQL test must reject cash terms with a missing payer side');
-assert.match(barterOffers, /swap_offer_completions/i, 'Bilateral completion confirmations must be persisted');
-assert.match(barterOffers, /create policy swap_completions_party_read/i, 'Completion confirmations must be party-readable only');
-assert.match(barterOffers, /grant select \(version_id, user_id, confirmed_at\)[\s\S]*on public[.]swap_offer_completions to authenticated/i, 'Participants must be able to read bilateral completion confirmations');
-assert.match(barterOffers, /create or replace function kala_private[.]complete_swap_offer/i, 'A transactional bilateral completion routine is required');
-assert.match(barterOffers, /Accepted offer is missing one or more active listing locks/i, 'Completion must fail closed when any reserved listing lock is missing');
-assert.match(barterOfferTest, /Completion unexpectedly succeeded with a missing active listing lock/i, 'SQL test must verify completion refuses a missing active lock');
-assert.match(barterOffers, /create or replace function kala_private[.]dispute_swap_offer/i, 'Dispute reporting must be available for accepted offers');
-assert.match(barterOffers, /delete from kala_private[.]swap_offer_listing_locks/i, 'Successful bilateral completion must release listing locks');
-assert.match(barterOffers, /Locks deliberately remain until an audited administrative resolution/i, 'Disputed trades must retain locks pending controlled resolution');
-assert.match(barterOfferTest, /Counteroffer must append version 2/i, 'SQL test must verify immutable counteroffer versioning');
-assert.match(barterOfferTest, /One-sided acceptance must not finalize offer/i, 'SQL test must verify one-sided acceptance does not finalize');
-assert.match(barterOfferTest, /All three listings must be locked/i, 'SQL test must verify atomic reservation of all trade assets');
-assert.match(barterOfferTest, /Two confirmations must complete the trade/i, 'SQL test must verify bilateral completion');
-assert.match(barterOfferTest, /Unrelated user can read an offer/i, 'SQL test must verify third-party offer privacy');
-
-assert.match(barterOffers, /create or replace function kala_private[.]reject_swap_offer/i, 'Recipient-side rejection must be implemented');
-assert.match(barterOffers, /create or replace function kala_private[.]withdraw_swap_offer/i, 'Current-version creator withdrawal must be implemented');
-assert.match(barterOffers, /create or replace function kala_private[.]expire_swap_offer/i, 'Participants must be able to close stale offers as expired');
-assert.match(barterOffers, /create or replace function kala_private[.]cancel_swap_offer/i, 'Accepted trade cancellation must require bilateral confirmation');
-assert.match(barterOffers, /get diagnostics v_inserted = row_count/i, 'Repeated cancellation confirmations must be idempotent');
-assert.match(barterOffers, /swap_cancellations_party_read/i, 'Cancellation confirmations must be party-readable only');
-assert.match(barterOffers, /update public[.]listings[\s\S]*then 'archived'[\s\S]*else 'active'/i, 'Cancellation must restore eligible listings and archive expired/deleted ones');
-
-assert.match(barterOffers, /grant execute on function public[.]reject_swap_offer[\s\S]*to authenticated/i, 'Rejection RPC must be granted only to authenticated users');
-assert.match(barterOffers, /grant execute on function public[.]withdraw_swap_offer[\s\S]*to authenticated/i, 'Withdrawal RPC must be granted only to authenticated users');
-assert.match(barterOfferTest, /Withdrawal did not close the open proposal cleanly/i, 'SQL test must verify creator withdrawal');
-assert.match(barterOfferTest, /Rejection did not close the open proposal cleanly/i, 'SQL test must verify recipient rejection');
-assert.match(barterOfferTest, /Recipient unexpectedly withdrew the proposer-owned offer/i, 'SQL test must verify withdrawal authorization');
-assert.match(barterOfferTest, /One-sided cancellation must preserve accepted state and listing locks/i, 'SQL test must verify one-sided cancellation does not release assets');
-assert.match(barterOfferTest, /Bilateral cancellation must close the offer and release locks/i, 'SQL test must verify mutual cancellation');
-assert.match(barterOfferTest, /Bilateral cancellation must restore eligible listings/i, 'SQL test must verify listing restoration after mutual cancellation');
-assert.match(barterOfferTest, /Repeated cancellation clicks must not duplicate audit events/i, 'SQL test must verify idempotent cancellation retries');
-assert.match(barterOfferTest, /Unrelated user can read cancellation confirmations/i, 'SQL test must verify cancellation privacy');
-assert.match(barterOfferTest, /Expired offer must close exactly once/i, 'SQL test must verify lazy expiry and idempotency');
-assert.equal((barterOffers.match(/if v_user is null or auth[.]jwt\(\) ->> 'is_anonymous' is distinct from 'false' then/gi) ?? []).length, 8, 'Every barter RPC must reject anonymous Auth users');
-assert.match(barterOfferTest, /Anonymous Auth unexpectedly accepted a barter offer/i, 'SQL test must reject anonymous Auth acceptance');
-assert.match(barterOfferTest, /Anonymous Auth unexpectedly created a barter offer/i, 'SQL test must reject anonymous Auth offer creation');
-assert.match(barterOfferTest, /\"is_anonymous\":true/i, 'SQL tests must model an anonymous Auth JWT explicitly');
-assert.equal((barterOfferTest.match(/request[.]jwt[.]claim[.]sub/g) ?? []).length, (barterOfferTest.match(/\"is_anonymous\":false/g) ?? []).length, 'Each normal barter test session must set permanent-account JWT claims');
-assert.equal((barterConcurrencyTest.match(/request[.]jwt[.]claim[.]sub/g) ?? []).length, (barterConcurrencyTest.match(/\"is_anonymous\":false/g) ?? []).length, 'Each concurrent barter test session must set permanent-account JWT claims');
-
-
-
 const contentReports = readFileSync(new URL('supabase/drafts/20261225000400_content-reporting-and-safety.sql', root), 'utf8');
 const contentReportTest = readFileSync(new URL('scripts/sql-test/content-reporting-and-safety.sql', root), 'utf8');
 const reportClient = readFileSync(new URL('src/services/content-reports.js', root), 'utf8');
