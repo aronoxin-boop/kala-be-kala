@@ -52,7 +52,7 @@ test("verifies code only for the phone that received the OTP", async () => {
   assert.deepEqual(await controller.verifyCode("123456"), { verified: false, reason: "phone-required" });
   await controller.requestCode("09123456789");
   assert.deepEqual(await controller.verifyCode("12345"), { verified: false, reason: "invalid-code" });
-  assert.deepEqual(await controller.verifyCode("123456"), {
+  assert.deepEqual(await controller.verifyCode("۱۲۳۴۵۶"), {
     verified: true,
     status: "verified",
     userId: "verified-user",
@@ -74,4 +74,20 @@ test("does not publish state after disposal", async () => {
   const count = states.length;
   assert.deepEqual(await controller.requestCode("09123456789"), { started: false, reason: "busy-or-disposed" });
   assert.equal(states.length, count);
+});
+
+test("reset does not bypass the resend cooldown", async () => {
+  const { controller, advance } = setup();
+  await controller.requestCode("09123456789");
+  assert.equal(controller.reset(), true);
+  assert.deepEqual(await controller.requestCode("09123456789"), {
+    started: false,
+    reason: "cooldown",
+    retryAfterMs: 60_000,
+  });
+  advance(60_000);
+  assert.deepEqual(await controller.requestCode("09123456789"), {
+    started: true,
+    status: "code-sent",
+  });
 });
