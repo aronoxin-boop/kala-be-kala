@@ -82,6 +82,8 @@ function setupMarketplace(rows, failure = null, options = {}) {
     client,
     elements: { list, search, searchButton, categories, loadMore, savedButton, province, city },
     ...(options.savedStore ? { savedStore: options.savedStore } : {}),
+    ...(options.onOffer ? { onOffer: options.onOffer } : {}),
+    ...(options.onBlock ? { onBlock: options.onBlock } : {}),
   });
   return { list, search, categories, loadMore, savedButton, province, city, controller };
 }
@@ -269,5 +271,31 @@ test("saved-list refresh discards stale results when another tab changes saved I
   assert.equal(requests, 2);
   assert.equal(list.children.length, 1);
   assert.equal(list.children[0].children[1].textContent, "نتیجه جدید");
+  controller.destroy();
+});
+
+test("marketplace exposes offer and block actions for each listing", async () => {
+  const events = [];
+  const listingId = "b2000000-0000-4000-8000-000000000001";
+  const { list, controller } = setupMarketplace(
+    [{ id: listingId, title: "زمین", category: "real-estate" }],
+    null,
+    {
+      onOffer: value => events.push(["offer", value]),
+      onBlock: value => events.push(["block", value]),
+    },
+  );
+  await controller.load();
+  const card = list.children[0];
+  const block = card.children.find(node => node.dataset.blockListing);
+  const offer = card.children.find(node => node.dataset.offerListing);
+  assert.ok(block);
+  assert.ok(offer);
+  block.emit("click");
+  offer.emit("click");
+  assert.deepEqual(events, [
+    ["block", { listingId }],
+    ["offer", { listingId }],
+  ]);
   controller.destroy();
 });

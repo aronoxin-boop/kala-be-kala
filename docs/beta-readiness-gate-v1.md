@@ -23,7 +23,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Listing form | Validation, category attributes, media selection/preparation, local preview and optional IndexedDB draft are wired. Submit only creates a local preview; it does not persist or publish a listing. | BLOCKED |
 | Listing draft backend | Atomic draft RPC and service exist in branch drafts/code, but the served page does not instantiate the submission workflow. | BLOCKED |
 | Listing media | Reservation/upload/finalization/delivery/deletion components and tests exist, but the live form is not connected. Live Storage bucket and Edge Function deployment are unverified. | BLOCKED |
-| Barter offers | SQL engine draft, concurrency test and client RPC adapter/unit tests exist. The adapter is not yet wired to a Trading Table UI or live Auth/database; hosted lifecycle remains unverified. | BLOCKED |
+| Barter offers | SQL engine draft, concurrency test and client RPC adapter/unit tests exist. Initial-offer composer is wired to listing cards and RLS-scoped own listings; inbox, counteroffer UI, Trading Table and hosted lifecycle remain unverified. | BLOCKED |
 | Conversations | Access/service drafts and tests exist; real Auth/RLS/Realtime integration is not verified for the target environment. | BLOCKED |
 | Reporting/moderation | Private report schema, server-controlled queue/actions, append-only audit events, reviewer-role checks, standalone review view and listing-card report form/controller exist on the development branch. The form calls the existing report service but cannot submit successfully until real Auth and the draft RPCs are deployed in staging; message-report UI awaits chat. | BLOCKED |
 | Security | Many static and disposable-PostgreSQL tests are authored. They do not prove the live Supabase project's grants, RLS, Storage, Auth or Edge Functions. | BLOCKED |
@@ -36,7 +36,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 2. **Environment split + Auth:** the development page is now hard-pinned to the beta project and rejects a URL/ref mismatch, with no production fallback. Preserve that fail-closed behavior; before a production release, move the URL/key into an explicit build-time environment configuration. Then select and configure one usable sign-in method, exact Site URL and redirect allowlist, and verify callback, session persistence, sign-out and account switching using real test accounts.
 3. **Listing persistence:** connect the served form to the atomic draft workflow. A successful submit must create an unpublished draft and show explicit saving/upload/retry states. Do not publish automatically.
 4. **Media:** deploy and verify the canonical private listing-media bucket and matching Edge Functions in staging. Test actual image/video uploads, signed delivery, deletion, quotas, refresh recovery and cross-account denial. After refresh, ask users to reselect local files that are no longer available.
-5. **Barter core:** connect a minimal offer UI to the offer RPCs; verify two-party acceptance, counteroffer, expiry, cancellation, completion, dispute and deterministic listing locks with two real accounts. Confirm the cash-difference direction and IRR units are unambiguous.
+5. **Barter core:** finish the offer inbox, counteroffer UI and Trading Table; deploy and verify the RPCs in staging. Test two-party acceptance, counteroffer, expiry, cancellation, completion, dispute and deterministic listing locks with two real accounts. Confirm cash-difference direction and IRR units.
 6. **Conversation and safety:** verify participant-only chat, message rate limits, report submission, contextual scam warnings and safe handling of links/contact details.
 7. **Moderation:** establish a controlled first-admin bootstrap, reviewer/admin separation, report queue and an auditable publication action. No client-side status change may publish a listing.
 8. **Security:** run RLS/column-grant/Storage tests with real Supabase JWTs for anon, user A, user B and a third user C. Verify draft isolation, private media, contact access, chat access and privileged RPC denial.
@@ -274,3 +274,10 @@ The SQL CI workflow deliberately compiles/tests both generations against a dispo
 - Blocking does not delete listings, offers, messages or conversation history. Existing conversations remain readable; a client-side read-only state and block-list controls are still pending.
 - The SQL draft is ordered after reports/conversations in the canonical migration manifest. It has not been applied to either hosted Supabase project.
 - Required next validation: run the PostgreSQL 17 disposable SQL workflow on this exact commit, inspect any failures, then add a dedicated concurrent block-versus-write race test. Beta remains NO-GO.
+
+
+### Initial barter composer UI — 2026-12-27
+
+- Listing cards now expose an initial barter proposal action. The composer loads only the signed-in user's active, published listings through the owner-scoped RLS policy, allows one or more items, fixes the target listing on the recipient side, and states that cash settlement is outside the platform.
+- User-blocking controls are now wired into the page: block listing owner, inspect the private block list, and unblock. The panel remains hidden until opened or used.
+- These are frontend wiring changes only. The beta Supabase project remains empty; Auth/RPCs have not been deployed and no live offer/block action can succeed yet. Inbox, counteroffer UI, full Trading Table and browser acceptance remain open. Release remains NO-GO.

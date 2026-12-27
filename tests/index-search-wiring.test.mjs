@@ -36,3 +36,13 @@ test("listing form mounts dynamic category-specific fields and retains drafts pe
   assert.match(html, /data-category-attribute/);
   assert.match(html, /getCategoryAttributes\(categorySlug\)/);
 });
+
+test("marketplace wires barter proposal composer and user blocking controls", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /createSwapOffersService/);
+  assert.match(html, /createMyListingsService/);
+  assert.match(html, /onOffer:target=>/);
+  assert.match(html, /swapOfferController\?\.open\(target\.listingId\)/);
+  assert.match(html, /createUserBlockingService/);
+  assert.match(html, /manageBlockedUsersBtn/);
+});

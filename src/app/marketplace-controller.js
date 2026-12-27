@@ -134,6 +134,7 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
     handleToggleSaved,
     onReport,
     onBlock,
+    onOffer,
   );
 
   const updateLoadMore = () => {

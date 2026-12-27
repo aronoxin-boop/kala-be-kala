@@ -68,7 +68,7 @@ export function mountUserBlockingView({ root, controller, documentRef = root?.ow
   let destroyed = false;
   function render(state) {
     if (destroyed) return;
-    root.hidden = false;
+    root.hidden = state.status === "idle";
     const fragment = documentRef.createDocumentFragment();
     fragment.append(node(documentRef, "h2", "", "کاربران مسدودشده"));
     fragment.append(node(documentRef, "p", "user-blocking-status", state.message));
