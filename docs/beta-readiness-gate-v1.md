@@ -2,7 +2,7 @@
 
 Status date: 2026-12-27  
 Target branch: `architecture/blueprint-v1`  
-Reviewed branch head: `a1819c761f02971616da38979c8014cd9544142c`  
+Reviewed code/test candidate: `a1819c761f02971616da38979c8014cd9544142c`  
 Main branch reference (not deployed): `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`  
 Production deployment: unchanged; no deployment or live Supabase mutation was performed
 
