@@ -79,6 +79,13 @@ export function createSendSmsHookHandler({ getSecret, verifyWebhook, sendSms }) 
       return json(401, { error: "invalid_webhook_signature" });
     }
 
+    // Preserve the signed Standard Webhooks event ID for a future durable
+    // deduplication/provider-idempotency layer. This alone does not deduplicate.
+    const eventId = request.headers.get("webhook-id");
+    if (typeof eventId !== "string" || !/^[\\x21-\\x7e]{1,256}$/.test(eventId)) {
+      return json(401, { error: "invalid_webhook_signature" });
+    }
+
     const phone = event?.user?.phone;
     const otp = event?.sms?.otp;
     if (!isIranianMobile(phone) || typeof otp !== "string" || !/^[0-9]{4,8}$/.test(otp)) {
@@ -90,7 +97,7 @@ export function createSendSmsHookHandler({ getSecret, verifyWebhook, sendSms }) 
     }
 
     try {
-      await sendSms({ phone, otp });
+      await sendSms({ phone, otp, eventId });
       return new Response(null, { status: 200, headers: { "cache-control": "no-store" } });
     } catch {
       return json(502, { error: "sms_delivery_failed" });
