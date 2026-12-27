@@ -62,8 +62,10 @@ function renderCards(container, ads, query, category, province, city, hasMore, s
     if (ad.description) appendText(card, "p", "", ad.description);
     if (ad.offered_item) appendText(card, "p", "", `دارای: ${ad.offered_item}`);
     if (ad.wanted_items) appendText(card, "p", "", `خواسته: ${ad.wanted_items}`);
-    if (ad.cash_difference !== null && ad.cash_difference !== undefined && ad.cash_difference !== "") {
-      appendText(card, "p", "", `مابه‌التفاوت نقدی: ${Number(ad.cash_difference).toLocaleString("fa-IR")}`);
+    if ((ad.cash_direction === "owner_pays" || ad.cash_direction === "owner_receives") &&
+        Number.isSafeInteger(ad.cash_amount_toman) && ad.cash_amount_toman > 0) {
+      const direction = ad.cash_direction === "owner_pays" ? "پرداخت" : "دریافت";
+      appendText(card, "p", "", `${direction} مابه‌التفاوت: ${ad.cash_amount_toman.toLocaleString("fa-IR")} تومان`);
     }
     const location = [ad.city, ad.province].filter(Boolean).join("، ");
     if (location) appendText(card, "p", "", `📍 ${location}`);
