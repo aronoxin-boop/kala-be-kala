@@ -65,6 +65,48 @@ test("passes a supplied CAPTCHA token to the Auth adapter", async () => {
   assert.deepEqual(calls, [["+989123456789", { captchaToken: "captcha-proof" }]]);
 });
 
+test("fails closed when CAPTCHA is required but proof is absent", async () => {
+  const calls=[];
+  const states=[];
+  const controller=createPhoneOtpController({
+    authService:{
+      async requestPhoneOtp(...args){calls.push(args);},
+      async verifyPhoneOtp(){return {user:{id:"verified-user"}};},
+    },
+    isConfigured:true,
+    captchaRequired:true,
+    onState:state=>states.push(state),
+  });
+  assert.deepEqual(await controller.requestCode("09123456789"),{
+    started:false,
+    reason:"captcha-required",
+  });
+  assert.deepEqual(await controller.requestCode("09123456789",{captchaToken:"   "}),{
+    started:false,
+    reason:"captcha-required",
+  });
+  assert.deepEqual(calls,[]);
+  assert.equal(states.at(-1).status,"captcha-required");
+});
+
+test("allows OTP request when CAPTCHA is required and proof is present", async () => {
+  const calls=[];
+  const controller=createPhoneOtpController({
+    authService:{
+      async requestPhoneOtp(...args){calls.push(args);},
+      async verifyPhoneOtp(){return {user:{id:"verified-user"}};},
+    },
+    isConfigured:true,
+    captchaRequired:true,
+    onState(){},
+  });
+  assert.deepEqual(await controller.requestCode("09123456789",{captchaToken:" proof "}),{
+    started:true,
+    status:"code-sent",
+  });
+  assert.deepEqual(calls,[["+989123456789",{captchaToken:"proof"}]]);
+});
+
 test("verifies code only for the phone that received the OTP", async () => {
   const { controller, calls, states } = setup();
   assert.deepEqual(await controller.verifyCode("123456"), { verified: false, reason: "phone-required" });
