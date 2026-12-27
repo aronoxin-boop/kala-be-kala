@@ -123,3 +123,13 @@ Abuse-control boundary remains explicit: the browser's resend cooldown is only a
 - The OTP view now accepts an injected asynchronous `getCaptchaToken` adapter, passes a non-empty proof to the controller, suppresses duplicate clicks while the challenge is loading, and fails closed with a generic message if token retrieval fails. No CAPTCHA vendor/widget is bundled or activated; the current page remains unconfigured and disabled.
 - The OTP controller now requires a non-empty CAPTCHA proof by default before it will call Supabase Auth. This is a client-side fail-closed integration guard only; a user can alter browser code, so Supabase Auth CAPTCHA verification and provider/IP/phone rate limits remain the actual enforcement boundary. Disabling the client requirement must be an explicit, reviewed configuration decision.
 - No hosted settings, CAPTCHA secrets, SMS provider credentials, deployments or real SMS sends were changed or performed. External tester invitation remains **NO-GO**.
+
+
+## Mandatory CAPTCHA gate — 2026-12-27
+
+- `createPhoneOtpController` now defaults `captchaRequired` to `true`. With a configured controller, a missing, blank or whitespace-only proof returns `captcha-required` before invoking the Auth adapter. A non-empty proof is normalized and forwarded.
+- Regression tests cover the default-required behavior, empty/missing proof rejection, and successful forwarding when a proof is supplied. The test code has been committed, but it has **not** yet been executed in a local full-repository run.
+- The served page still sets `isConfigured: false` and does not instantiate a CAPTCHA vendor widget. This is intentional: no provider or site key has been selected/configured. Even if the UI configuration is changed later, the controller will refuse to request OTP until a proof is supplied.
+- The Static quality and Media validation workflows associated with the latest OTP test commit are still queued (runs `52081388725` and `52081388707`); each job has no runner assignment or steps at inspection. No PASS/FAIL result is available.
+- This browser guard is not a security boundary by itself. Supabase Auth CAPTCHA verification and provider/project-side rate limits must be enabled and verified in the isolated beta project before any OTP configuration is enabled.
+- Current development branch head: `6920ff101f6c9831c80edec40cbb0c1957355f99`. Main remains untouched. External tester invitation remains **NO-GO**.
