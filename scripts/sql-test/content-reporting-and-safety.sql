@@ -215,6 +215,21 @@ begin
   end;
 end $$;
 
+-- A forged user_metadata role must not grant moderator access.
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+select set_config('request.jwt.claims',
+ '{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":false,"user_metadata":{"role":"admin"}}',false);
+do $forged_role_check$
+begin
+  begin
+    perform * from public.get_moderation_report_queue(20);
+    raise exception 'Editable user_metadata unexpectedly granted moderator access';
+  exception when insufficient_privilege then null;
+  end;
+end $forged_role_check$;
+reset session authorization;
+
 -- Regular authenticated users cannot read or mutate reviewer assignments or audit history.
 do $privilege_check$
 begin

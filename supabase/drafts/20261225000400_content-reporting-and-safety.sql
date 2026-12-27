@@ -380,7 +380,7 @@ begin
   perform 1
   from kala_private.ad_reviewers r
   where r.user_id=v_actor and r.is_enabled and r.role in ('reviewer','admin')
-  for key share;
+  for share;
   if not found then
     raise exception using errcode='42501',message='Moderator access required';
   end if;
