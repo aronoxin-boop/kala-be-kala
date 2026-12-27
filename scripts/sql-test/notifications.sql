@@ -11,6 +11,10 @@ insert into public.listings(
  ('99999999-9999-4999-8999-999999999992','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   (select id from public.categories where slug='vehicles'),
   'آگهی مستقل اعلان ب','خودرو','آگهی اختصاصی آزمون اعلان',
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
+ ('99999999-9999-4999-8999-999999999993','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  (select id from public.categories where slug='agriculture-industry'),
+  'آگهی مستقل اعلان ج','تجهیزات','آگهی اختصاصی آزمون اعلان',
   'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days')
 on conflict(id) do nothing;
 do $$
@@ -94,29 +98,53 @@ begin
  if n<>1 then raise exception 'B should only see B-owned notifications'; end if;
 end $$;
 select public.mark_all_my_notifications_read();
-select public.open_offer_conversation(current_setting('test.notification_offer_id')::uuid) as notification_conversation_id \gset
 
--- User B is temporarily chat-restricted by the earlier moderation suite.
--- Have A send the message so this suite tests recipient notification, not bypassing moderation.
+-- Use moderator C for the message test: A has already exercised the chat rate
+-- limit in the preceding suite, and B has an active moderation restriction.
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+select set_config('request.jwt.claims','{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":false}',false);
+select public.submit_swap_offer(
+ '99999999-9999-4999-8999-999999999991',null,
+ '[{"listing_id":"99999999-9999-4999-8999-999999999993","giver":"proposer"},
+   {"listing_id":"99999999-9999-4999-8999-999999999991","giver":"recipient"}]'::jsonb,
+ null,pg_catalog.now()+interval '2 days'
+) as message_offer_id \gset
+select set_config('test.message_offer_id', :'message_offer_id', false);
+
 reset session authorization;
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
-select public.open_offer_conversation(current_setting('test.notification_offer_id')::uuid);
-select public.send_conversation_message(:'notification_conversation_id'::uuid,'متن خصوصی نباید در اعلان کپی شود.');
-
-reset session authorization;
-set session authorization authenticated;
-select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
-select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
 do $$
 declare n integer;
 begin
  select count(*) into n from public.list_my_notifications(50)
- where offer_id=current_setting('test.notification_offer_id')::uuid and kind='new_message';
+ where offer_id=current_setting('test.message_offer_id')::uuid and kind='new_offer';
+ if n<>1 then raise exception 'New message test offer did not notify its recipient'; end if;
+end $$;
+select public.mark_all_my_notifications_read();
+
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+select set_config('request.jwt.claims','{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":false}',false);
+select public.open_offer_conversation(current_setting('test.message_offer_id')::uuid) as notification_conversation_id \gset
+select public.send_conversation_message(:'notification_conversation_id'::uuid,'متن خصوصی نباید در اعلان کپی شود.');
+
+reset session authorization;
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
+do $$
+declare n integer;
+begin
+ select count(*) into n from public.list_my_notifications(50)
+ where offer_id=current_setting('test.message_offer_id')::uuid and kind='new_message';
  if n<>1 then raise exception 'Message recipient did not receive exactly one notification'; end if;
 end $$;
-select public.mark_my_notification_read((select notification_id from public.list_my_notifications(50) where kind='new_message' limit 1));
+select public.mark_my_notification_read((select notification_id from public.list_my_notifications(50) where offer_id=current_setting('test.message_offer_id')::uuid and kind='new_message' limit 1));
 do $$
 begin
  if public.count_my_unread_notifications()<>0 then raise exception 'Mark-one-read did not clear unread count'; end if;
