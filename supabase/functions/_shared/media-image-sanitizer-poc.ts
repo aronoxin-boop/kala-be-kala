@@ -28,7 +28,7 @@ export const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 export const MAX_DECODED_PIXELS = 4_000_000;
 export const MAX_EDGE_PIXELS = 2048;
 
-const ALLOWED_INPUT_FORMATS = new Set([
+const ALLOWED_INPUT_FORMATS = new Set<MagickFormat>([
   MagickFormat.Jpeg,
   MagickFormat.Png,
   MagickFormat.WebP,
