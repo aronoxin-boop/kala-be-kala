@@ -389,6 +389,8 @@ assert.match(contentReports, /get diagnostics v_affected_rows = row_count/i, 'Mo
 assert.match(contentReports, /Reported listing could not be hidden/i, 'Missing or unavailable listings must not be recorded as successfully hidden');
 assert.match(contentReports, /Reported message could not be hidden/i, 'Missing messages must not be recorded as successfully hidden');
 assert.match(contentReports, /v_report.target_kind<>'message'[\s\S]*?Chat restriction must be between/i, 'Chat restrictions must be limited to reports on messages');
+assert.match(contentReports, /from kala_private[.]ad_reviewers r[\s\S]*?for key share/i, 'Moderation decisions must lock the reviewer role against concurrent revocation');
+assert.match(contentReportTest, /Disabled moderator unexpectedly retained queue access/i, 'SQL tests must verify disabled reviewers immediately lose access');
 assert.match(contentReportTest, /Authenticated role unexpectedly has direct reviewer-table privileges/i, 'SQL tests must prove reviewer roles cannot be self-assigned through table access');
 assert.match(contentReportTest, /Authenticated role unexpectedly has audit mutation privileges/i, 'SQL tests must prove clients cannot mutate moderation audit events');
 assert.match(contentReportTest, /Content report audit event was unexpectedly updated/i, 'SQL tests must verify append-only audit updates are blocked');

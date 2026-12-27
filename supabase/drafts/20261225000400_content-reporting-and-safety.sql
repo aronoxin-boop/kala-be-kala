@@ -375,6 +375,15 @@ begin
      or not kala_private.is_enabled_moderator() then
     raise exception using errcode='42501',message='Moderator access required';
   end if;
+  -- Hold the reviewer row for the duration of a decision so a concurrent
+  -- disable/revocation cannot race past the authorization check.
+  perform 1
+  from kala_private.ad_reviewers r
+  where r.user_id=v_actor and r.is_enabled and r.role in ('reviewer','admin')
+  for key share;
+  if not found then
+    raise exception using errcode='42501',message='Moderator access required';
+  end if;
   if p_action is null or p_action not in ('dismiss','hide_listing','hide_message','restrict_chat') then
     raise exception using errcode='22023',message='Invalid moderation action';
   end if;

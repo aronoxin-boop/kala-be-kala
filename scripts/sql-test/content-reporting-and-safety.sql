@@ -382,7 +382,24 @@ begin
   exception when raise_exception then
     if sqlerrm<>'Content report rate limit exceeded' then raise; end if;
   end;
-end $$;
+end $;
+
+-- Disabling a reviewer immediately removes queue access on the next request.
+reset session authorization;
+update kala_private.ad_reviewers set is_enabled=false
+where user_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+set session authorization authenticated;
+select set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+select set_config('request.jwt.claims',
+ '{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated","is_anonymous":false}',false);
+do $disabled_check$
+begin
+  begin
+    perform * from public.get_moderation_report_queue(20);
+    raise exception 'Disabled moderator unexpectedly retained queue access';
+  exception when insufficient_privilege then null;
+  end;
+end $disabled_check$;
 reset session authorization;
 
 select 'content reporting and safety tests passed' as result;
