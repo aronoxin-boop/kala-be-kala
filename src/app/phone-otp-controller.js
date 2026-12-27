@@ -1,6 +1,16 @@
 import { normalizeIranianMobile, normalizeIranianOtp } from "../services/iranian-phone.js";
 
 /**
+ * Supabase Auth exposes HTTP status and stable error codes on AuthApiError.
+ * Do not parse error messages: they may contain provider diagnostics or PII.
+ */
+function isAuthRateLimitError(error) {
+  return error?.status === 429
+    || error?.statusCode === 429
+    || ["over_request_rate_limit", "over_sms_send_rate_limit"].includes(error?.code);
+}
+
+/**
  * Coordinates the phone OTP UI. The configuration gate stays closed until
  * the beta SMS provider, Supabase Phone Auth and abuse controls are approved.
  * The local resend cooldown is UX-only; provider/Auth rate limits remain mandatory.
@@ -75,7 +85,11 @@ export function createPhoneOtpController({
           retryAfterMs: cooldownMs,
         });
         return Object.freeze({ started: true, status: "code-sent" });
-      } catch {
+      } catch (error) {
+        if (isAuthRateLimitError(error)) {
+          publish("rate-limited", "درخواست‌های زیادی ثبت شده است؛ کمی صبر کن و دوباره تلاش کن.");
+          return Object.freeze({ started: false, reason: "rate-limited" });
+        }
         publish("error", "ارسال کد انجام نشد؛ بعداً دوباره تلاش کن.");
         return Object.freeze({ started: false, reason: "request-failed" });
       } finally {
@@ -106,7 +120,11 @@ export function createPhoneOtpController({
         }
         publish("verified", "ورود تأیید شد.", { userId });
         return Object.freeze({ verified: true, status: "verified", userId });
-      } catch {
+      } catch (error) {
+        if (isAuthRateLimitError(error)) {
+          publish("rate-limited", "تلاش‌های زیادی انجام شده است؛ کمی صبر کن و دوباره تلاش کن.");
+          return Object.freeze({ verified: false, reason: "rate-limited" });
+        }
         publish("error", "کد تأیید معتبر نیست یا منقضی شده است.");
         return Object.freeze({ verified: false, reason: "verification-failed" });
       } finally {
