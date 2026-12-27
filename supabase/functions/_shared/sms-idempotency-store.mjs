@@ -1,5 +1,5 @@
 const VALID_CLAIM_STATUSES = new Set(["claimed", "sent", "processing", "uncertain"]);
-const EVENT_ID_PATTERN = /^[\\x21-\\x7e]{1,256}$/;
+const EVENT_ID_PATTERN = /^[\x21-\x7e]{1,256}$/;
 
 /**
  * Adapts the narrow Postgres RPC contract used by the Send SMS Hook.

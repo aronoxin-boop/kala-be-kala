@@ -41,5 +41,9 @@ test("rejects malformed event IDs before calling RPC", async () => {
   await assert.rejects(() => store.claim("bad event"), /Invalid SMS webhook event ID/);
   await assert.rejects(() => store.markSent(""), /Invalid SMS webhook event ID/);
   await assert.rejects(() => store.markUncertain(null), /Invalid SMS webhook event ID/);
-  assert.equal(calls, 0);
+  await assert.rejects(() => store.claim("evt with spaces"), /Invalid SMS webhook event ID/);
+  await assert.rejects(() => store.claim("évt_1"), /Invalid SMS webhook event ID/);
+  await assert.rejects(() => store.claim("x".repeat(257)), /Invalid SMS webhook event ID/);
+  assert.deepEqual(await store.claim("!".repeat(256)), { status: "claimed" });
+  assert.equal(calls, 1);
 });
