@@ -14,7 +14,8 @@ await initializeImageMagick(wasmBytes);
 // Strict Edge Function limits for the first beta media pipeline.
 ResourceLimits.width = 4096n;
 ResourceLimits.height = 4096n;
-ResourceLimits.listLength = 1n;
+// Bound animated/multi-frame expansion before the explicit single-frame rejection.
+ResourceLimits.listLength = 16n;
 ResourceLimits.maxProfileSize = 1_048_576n;
 ResourceLimits.memory = 96n * 1024n * 1024n;
 ResourceLimits.maxMemoryRequest = 96n * 1024n * 1024n;
