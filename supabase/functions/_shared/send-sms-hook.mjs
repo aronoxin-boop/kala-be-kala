@@ -80,6 +80,34 @@ function isIranianMobile(value) {
   return typeof value === "string" && /^\+989\d{9}$/.test(value);
 }
 
+async function readLimitedBody(request) {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new RangeError("payload_too_large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 export function createSendSmsHookHandler({ getSecret, sendSms, nowSeconds = () => Math.floor(Date.now() / 1000) }) {
   if (typeof getSecret !== "function") throw new TypeError("getSecret is required");
   return async function handleSendSmsHook(request) {
@@ -90,8 +118,13 @@ export function createSendSmsHookHandler({ getSecret, sendSms, nowSeconds = () =
       return json(413, { error: "payload_too_large" });
     }
 
-    const rawBody = await request.text();
-    if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) return json(413, { error: "payload_too_large" });
+    let rawBody;
+    try {
+      rawBody = await readLimitedBody(request);
+    } catch (error) {
+      const tooLarge = error instanceof RangeError;
+      return json(tooLarge ? 413 : 400, { error: tooLarge ? "payload_too_large" : "invalid_payload_encoding" });
+    }
 
     const secret = getSecret();
     const valid = await verifyStandardWebhook({
