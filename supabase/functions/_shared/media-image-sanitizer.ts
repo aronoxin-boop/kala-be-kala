@@ -7,7 +7,7 @@ import {
 
 const PACKAGE_SPECIFIER = "npm:@imagemagick/magick-wasm@0.0.47";
 const wasmBytes = await Deno.readFile(
-  new URL("magick.wasm", import.meta.resolve(PACKAGE_SPECIFIER)),
+  import.meta.resolve(`${PACKAGE_SPECIFIER}/magick.wasm`),
 );
 await initializeImageMagick(wasmBytes);
 
