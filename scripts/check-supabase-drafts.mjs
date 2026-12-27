@@ -400,7 +400,6 @@ assert.match(listingImageSanitizerTest, /removes a real GPS IFD/i, 'Production s
 assert.match(listingMediaFinalizeEdge, /sanitizeListingImage\(bytes\)/i, 'Listing media must be sanitized before finalization');
 assert.match(listingMediaFinalizeEdge, /video_processing_unavailable/i, 'Unprocessed video must fail closed instead of being published');
 assert.doesNotMatch(listingMediaFinalizeEdge, /inspectObjectHeader/i, 'A 16-byte header check must not be treated as media sanitization');
- then/i, 'Cash amount must be a positive, bounded integer string with a complete SQL condition');
 assert.doesNotMatch(barterOffers, /amount_minor',''\) !~ '\^\[1-9\]\[0-9\]\{0,17\}[^$]/i, 'Cash amount validation must not contain a truncated regular expression');
 assert.match(barterOffers, /swap_offer_acceptances[\s\S]*?primary key \(version_id, user_id\)/i, 'Acceptance must be unique per party and version');
 assert.match(barterOffers, /insert into kala_private[.]swap_offer_listing_locks/i, 'Final acceptance must reserve all listings atomically');
