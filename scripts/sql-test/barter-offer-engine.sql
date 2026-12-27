@@ -79,7 +79,7 @@ begin
     raise exception 'Cash terms without an amount were unexpectedly accepted';
   exception when sqlstate '22023' then null;
   end;
-end $;
+end $$;
 
 -- A creates a two-sided offer with explicit cash direction.
 select public.submit_swap_offer(
