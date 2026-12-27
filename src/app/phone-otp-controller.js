@@ -92,9 +92,8 @@ export function createPhoneOtpController({
       try {
         const result = await authService.verifyPhoneOtp(phone, otp);
         const userId = result?.user?.id ?? result?.session?.user?.id ?? null;
-        if (!userId) {
-          publish("verification-pending", "کد پذیرفته شد؛ در حال تأیید نشست کاربری…", { phone });
-          return Object.freeze({ verified: true, status: "verification-pending" });
+        if (typeof userId !== "string" || !userId.trim()) {
+          throw new Error("Verified Auth user is required before reporting success.");
         }
         publish("verified", "ورود تأیید شد.", { userId });
         return Object.freeze({ verified: true, status: "verified", userId });
