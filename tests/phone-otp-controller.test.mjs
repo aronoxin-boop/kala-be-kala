@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createPhoneOtpController } from "../src/app/phone-otp-controller.js";
+
+function setup({ isConfigured = true, requestError = null, verifyError = null } = {}) {
+  const calls = [];
+  const states = [];
+  let clock = 1_000;
+  const controller = createPhoneOtpController({
+    authService: {
+      async requestPhoneOtp(phone) {
+        calls.push(["request", phone]);
+        if (requestError) throw requestError;
+      },
+      async verifyPhoneOtp(phone, token) {
+        calls.push(["verify", phone, token]);
+        if (verifyError) throw verifyError;
+        return { user: { id: "verified-user" } };
+      },
+    },
+    isConfigured,
+    onState: state => states.push(state),
+    cooldownMs: 60_000,
+    now: () => clock,
+  });
+  return { controller, calls, states, advance: ms => { clock += ms; } };
+}
+
+test("keeps all OTP calls disabled until explicitly configured", async () => {
+  const { controller, calls, states } = setup({ isConfigured: false });
+  assert.equal(controller.getState().status, "unconfigured");
+  assert.deepEqual(await controller.requestCode("09123456789"), { started: false, reason: "not-configured" });
+  assert.deepEqual(await controller.verifyCode("123456"), { verified: false, reason: "not-configured" });
+  assert.deepEqual(calls, []);
+  assert.equal(states.at(-1).status, "unconfigured");
+});
+
+test("validates number, requests OTP and enforces a resend cooldown", async () => {
+  const { controller, calls, states, advance } = setup();
+  assert.deepEqual(await controller.requestCode("02112345678"), { started: false, reason: "invalid-phone" });
+  assert.deepEqual(await controller.requestCode("۰۹۱۲۳۴۵۶۷۸۹"), { started: true, status: "code-sent" });
+  assert.deepEqual(calls, [["request", "+989123456789"]]);
+  const blocked = await controller.requestCode("09123456789");
+  assert.deepEqual(blocked, { started: false, reason: "cooldown", retryAfterMs: 60_000 });
+  advance(60_000);
+  assert.deepEqual(await controller.requestCode("09123456789"), { started: true, status: "code-sent" });
+  assert.equal(states.at(-1).status, "code-sent");
+});
+
+test("verifies code only for the phone that received the OTP", async () => {
+  const { controller, calls, states } = setup();
+  assert.deepEqual(await controller.verifyCode("123456"), { verified: false, reason: "phone-required" });
+  await controller.requestCode("09123456789");
+  assert.deepEqual(await controller.verifyCode("12345"), { verified: false, reason: "invalid-code" });
+  assert.deepEqual(await controller.verifyCode("123456"), {
+    verified: true,
+    status: "verified",
+    userId: "verified-user",
+  });
+  assert.deepEqual(calls.at(-1), ["verify", "+989123456789", "123456"]);
+  assert.equal(states.at(-1).status, "verified");
+});
+
+test("hides provider errors from UI state", async () => {
+  const { controller, states } = setup({ requestError: new Error("private provider details") });
+  assert.deepEqual(await controller.requestCode("09123456789"), { started: false, reason: "request-failed" });
+  assert.equal(states.at(-1).status, "error");
+  assert.equal(JSON.stringify(states).includes("private provider details"), false);
+});
+
+test("does not publish state after disposal", async () => {
+  const { controller, states } = setup();
+  controller.dispose();
+  const count = states.length;
+  assert.deepEqual(await controller.requestCode("09123456789"), { started: false, reason: "busy-or-disposed" });
+  assert.equal(states.length, count);
+});
