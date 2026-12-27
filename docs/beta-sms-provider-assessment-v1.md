@@ -151,3 +151,10 @@ Sources reviewed:
 - Kavenegar plan/pricing page: https://kavenegar.com/pricing.html
 - Kavenegar public status: https://status.kavenegar.com/
 - Melipayamak official SendOtp API page: https://www.melipayamak.com/api/sendotp/
+
+## Signed event ID propagation — 2026-12-27
+
+- The signed hook handler now validates the Standard Webhooks `webhook-id` header after signature verification and forwards it to the injected provider adapter as `eventId` alongside the destination and OTP.
+- This gives a future adapter a stable idempotency input, but it does **not** itself deduplicate webhook retries. A durable shared deduplication claim or a provider-supported idempotency contract is still required before enabling the hosted hook.
+- Added focused Node tests for malformed event IDs and event ID propagation. The tests are committed but have not yet been executed locally; CI runner allocation remains unresolved.
+- No provider adapter, database deduplication store, hosted hook, secret, or live project setting was added.
