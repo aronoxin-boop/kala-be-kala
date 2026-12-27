@@ -9,6 +9,7 @@ function assertTarget(value, name) {
 
 export function mountPhoneOtpView({
   phoneInput, otpInput, requestButton, verifyButton, status, controller,
+  getCaptchaToken,
 }) {
   for (const [value, name] of [
     [phoneInput, "phoneInput"], [otpInput, "otpInput"],
@@ -18,6 +19,9 @@ export function mountPhoneOtpView({
   if (!controller || typeof controller.getState !== "function"
     || typeof controller.requestCode !== "function" || typeof controller.verifyCode !== "function") {
     throw new TypeError("A valid phone OTP controller is required.");
+  }
+  if (getCaptchaToken !== undefined && typeof getCaptchaToken !== "function") {
+    throw new TypeError("getCaptchaToken must be a function when provided.");
   }
 
   let disposed = false;
@@ -35,8 +39,18 @@ export function mountPhoneOtpView({
     requestButton.setAttribute?.("aria-busy", String(state.status === "sending"));
     verifyButton.setAttribute?.("aria-busy", String(state.status === "verifying"));
   };
-  const handleRequest = () => {
-    if (!disposed && !requestButton.disabled) void controller.requestCode(phoneInput.value);
+  const handleRequest = async () => {
+    if (disposed || requestButton.disabled) return;
+    try {
+      const captchaToken = getCaptchaToken ? await getCaptchaToken() : null;
+      if (disposed) return;
+      const requestOptions = typeof captchaToken === "string" && captchaToken.trim()
+        ? { captchaToken: captchaToken.trim() }
+        : undefined;
+      await controller.requestCode(phoneInput.value, requestOptions);
+    } catch {
+      if (!disposed) status.textContent = "تأیید ضدربات انجام نشد؛ دوباره تلاش کن.";
+    }
   };
   const handleVerify = () => {
     if (!disposed && !verifyButton.disabled) void controller.verifyCode(otpInput.value);
