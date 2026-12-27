@@ -3,6 +3,7 @@ import { normalizeIranianMobile, normalizeIranianOtp } from "../services/iranian
 /**
  * Coordinates the phone OTP UI. The configuration gate stays closed until
  * the beta SMS provider, Supabase Phone Auth and abuse controls are approved.
+ * The local resend cooldown is UX-only; provider/Auth rate limits remain mandatory.
  */
 export function createPhoneOtpController({
   authService,
