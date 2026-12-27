@@ -78,6 +78,29 @@ test("requests a CAPTCHA proof from the injected adapter and forwards it", async
   view.destroy();
 });
 
+test("prevents duplicate clicks while CAPTCHA proof is loading", async () => {
+  let resolveToken;
+  let captchaCalls=0;
+  let requests=0;
+  const {phoneInput,requestButton,view}=setup({
+    getState:()=>({status:"unconfigured",message:"disabled"}),
+    async requestCode(){requests++;},
+    async verifyCode(){},
+  }, () => {
+    captchaCalls++;
+    return new Promise(resolve => { resolveToken=resolve; });
+  });
+  view.update({status:"phone-entry",message:"شماره را وارد کن"});
+  phoneInput.value="09123456789";
+  const first=requestButton.click();
+  await requestButton.click();
+  assert.equal(captchaCalls,1);
+  resolveToken("proof");
+  await first;
+  assert.equal(requests,1);
+  view.destroy();
+});
+
 test("does not call Auth when CAPTCHA token retrieval fails", async () => {
   let requests=0;
   const {phoneInput,requestButton,status,view}=setup({
