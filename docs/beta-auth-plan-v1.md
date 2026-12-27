@@ -82,3 +82,22 @@ Google OAuth is not the selected primary sign-in method for this product. Existi
 ## Go / no-go
 
 Auth remains **NO-GO** until +98 OTP delivery and cost are verified, provider configuration is approved, staging-only URLs and controls are configured, and real multi-account tests pass. No provider settings or credentials are changed by this plan.
+
+## Phone OTP code scaffold (2026-12-27)
+
+Implemented on the development branch only:
+- `src/services/iranian-phone.js`: strict normalization of Iranian mobile numbers to E.164; accepts local 09, +989, 989 and 00989 forms, including Persian and Arabic numerals. Foreign numbers, landlines, malformed lengths and ambiguous input are rejected. Six-digit OTP input can also be normalized from Persian/Arabic numerals.
+- `src/services/auth.js`: adds Supabase `signInWithOtp` and `verifyOtp` adapters. The verification path immediately calls `auth.getUser()` and requires a verified user ID before returning success. Existing Google adapter remains but is not the selected primary sign-in method.
+- `src/app/phone-otp-controller.js`: manages phone entry, code request, verification, generic errors, duplicate-call prevention and a resend cooldown. The controller's `isConfigured` gate defaults to false. The cooldown is UX-only and is not a security control; server/provider rate limits and abuse controls remain mandatory.
+- Tests: `tests/iranian-phone.test.mjs`, `tests/auth-phone-otp.test.mjs`, and `tests/phone-otp-controller.test.mjs`; existing `tests/auth-service.test.mjs` fake SDK client was updated with OTP methods.
+
+Verification:
+- 16 focused Node tests passed locally against a temporary working copy of the exact implementation and focused test cases.
+- The full repository test suite has not yet been confirmed by GitHub Actions; current Actions jobs are queued without a runner.
+- No UI is connected to the phone OTP controller yet. No phone OTP request has been sent.
+
+No-go boundary remains unchanged:
+- `isConfigured` is false by default; no real OTP request is enabled in the UI.
+- No provider has been selected or credentialed.
+- No hosted Phone Auth setting, Auth hook, secret, Edge Function deployment, redirect allowlist, SQL or RLS policy has been changed.
+- No SMS was sent and no SMS cost incurred.
