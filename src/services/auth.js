@@ -52,7 +52,10 @@ export function createAuthService(client, { redirectTo } = {}) {
       }
       const { data, error } = await auth.verifyOtp({ phone, token, type: "sms" });
       if (error) throw error;
-      return data ?? null;
+      const { data: verified, error: verificationError } = await auth.getUser();
+      if (verificationError) throw verificationError;
+      if (!verified?.user?.id) throw new Error("Auth user verification failed.");
+      return { ...(data ?? {}), user: verified.user };
     },
 
     async signInWithGoogle() {
