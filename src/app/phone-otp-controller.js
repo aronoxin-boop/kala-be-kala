@@ -8,6 +8,7 @@ import { normalizeIranianMobile, normalizeIranianOtp } from "../services/iranian
 export function createPhoneOtpController({
   authService,
   isConfigured = false,
+  captchaRequired = false,
   onState,
   cooldownMs = 60_000,
   now = () => Date.now(),
@@ -15,6 +16,7 @@ export function createPhoneOtpController({
   if (!authService || typeof authService.requestPhoneOtp !== "function"
     || typeof authService.verifyPhoneOtp !== "function"
     || typeof onState !== "function" || typeof isConfigured !== "boolean"
+    || typeof captchaRequired !== "boolean"
     || !Number.isFinite(cooldownMs) || cooldownMs < 1 || typeof now !== "function") {
     throw new TypeError("Phone OTP service, configuration, clock and state callback are required.");
   }
@@ -53,6 +55,10 @@ export function createPhoneOtpController({
       if (remaining > 0) {
         publish("cooldown", "برای ارسال دوباره کد کمی صبر کن.", { retryAfterMs: remaining });
         return Object.freeze({ started: false, reason: "cooldown", retryAfterMs: remaining });
+      }
+      if (captchaRequired && !(typeof captchaToken === "string" && captchaToken.trim())) {
+        publish("captcha-required", "برای ادامه، تأیید ضدربات را کامل کن.");
+        return Object.freeze({ started: false, reason: "captcha-required" });
       }
 
       pending = true;
