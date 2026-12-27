@@ -78,7 +78,7 @@ export function sanitizeListingImage(input: Uint8Array): Uint8Array {
       image.quality = 82;
     }
 
-    const output = image.write((bytes) => bytes);
+    const output = image.write(originalFormat, (bytes) => bytes);
     if (!(output instanceof Uint8Array) || output.byteLength === 0) {
       throw new Error("image_encode_failed");
     }

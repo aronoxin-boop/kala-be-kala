@@ -73,7 +73,7 @@ export function sanitizeImage(input: Uint8Array): Uint8Array {
     image.format = MagickFormat.WebP;
     image.quality = 82;
 
-    const output = image.write((bytes) => bytes);
+    const output = image.write(MagickFormat.WebP, (bytes) => bytes);
     if (!(output instanceof Uint8Array) || output.byteLength === 0) {
       throw new Error("image_encode_failed");
     }
@@ -92,6 +92,6 @@ export function createMetadataFixture(): Uint8Array {
     image.quality = 90;
     image.comment = "private-location-fixture";
     image.setProfile("exif", new Uint8Array([0x45, 0x78, 0x69, 0x66, 0, 0, 1, 2]));
-    return image.write((bytes) => bytes);
+    return image.write(MagickFormat.Jpeg, (bytes) => bytes);
   });
 }

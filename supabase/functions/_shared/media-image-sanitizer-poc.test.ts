@@ -129,7 +129,7 @@ Deno.test("decodes, normalizes and re-encodes a valid image", () => {
     (image) => {
       image.format = MagickFormat.Jpeg;
       image.quality = 90;
-      return image.write((bytes) => bytes);
+      return image.write(MagickFormat.Jpeg, (bytes) => bytes);
     },
   );
   const output = sanitizeImage(fixture);
@@ -152,7 +152,7 @@ Deno.test("applies EXIF orientation before writing normalized pixels", () => {
       image.format = MagickFormat.Jpeg;
       image.quality = 90;
       image.orientation = Orientation.RightTop;
-      return image.write((bytes) => bytes);
+      return image.write(MagickFormat.Jpeg, (bytes) => bytes);
     },
   );
 
@@ -182,7 +182,7 @@ Deno.test("removes a real GPS IFD and free-form image metadata", () => {
       image.format = MagickFormat.Jpeg;
       image.quality = 90;
       image.comment = "private-location-fixture";
-      return image.write((bytes) => bytes);
+      return image.write(MagickFormat.Jpeg, (bytes) => bytes);
     },
   );
   const fixture = injectGpsExif(baseJpeg);
