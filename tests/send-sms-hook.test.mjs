@@ -10,8 +10,7 @@ function sign(body, timestamp = now, id = "test-event") {
   return createHmac("sha256", secret).update(`${id}.${timestamp}.${body}`).digest("base64");
 }
 
-function request(body, timestamp = now, signature = sign(body, timestamp)) {
-  const id = "test-event";
+function request(body, timestamp = now, signature = sign(body, timestamp), id = "test-event") {
   return new Request("https://beta.invalid/hook", {
     method: "POST",
     headers: {
@@ -69,7 +68,7 @@ test("passes only verified payload to injected provider", async () => {
   const body = JSON.stringify({ user: { phone: "+989123456789" }, sms: { otp: "123456" } });
   const response = await makeHandler(async (message) => sent.push(message))(request(body));
   assert.equal(response.status, 200);
-  assert.deepEqual(sent, [{ phone: "+989123456789", otp: "123456" }]);
+  assert.deepEqual(sent, [{ phone: "+989123456789", otp: "123456", eventId: "test-event" }]);
 });
 
 test("rejects non-Iranian numbers and masks provider errors", async () => {
@@ -79,4 +78,24 @@ test("rejects non-Iranian numbers and masks provider errors", async () => {
   const failed = await makeHandler(async () => { throw new Error("private provider details"); })(request(body));
   assert.equal(failed.status, 502);
   assert.deepEqual(await failed.json(), { error: "sms_delivery_failed" });
+});
+
+
+test("rejects malformed signed webhook event IDs", async () => {
+  const body = JSON.stringify({ user: { phone: "+989123456789" }, sms: { otp: "123456" } });
+  const invalidId = "bad event id";
+  const response = await makeHandler(async () => {})(request(body, now, sign(body, now, invalidId), invalidId));
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "invalid_webhook_signature" });
+});
+
+test("forwards the authenticated event ID as an idempotency input", async () => {
+  const received = [];
+  const body = JSON.stringify({ user: { phone: "+989123456789" }, sms: { otp: "123456" } });
+  const eventId = "evt_20261227_0001";
+  const response = await makeHandler(async value => received.push(value))(
+    request(body, now, sign(body, now, eventId), eventId),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(received[0].eventId, eventId);
 });
