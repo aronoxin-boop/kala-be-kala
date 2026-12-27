@@ -18,8 +18,8 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 |---|---|---|
 | Homepage and discovery | Persian RTL page, categories, province/city filters, saved-ad UI and marketplace loader exist. | Needs browser/device acceptance |
 | Account access | Supabase client is initialized with PKCE, persisted sessions and automatic refresh, but provider/redirect configuration is intentionally disabled, `redirectTo` is not supplied and sign-in button remains disabled. | BLOCKED |
-| Staging project | Separate `kala-be-kala-beta` project exists (`yugxzcfimqkoneqdxvil`, `eu-central-1`, Free plan, `ACTIVE_HEALTHY`), but currently has no public tables, migrations or Edge Functions. Auth provider configuration could not be verified with the available read-only project tools. | BLOCKED |
-| Environment separation | `index.html` still hardcodes the production project URL and publishable key. A staging build/configuration boundary is required before any browser integration test. | BLOCKED |
+| Staging project | Separate `kala-be-kala-beta` project (`yugxzcfimqkoneqdxvil`, `eu-central-1`, `ACTIVE_HEALTHY`, PostgreSQL 17) is active, but read-only inventory confirms zero public tables, migrations, Edge Functions and Storage buckets. Auth provider configuration is not exposed by the available read-only project tools. | BLOCKED |
+| Environment separation | The development page is hard-pinned to the isolated beta project `yugxzcfimqkoneqdxvil` and checks that the URL host matches the project ref; it does not fall back to production. The beta URL/key are still embedded directly rather than injected by a reusable build configuration. | PARTIAL — safe staging pin; production build separation still required |
 | Listing form | Validation, category attributes, media selection/preparation, local preview and optional IndexedDB draft are wired. Submit only creates a local preview; it does not persist or publish a listing. | BLOCKED |
 | Listing draft backend | Atomic draft RPC and service exist in branch drafts/code, but the served page does not instantiate the submission workflow. | BLOCKED |
 | Listing media | Reservation/upload/finalization/delivery/deletion components and tests exist, but the live form is not connected. Live Storage bucket and Edge Function deployment are unverified. | BLOCKED |
@@ -32,8 +32,8 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 
 ## Hard blockers before inviting testers
 
-1. **Staging environment:** a separate Free Supabase project `kala-be-kala-beta` has been identified and is healthy, but is empty (no tables, migrations or Edge Functions). Record its project URL, Auth configuration, schema revision, Storage buckets, Edge Function versions, allowed origins and backup/restore procedure. Keep all staging work isolated; do not use production for first integration tests.
-2. **Environment split + Auth:** remove the hardcoded production endpoint from the staging build path and require an explicit environment config so a missing staging config fails closed rather than falling back to production. Then select and configure one usable sign-in method, exact Site URL and redirect allowlist, and verify callback, session persistence, sign-out and account switching using real test accounts.
+1. **Staging environment:** a separate Supabase project `kala-be-kala-beta` is active and healthy, but read-only inspection confirms it is empty: no public tables, migrations, Edge Functions or Storage buckets. Record its project URL, Auth configuration, schema revision, Storage buckets, Edge Function versions, allowed origins and backup/restore procedure. Keep all staging work isolated; do not use production for first integration tests.
+2. **Environment split + Auth:** the development page is now hard-pinned to the beta project and rejects a URL/ref mismatch, with no production fallback. Preserve that fail-closed behavior; before a production release, move the URL/key into an explicit build-time environment configuration. Then select and configure one usable sign-in method, exact Site URL and redirect allowlist, and verify callback, session persistence, sign-out and account switching using real test accounts.
 3. **Listing persistence:** connect the served form to the atomic draft workflow. A successful submit must create an unpublished draft and show explicit saving/upload/retry states. Do not publish automatically.
 4. **Media:** deploy and verify the canonical private listing-media bucket and matching Edge Functions in staging. Test actual image/video uploads, signed delivery, deletion, quotas, refresh recovery and cross-account denial. After refresh, ask users to reselect local files that are no longer available.
 5. **Barter core:** connect a minimal offer UI to the offer RPCs; verify two-party acceptance, counteroffer, expiry, cancellation, completion, dispute and deterministic listing locks with two real accounts. Confirm the cash-difference direction and IRR units are unambiguous.
@@ -180,7 +180,7 @@ Abuse-control boundary remains explicit: the browser's resend cooldown is only a
 
 ## Current release blockers after CI pass
 
-- The served `index.html` still points directly to the production Supabase project. A separate staging build/environment configuration is still required; browser integration must fail closed rather than fall back to production.
+- The development branch's `index.html` is hard-pinned to the isolated beta project `yugxzcfimqkoneqdxvil` and verifies the URL host/ref; it has no production fallback. A reusable build-time environment configuration is still needed before any production release.
 - Auth provider, callback/redirect allowlist, CAPTCHA and server-side rate limits are not configured and have not been verified with real staging accounts.
 - The listing form still does not complete the live server-side draft workflow in the served page. The tested atomic RPC is a draft artifact, not proof of a connected user journey.
 - Media SQL and tests pass, but the live private bucket, Edge Function deployments and end-to-end browser upload/delivery workflow remain unverified.
@@ -190,3 +190,15 @@ Abuse-control boundary remains explicit: the browser's resend cooldown is only a
 - The main branch still points to `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`. It contains the two previously disclosed unintended commits; no revert was performed because explicit authorization is still required. No deployment was made from them.
 
 **Release decision remains NO-GO for external testers.** The CI pass closes the isolated-code and disposable-PostgreSQL test gate only. It does not close staging configuration, hosted Auth, real media upload, browser integration, moderation operations, backup/restore or owner approval.
+
+## Read-only beta project inventory — 2026-12-27
+
+Supabase project inventory was checked without applying any changes:
+
+- Project `kala-be-kala-beta`, ref `yugxzcfimqkoneqdxvil`, region `eu-central-1`, status `ACTIVE_HEALTHY`, PostgreSQL 17.12.
+- Public tables: **0**; migration history: **0**; deployed Edge Functions: **0**; Storage buckets: **0**.
+- Supabase security, performance and health checks report complete coverage with no findings at the time of inspection. An empty project with no application schema is not evidence that the planned application policies have been deployed or verified.
+- The development page is explicitly pinned to the beta project URL/ref and validates the hostname against that ref. No production URL fallback is present in the current development branch.
+- The browser currently embeds the beta publishable key directly. This is a publishable client key, not a service-role secret; nevertheless, a reusable build-time environment configuration is still required before producing separate staging and production artifacts.
+- No SQL, migrations, Auth settings, Storage buckets, Edge Functions, secrets, provider credentials or deployments were changed during this inventory.
+
