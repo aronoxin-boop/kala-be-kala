@@ -102,3 +102,52 @@ Important boundary:
 - No secrets or provider credentials have been created.
 - No SMS was sent and no paid provider was activated.
 - Do not treat the scaffold as production-ready until the Deno tests and CI complete and the provider integration is reviewed.
+
+## Official API re-check and revised shortlist (2026-12-27)
+
+This review updates the earlier candidate ordering. It does not select or activate a provider.
+
+### 1) Kavenegar — strongest technical fit for first controlled PoC
+
+Official documentation confirms:
+- `verify/lookup` is designed for verification/OTP messages, uses a pre-approved template, and accepts a string `token` (therefore leading-zero OTP values can be preserved).
+- The recipient parameter accepts domestic `09...`, `0098...` and `+98...` formats. The documentation says the verification service supports 148 countries and chooses a suitable sender prefix.
+- The OTP endpoint does not require the application to pass a sender number.
+- OTP/verification service is only enabled on Advanced and Super Advanced plans. The currently published annual plan fees are 600,000 toman and 1,200,000 toman respectively; a one-week advanced trial and 50,000 rial credit are advertised. These are service-plan fees, not the per-message price.
+- The public status page currently reports the API as operational; this is a point-in-time status, not an SLA.
+
+Technical implication: Kavenegar is now the leading candidate for a Supabase Send SMS Hook adapter because the Auth-generated OTP can be passed as a string token to its OTP lookup endpoint without changing the Auth verification authority.
+
+Still required before selection:
+- Written confirmation of current per-OTP charge, applicable operator routes, any template approval and account prerequisites.
+- Confirm the exact account plan needed for the beta and whether its test allowance includes OTP/verification calls.
+- Confirm delivery receipts, timeouts, IP restrictions and support for the exact Supabase hook request pattern.
+- Run a controlled test on owner-controlled SIMs across MCI, Irancell and Rightel only after explicit approval.
+
+### 2) Melipayamak — viable secondary candidate, with OTP-format caveat
+
+Official documentation currently exposes a dedicated `SendOtp` method. The page was last updated 17 Mordad 1405 and describes:
+- A fixed message body with a numeric `code` parameter typed as integer.
+- A single recipient per request.
+- API/IP restrictions, daily/volume limits, sender restrictions and a black-list response.
+- A separate REST endpoint is shown; the sample PHP code disables TLS certificate verification and must not be copied as-is.
+
+Important caveat: because the OTP is typed as an integer, leading zeroes may be lost. That needs explicit vendor confirmation or a different approved pattern method before it can safely carry Supabase-generated OTPs. The fixed template text is also less flexible than a string-token verification template.
+
+### 3) Faraz SMS — keep on shortlist, but not first for this hook
+
+Earlier research found pattern-send capabilities and examples, but this re-check did not find equally clear, current official evidence for passing a Supabase-generated OTP as a string token through an approved authentication template. Do not select it until the provider confirms this exact flow and +98 delivery in writing.
+
+### Cost conclusion
+
+Kavenegar's published annual Advanced plan fee is now visible, but its per-OTP cost was not verified from the accessible pricing page. Melipayamak's current SendOtp per-message price was also not established. Do not estimate total verification cost from ordinary promotional SMS tariffs: OTP plans, service-line routes, operator, and retry behavior can change the unit economics.
+
+### Revised recommendation
+
+Kavenegar is the first provider to request a written quote and technical confirmation from; Melipayamak is the backup pending the leading-zero issue. This is a technical shortlist only—not authorization to create an account, buy a plan, load credit, add secrets, or send a live SMS.
+
+Sources reviewed:
+- Kavenegar REST API and Lookup verification: https://kavenegar.com/rest.html
+- Kavenegar plan/pricing page: https://kavenegar.com/pricing.html
+- Kavenegar public status: https://status.kavenegar.com/
+- Melipayamak official SendOtp API page: https://www.melipayamak.com/api/sendotp/
