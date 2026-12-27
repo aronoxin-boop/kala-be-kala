@@ -1,27 +1,33 @@
 \set ON_ERROR_STOP on
--- Disposable PostgreSQL integration test after canonical listing, offer,
--- conversation and content-reporting drafts.
+-- Isolated disposable PostgreSQL integration test. Unique users and listings
+-- prevent state from earlier SQL suites from affecting this scenario.
+
 insert into auth.users(id) values (gen_random_uuid()) returning id as user_a \gset
 insert into auth.users(id) values (gen_random_uuid()) returning id as user_b \gset
-insert into public.profiles(id,display_name) values (current_setting('test.user_a')::uuid,'کاربر الف'),(current_setting('test.user_b')::uuid,'کاربر ب');
+insert into public.profiles(id,display_name) values (:'user_a'::uuid,'کاربر الف'),(:'user_b'::uuid,'کاربر ب');
 select set_config('test.user_a', :'user_a', false);
 select set_config('test.user_b', :'user_b', false);
+
 insert into public.listings(id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at)
-values (gen_random_uuid(),current_setting('test.user_a')::uuid,(select id from public.categories where slug='vehicles'),'خودرو الف','خودرو','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
+values (gen_random_uuid(),:'user_a'::uuid,(select id from public.categories where slug='vehicles'),'خودرو الف','خودرو','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
 returning id as listing_a \gset
 insert into public.listings(id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at)
-values (gen_random_uuid(),current_setting('test.user_b')::uuid,(select id from public.categories where slug='real-estate'),'زمین ب','زمین','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
+values (gen_random_uuid(),:'user_b'::uuid,(select id from public.categories where slug='real-estate'),'زمین ب','زمین','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
 returning id as listing_b \gset
 insert into public.listings(id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at)
-values (gen_random_uuid(),current_setting('test.user_a')::uuid,(select id from public.categories where slug='digital'),'موبایل الف','موبایل','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
+values (gen_random_uuid(),:'user_a'::uuid,(select id from public.categories where slug='digital'),'موبایل الف','موبایل','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
 returning id as listing_c \gset
 insert into public.listings(id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at)
-values (gen_random_uuid(),current_setting('test.user_b')::uuid,(select id from public.categories where slug='home-appliances'),'یخچال ب','یخچال','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
+values (gen_random_uuid(),:'user_b'::uuid,(select id from public.categories where slug='home-appliances'),'یخچال ب','یخچال','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
 returning id as listing_d \gset
+select set_config('test.listing_a', :'listing_a', false);
+select set_config('test.listing_b', :'listing_b', false);
+select set_config('test.listing_c', :'listing_c', false);
+select set_config('test.listing_d', :'listing_d', false);
 
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub', :'user_a', false);
-select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'user_a','role','authenticated','is_anonymous',false)::text,false);
 select public.submit_swap_offer(
  :'listing_b'::uuid,null,
  jsonb_build_array(jsonb_build_object('listing_id',:'listing_a'::uuid,'giver','proposer'),jsonb_build_object('listing_id',:'listing_b'::uuid,'giver','recipient')),
@@ -30,10 +36,6 @@ select public.submit_swap_offer(
 select public.open_offer_conversation(:'offer_id') as conversation_id \gset
 select set_config('test.conversation_id', :'conversation_id', false);
 select set_config('test.offer_id', :'offer_id', false);
-select set_config('test.listing_a', :'listing_a', false);
-select set_config('test.listing_b', :'listing_b', false);
-select set_config('test.listing_c', :'listing_c', false);
-select set_config('test.listing_d', :'listing_d', false);
 select public.block_user(:'user_b'::uuid);
 select public.block_user(:'user_b'::uuid);
 do $$
@@ -50,8 +52,8 @@ end $$;
 reset session authorization;
 
 set session authorization authenticated;
-select set_config('request.jwt.claim.sub',current_setting('test.user_b')::uuid,false);
-select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","is_anonymous":false}',false);
+select set_config('request.jwt.claim.sub', :'user_b', false);
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'user_b','role','authenticated','is_anonymous',false)::text,false);
 do $$
 begin
  if (select count(*) from public.list_my_blocked_users())<>0 then
@@ -85,7 +87,7 @@ reset session authorization;
 
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub', :'user_a', false);
-select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'user_a','role','authenticated','is_anonymous',false)::text,false);
 select public.unblock_user(:'user_b'::uuid);
 do $$
 begin
