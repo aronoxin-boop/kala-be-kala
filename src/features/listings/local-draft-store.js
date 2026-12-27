@@ -354,6 +354,10 @@ export function createLocalDraftStore(options = {}) {
             return result;
           });
           if (migratedRecord) record = migratedRecord;
+          // Re-read the destination after migration commits. Another tab may
+          // have saved or cleared the device draft while the legacy lookup ran.
+          // The committed destination is authoritative over the earlier read.
+          record = await transact(indexedDBRef, "readonly", store => store.get(key));
         }
         if (!record) return null;
         const restored = restoreLocalDraftRecord(record, { now: now(), FileConstructor });
