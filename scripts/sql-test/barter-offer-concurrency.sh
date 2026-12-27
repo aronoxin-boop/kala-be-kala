@@ -46,7 +46,7 @@ OFFER_IDS=$("${DB[@]}" -qAt <<SQL
 \set QUIET 1
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','$A_USER',false) as jwt \gset
-select set_config('request.jwt.claims','{"sub":"$A_USER","role":"authenticated","is_anonymous":false}',false);
+select set_config('request.jwt.claims','{"sub":"$A_USER","role":"authenticated","is_anonymous":false}',false) as jwt_claims \gset
 select public.submit_swap_offer(
  '$TARGET',null,
  '[{"listing_id":"$ASSET_ONE","giver":"proposer"},{"listing_id":"$TARGET","giver":"recipient"}]'::jsonb,
