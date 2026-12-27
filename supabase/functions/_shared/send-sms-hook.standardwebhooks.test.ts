@@ -15,7 +15,7 @@ Deno.test("Standard Webhooks verifies the signed raw body", async () => {
     "webhook-id": id,
     "webhook-timestamp": timestamp,
     "webhook-signature": "v1," + encoded,
-  });
+  }) as { user: { phone: string } };
   assertEquals(event.user.phone, "+989123456789");
 });
 
