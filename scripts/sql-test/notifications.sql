@@ -1,5 +1,18 @@
 \set ON_ERROR_STOP on
 -- Run after swap offers, conversations, and user-blocking drafts plus their test fixtures.
+insert into public.listings(
+ id,owner_id,category_id,title,offered_item,description,
+ province_name,city_name,status,published_at,expires_at
+) values
+ ('99999999-9999-4999-8999-999999999991','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  (select id from public.categories where slug='digital'),
+  'آگهی مستقل اعلان الف','موبایل','آگهی اختصاصی آزمون اعلان',
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days'),
+ ('99999999-9999-4999-8999-999999999992','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  (select id from public.categories where slug='vehicles'),
+  'آگهی مستقل اعلان ب','خودرو','آگهی اختصاصی آزمون اعلان',
+  'خوزستان','اهواز','active',pg_catalog.now(),pg_catalog.now()+interval '3 days')
+on conflict(id) do nothing;
 do $$
 begin
   if has_function_privilege('anon','public.list_my_notifications(integer)','EXECUTE')
@@ -19,9 +32,9 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
- '55555555-5555-4555-8555-555555555555',null,
- '[{"listing_id":"44444444-4444-4444-8444-444444444444","giver":"proposer"},
-   {"listing_id":"55555555-5555-4555-8555-555555555555","giver":"recipient"}]'::jsonb,
+ '99999999-9999-4999-8999-999999999992',null,
+ '[{"listing_id":"99999999-9999-4999-8999-999999999991","giver":"proposer"},
+   {"listing_id":"99999999-9999-4999-8999-999999999992","giver":"recipient"}]'::jsonb,
  null,pg_catalog.now()+interval '2 days'
 ) as notification_offer_id \gset
 select set_config('test.notification_offer_id', :'notification_offer_id', false);
@@ -48,8 +61,8 @@ end $$;
 
 select public.submit_swap_offer(
  null,current_setting('test.notification_offer_id')::uuid,
- '[{"listing_id":"44444444-4444-4444-8444-444444444444","giver":"proposer"},
-   {"listing_id":"55555555-5555-4555-8555-555555555555","giver":"recipient"}]'::jsonb,
+ '[{"listing_id":"99999999-9999-4999-8999-999999999991","giver":"proposer"},
+   {"listing_id":"99999999-9999-4999-8999-999999999992","giver":"recipient"}]'::jsonb,
  null,pg_catalog.now()+interval '1 day'
 );
 reset session authorization;
