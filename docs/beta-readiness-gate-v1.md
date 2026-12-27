@@ -2,7 +2,7 @@
 
 Status date: 2026-12-27  
 Target branch: `architecture/blueprint-v1`  
-Reviewed code/test candidate (before this documentation-only update): `50f83bd86f43ed8a76557901dcac352beb23a1a8`  
+Reviewed code/test candidate: `50f83bd86f43ed8a76557901dcac352beb23a1a8` (media); `663827f8a98f327d0effa116d20fcad88c3ec162` (static)  
 Main branch reference (not deployed): `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`  
 Production deployment: unchanged; no deployment or live Supabase mutation was performed
 
@@ -27,7 +27,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Conversations | Access/service drafts and tests exist; real Auth/RLS/Realtime integration is not verified for the target environment. | BLOCKED |
 | Reporting/moderation | Drafts and design exist; live roles, queues, admin bootstrap and real project policies are not deployed/verified. | BLOCKED |
 | Security | Many static and disposable-PostgreSQL tests are authored. They do not prove the live Supabase project's grants, RLS, Storage, Auth or Edge Functions. | BLOCKED |
-| CI | Media validation passed on code candidate `50f83bd`; static quality passed on documentation-only descendant `6036ca2` with 410/410 frontend tests. PostgreSQL 17 disposable SQL workflow last passed on `a1819c7`; no SQL drafts changed since. | PASS for isolated CI only; live-project verification still BLOCKED |
+| CI | Media validation passed on `50f83bd`; static quality passed on `663827f` with 410/410 frontend tests. PostgreSQL 17 disposable SQL workflow last passed on `a1819c7`; no SQL drafts changed since. | PASS for isolated CI only; live-project verification still BLOCKED |
 | Production isolation | No live Supabase migrations/settings or main-branch deployment were changed during this review. | PRESERVED |
 
 ## Hard blockers before inviting testers
@@ -233,3 +233,16 @@ A migration review confirmed that the repository still contains two separate lis
 **Do not treat every file under `supabase/drafts/` as one ordered beta migration.** In particular, `20261222000400_harden_ads_and_add_ad_media.sql` and the following legacy `ad_media` drafts target the numeric `ads` model, not the canonical UUID `listings` model. They are retained for legacy compatibility/regression coverage and must not be applied to the empty beta project as part of the canonical rollout.
 
 The SQL CI workflow deliberately compiles/tests both generations against a disposable fixture. That proves the drafts compile and their isolated tests pass; it does **not** mean both schemas should be installed in staging. Before any hosted beta migration, prepare a reviewed, ordered canonical-only migration manifest, check every dependency and grant, and run it against a disposable Supabase-compatible environment. No live migration was run as part of this review.
+
+
+## Migration manifest and current CI correction — 2026-12-27
+
+- Canonical-only dependency order is now documented in [`docs/canonical-beta-migration-manifest-v1.md`](canonical-beta-migration-manifest-v1.md). It separates the UUID `listings` / `listing_media` model from legacy numeric `ads` / `ad_media` drafts.
+- The legacy grant-hardening file `20261222000100_harden_existing_table_grants.sql` is specifically scoped to `ads` and `ad_contacts`; it is not a general hardening prerequisite for the canonical schema.
+- The narrow future-object default ACL draft is a separate optional decision and does not remove PostgreSQL's global default PUBLIC EXECUTE on new functions. Each exposed function still needs explicit execute revocation and intended-role grants.
+- Static quality workflow [52108405830](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52108405830) completed successfully on `663827f8a98f327d0effa116d20fcad88c3ec162`.
+- Media validation workflow [52108180026](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52108180026) completed successfully on `50f83bd86f43ed8a76557901dcac352beb23a1a8`.
+- Disposable PostgreSQL 17 SQL workflow [52094772680](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52094772680) last passed on `a1819c761f02971616da38979c8014cd9544142c`. No SQL draft changed in the later commits, but the latest exact branch head has not yet had a new SQL workflow run.
+- Branch `main` remains `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`; no main-branch change, deployment, hosted migration or beta project setting was made.
+
+**Decision remains NO-GO for hosted migrations and tester invitations.** The new manifest resolves the proposed canonical sequence only. It is not approval to execute it.
