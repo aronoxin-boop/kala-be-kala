@@ -19,6 +19,7 @@ export function createModerationConsoleController({ moderationService, onState =
   let status = "idle";
   let activeReportId = null;
   let disposed = false;
+  const listeners = new Set();
 
   function snapshot() {
     return Object.freeze({
@@ -33,11 +34,23 @@ export function createModerationConsoleController({ moderationService, onState =
   function publish(nextStatus, nextActiveReportId = null) {
     status = nextStatus;
     activeReportId = nextActiveReportId;
-    if (!disposed) onState(snapshot());
+    if (!disposed) {
+      const state = snapshot();
+      onState(state);
+      for (const listener of listeners) listener(state);
+    }
   }
 
   return Object.freeze({
     getState: snapshot,
+
+    subscribe(listener) {
+      if (disposed || typeof listener !== "function") {
+        throw new TypeError("A live controller and listener are required.");
+      }
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
 
     async load({ limit = 50 } = {}) {
       if (disposed || status === "loading" || status === "resolving") return false;
@@ -79,6 +92,7 @@ export function createModerationConsoleController({ moderationService, onState =
       reports = [];
       status = "idle";
       activeReportId = null;
+      listeners.clear();
     },
   });
 }
