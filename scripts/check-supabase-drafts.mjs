@@ -367,6 +367,17 @@ assert.match(contentReports, /unwanted_sexual_message/i, 'Report reasons must in
 assert.match(contentReports, /minor_safety/i, 'Report reasons must include urgent minor-safety escalation');
 assert.match(contentReports, /message_body.*m[.]body/i, 'Reported message context must be preserved for authorized review');
 assert.match(contentReports, /pg_advisory_xact_lock/i, 'Report rate limits must be serialized per reporter');
+const submitReportRoutine = contentReports.slice(
+  contentReports.indexOf('create or replace function kala_private.submit_content_report'),
+  contentReports.indexOf('$function$;', contentReports.indexOf('create or replace function kala_private.submit_content_report')) + 11
+);
+const reportLockIndex = submitReportRoutine.indexOf('pg_advisory_xact_lock');
+const duplicateRecheckIndex = submitReportRoutine.indexOf('select r.id into v_existing', reportLockIndex);
+const reportQuotaIndex = submitReportRoutine.indexOf('select count(*) into v_hour_count');
+assert.ok(
+  reportLockIndex >= 0 && duplicateRecheckIndex > reportLockIndex && reportQuotaIndex > duplicateRecheckIndex,
+  'Concurrent duplicate report submissions must be rechecked under the reporter lock before consuming quota'
+);
 assert.match(contentReports, /v_hour_count>=5 or v_day_count>=15/i, 'Report submission must have hourly and daily limits');
 assert.match(contentReports, /create or replace function kala_private[.]get_moderation_report_queue/i, 'Moderators need a controlled report queue');
 assert.match(contentReports, /create or replace function kala_private[.]resolve_content_report/i, 'Moderator actions must be server controlled');

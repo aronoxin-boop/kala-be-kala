@@ -211,6 +211,18 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended(v_reporter::text,73)
   );
+
+  -- Recheck after acquiring the per-reporter lock. Two concurrent retries can
+  -- both miss the earlier fast-path lookup; only one should create/count a report.
+  select r.id into v_existing
+  from kala_private.content_reports r
+  where r.reporter_id=v_reporter and r.target_kind=p_target_kind
+    and r.target_id=p_target_id and r.status in ('pending','under_review')
+  limit 1;
+  if v_existing is not null then
+    return v_existing;
+  end if;
+
   select count(*) into v_hour_count
   from kala_private.content_reports r
   where r.reporter_id=v_reporter and r.created_at>pg_catalog.now()-interval '1 hour';
