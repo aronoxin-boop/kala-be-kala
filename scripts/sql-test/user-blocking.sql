@@ -24,13 +24,17 @@ set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
- :'listing_b'::uuid,null,
- jsonb_build_array(jsonb_build_object('listing_id',:'listing_a'::uuid,'giver','proposer'),jsonb_build_object('listing_id',:'listing_b'::uuid,'giver','recipient')),
+ current_setting('test.listing_b')::uuid,null,
+ jsonb_build_array(jsonb_build_object('listing_id',current_setting('test.listing_a')::uuid,'giver','proposer'),jsonb_build_object('listing_id',current_setting('test.listing_b')::uuid,'giver','recipient')),
  null,pg_catalog.now()+interval '2 days'
 ) as offer_id \gset
 select public.open_offer_conversation(:'offer_id') as conversation_id \gset
 select set_config('test.conversation_id', :'conversation_id', false);
 select set_config('test.offer_id', :'offer_id', false);
+select set_config('test.listing_a', :'listing_a', false);
+select set_config('test.listing_b', :'listing_b', false);
+select set_config('test.listing_c', :'listing_c', false);
+select set_config('test.listing_d', :'listing_d', false);
 select public.block_user('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 select public.block_user('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 do $$
@@ -62,7 +66,7 @@ begin
  begin
    perform public.submit_swap_offer(
     null,current_setting('test.offer_id')::uuid,
-    jsonb_build_array(jsonb_build_object('listing_id',:'listing_a'::uuid,'giver','proposer'),jsonb_build_object('listing_id',:'listing_b'::uuid,'giver','recipient')),
+    jsonb_build_array(jsonb_build_object('listing_id',current_setting('test.listing_a')::uuid,'giver','proposer'),jsonb_build_object('listing_id',current_setting('test.listing_b')::uuid,'giver','recipient')),
     null,pg_catalog.now()+interval '2 days'
    );
    raise exception 'Counteroffer after block was unexpectedly accepted';
@@ -70,8 +74,8 @@ begin
  end;
  begin
    perform public.submit_swap_offer(
-    :'listing_c'::uuid,null,
-    jsonb_build_array(jsonb_build_object('listing_id',:'listing_d'::uuid,'giver','proposer'),jsonb_build_object('listing_id',:'listing_c'::uuid,'giver','recipient')),
+    current_setting('test.listing_c')::uuid,null,
+    jsonb_build_array(jsonb_build_object('listing_id',current_setting('test.listing_d')::uuid,'giver','proposer'),jsonb_build_object('listing_id',current_setting('test.listing_c')::uuid,'giver','recipient')),
     null,pg_catalog.now()+interval '2 days'
    );
    raise exception 'New offer after block was unexpectedly accepted';
