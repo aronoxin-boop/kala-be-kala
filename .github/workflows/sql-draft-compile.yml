@@ -158,6 +158,16 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/content-reporting-and-safety.sql
+      - name: Compile private user blocking and interaction guards
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261227000100_user_blocking.sql
+      - name: Test private user blocking and blocked interaction denial
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/user-blocking.sql
       - name: Verify competing barter offers cannot reserve the same listing
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}

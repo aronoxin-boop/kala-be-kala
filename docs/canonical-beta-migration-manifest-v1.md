@@ -40,6 +40,7 @@ The following order follows the dependency graph and the current disposable SQL 
 | 11 | `supabase/drafts/20261225000100_swap_offer_engine.sql` | Versioned barter offers; requires listings and atomic listing-draft schema. |
 | 12 | `supabase/drafts/20261225000300_offer_conversations.sql` | Offer-scoped conversations/messages; requires swap offer engine. |
 | 13 | `supabase/drafts/20261225000400_content-reporting-and-safety.sql` | Reports and moderator safety actions; requires listings, swap offers and conversations. |
+| 14 | `supabase/drafts/20261227000100_user_blocking.sql` | Private unilateral blocks and server-side guards for new offers, counteroffers and messages; requires profiles, swap offers and conversations. |
 
 The ordering above is the proposed canonical sequence, not a claim that hosted integration has been validated. The SQL CI fixture compiles the canonical drafts and tests their behavior in a disposable PostgreSQL environment; it does not provision Supabase Auth, Storage, Realtime, Edge Functions or actual project roles exactly as a hosted beta does.
 
@@ -80,4 +81,4 @@ Important: the draft's schema-specific default ACL statements do not remove Post
 
 ## Current decision
 
-**NO-GO for hosted migration and tester invitations.** This manifest resolves the ordering and legacy/canonical boundary only. It does not close Auth provider configuration, listing UI persistence, live media deployment, offer/chat UI integration, moderator bootstrap, browser acceptance, or backup/restore gates. No live Supabase project or branch was modified while preparing this document.
+**NO-GO for hosted migration and tester invitations.** This manifest resolves the ordering and legacy/canonical boundary only. The user-blocking draft is included as order 14 and remains unexecuted. It does not close Auth provider configuration, listing UI persistence, live media deployment, offer/chat UI integration, moderator bootstrap, browser acceptance, or backup/restore gates. No live Supabase project or branch was modified while preparing this document.

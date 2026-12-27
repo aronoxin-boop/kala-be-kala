@@ -265,3 +265,12 @@ The SQL CI workflow deliberately compiles/tests both generations against a dispo
 - CI frontend tests and static checks passed on commit `02463c2` (run 52139331950); media validation passed on the same candidate (run 52139331988).
 - This is UI wiring only. The beta Supabase project remains empty; Auth is disabled, so real report submission is not yet possible. No migration, RPC, Storage, Auth or production change was performed.
 - Chat/message report entry point remains deferred until the chat UI exists. Beta remains NO-GO.
+
+
+## User blocking draft — 2026-12-27
+
+- Added the canonical private user-blocks SQL draft and an isolated PostgreSQL integration test. The blocker identity is derived from the verified JWT; users cannot self-block or read another account's block list.
+- Database triggers reject new offers, counteroffer version changes and message inserts in either direction for a blocked pair. Pair-level transaction advisory locks serialize block creation with those writes.
+- Blocking does not delete listings, offers, messages or conversation history. Existing conversations remain readable; a client-side read-only state and block-list controls are still pending.
+- The SQL draft is ordered after reports/conversations in the canonical migration manifest. It has not been applied to either hosted Supabase project.
+- Required next validation: run the PostgreSQL 17 disposable SQL workflow on this exact commit, inspect any failures, then add a dedicated concurrent block-versus-write race test. Beta remains NO-GO.
