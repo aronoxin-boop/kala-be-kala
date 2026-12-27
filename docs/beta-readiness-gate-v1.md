@@ -142,3 +142,11 @@ Abuse-control boundary remains explicit: the browser's resend cooldown is only a
 - Focused controller tests were added for 429, stable error codes without status, verification throttling, diagnostic suppression and unrelated errors. These tests are committed but have **not** been executed locally. GitHub Actions status must be checked on the exact candidate commit; queued/no-runner jobs are not test results.
 - This is response handling only. It does not configure or enforce project-wide SMS limits, per-IP/per-phone quotas, CAPTCHA verification or SMS-provider controls. Those remain mandatory server-side staging gates. No live Supabase setting, secret, provider account, deployment or SMS send was changed/performed.
 - External tester invitation remains **NO-GO**.
+
+## Server-side OTP abuse-control design — 2026-12-27
+
+- Added `docs/beta-otp-abuse-controls-v1.md` with the layered enforcement model, current Supabase Auth limits, proposed conservative staging targets, hook-specific boundaries and a reproducible acceptance-test plan.
+- Verified the current Auth limits documentation: project-wide SMS send ceiling defaults to 30/hour; OTP/signup/resend per-IP defaults to 30 requests per 5 minutes; verification per-IP defaults to 30 requests per 5 minutes; per-phone SMS OTP frequency defaults to one request per 60 seconds. CAPTCHA supports Cloudflare Turnstile and hCaptcha.
+- Important architecture finding: the documented Send SMS Hook payload contains `user` and `sms` but no trusted client IP. Per-IP enforcement must stay in Supabase Auth; reading arbitrary headers inside the SMS hook would not be a valid substitute.
+- The document proposes lower initial invite-only beta ceilings for owner review, but no hosted settings were changed. Provider-level quota/spend controls and durable duplicate-webhook handling remain unresolved acceptance items.
+- No provider, CAPTCHA vendor, secrets, hosted hook, Auth settings or Edge Function deployment were configured. No SQL or live Supabase changes were made. External tester invitation remains **NO-GO**.
