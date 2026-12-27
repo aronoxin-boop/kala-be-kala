@@ -41,6 +41,7 @@ export function mountPhoneOtpView({
   };
   const handleRequest = async () => {
     if (disposed || requestButton.disabled) return;
+    requestButton.disabled = true;
     try {
       const captchaToken = getCaptchaToken ? await getCaptchaToken() : null;
       if (disposed) return;
@@ -49,7 +50,10 @@ export function mountPhoneOtpView({
         : undefined;
       await controller.requestCode(phoneInput.value, requestOptions);
     } catch {
-      if (!disposed) status.textContent = "تأیید ضدربات انجام نشد؛ دوباره تلاش کن.";
+      if (!disposed) {
+        status.textContent = "تأیید ضدربات انجام نشد؛ دوباره تلاش کن.";
+        requestButton.disabled = false;
+      }
     }
   };
   const handleVerify = () => {
