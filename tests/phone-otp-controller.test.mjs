@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPhoneOtpController } from "../src/app/phone-otp-controller.js";
 
-function setup({ isConfigured = true, requestError = null, verifyError = null } = {}) {
+function setup({ isConfigured = true, captchaRequired = true, requestError = null, verifyError = null } = {}) {
   const calls = [];
   const states = [];
   let clock = 1_000;
@@ -19,6 +19,7 @@ function setup({ isConfigured = true, requestError = null, verifyError = null } 
       },
     },
     isConfigured,
+    captchaRequired,
     onState: state => states.push(state),
     cooldownMs: 60_000,
     now: () => clock,
@@ -29,7 +30,7 @@ function setup({ isConfigured = true, requestError = null, verifyError = null } 
 test("keeps all OTP calls disabled until explicitly configured", async () => {
   const { controller, calls, states } = setup({ isConfigured: false });
   assert.equal(controller.getState().status, "unconfigured");
-  assert.deepEqual(await controller.requestCode("09123456789"), { started: false, reason: "not-configured" });
+  assert.deepEqual(await controller.requestCode("09123456789", { captchaToken: "test-proof" }), { started: false, reason: "not-configured" });
   assert.deepEqual(await controller.verifyCode("123456"), { verified: false, reason: "not-configured" });
   assert.deepEqual(calls, []);
   assert.equal(states.at(-1).status, "unconfigured");
@@ -38,7 +39,7 @@ test("keeps all OTP calls disabled until explicitly configured", async () => {
 test("validates number, requests OTP and enforces a resend cooldown", async () => {
   const { controller, calls, states, advance } = setup();
   assert.deepEqual(await controller.requestCode("02112345678"), { started: false, reason: "invalid-phone" });
-  assert.deepEqual(await controller.requestCode("۰۹۱۲۳۴۵۶۷۸۹"), { started: true, status: "code-sent" });
+  assert.deepEqual(await controller.requestCode("۰۹۱۲۳۴۵۶۷۸۹", { captchaToken: "test-proof" }), { started: true, status: "code-sent" });
   assert.deepEqual(calls, [["request", "+989123456789"]]);
   const blocked = await controller.requestCode("09123456789");
   assert.deepEqual(blocked, { started: false, reason: "cooldown", retryAfterMs: 60_000 });
@@ -74,7 +75,7 @@ test("fails closed when CAPTCHA is required but proof is absent", async () => {
       async verifyPhoneOtp(){return {user:{id:"verified-user"}};},
     },
     isConfigured:true,
-    captchaRequired:true,
+
     onState:state=>states.push(state),
   });
   assert.deepEqual(await controller.requestCode("09123456789"),{
