@@ -259,6 +259,16 @@ assert.match(offerConversations, /create or replace function kala_private[.]open
 assert.match(offerConversations, /create or replace function kala_private[.]send_conversation_message/i, 'Message sending must be server controlled');
 assert.match(offerConversations, /v_user_id not in \(v_proposer_id,v_recipient_id\)/i, 'Only the offer parties may open a conversation');
 assert.match(offerConversations, /v_recent_count>=20/i, 'Message sending must be rate limited server-side');
+const sendMessageRoutine = offerConversations.slice(
+  offerConversations.indexOf('create or replace function kala_private.send_conversation_message'),
+  offerConversations.indexOf('$function$;', offerConversations.indexOf('create or replace function kala_private.send_conversation_message')) + 11
+);
+assert.ok(
+  sendMessageRoutine.indexOf('from public.swap_offers o where o.id=v_offer_id for update')
+    < sendMessageRoutine.indexOf('from public.conversations c'),
+  'Message sending must lock the offer before the conversation to match conversation opening and avoid lock-order deadlocks'
+);
+assert.match(sendMessageRoutine, /perform 1 from public[.]conversations c[\s\S]*?for update/i, 'Message sending must lock the conversation after the offer and recheck membership');
 assert.match(offerConversations, /revoke all on table public[.]conversations,public[.]conversation_members,public[.]messages/i, 'Clients must not receive direct conversation table write grants');
 assert.match(offerConversationTest, /Third party can read messages/i, 'SQL test must verify third-party message privacy');
 assert.match(offerConversationTest, /Anonymous Auth unexpectedly opened a conversation/i, 'SQL test must reject anonymous Auth for chat');

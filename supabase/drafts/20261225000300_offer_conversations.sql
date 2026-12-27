@@ -160,19 +160,28 @@ begin
     raise exception using errcode='22023',message='Message must contain 1 to 2000 characters';
   end if;
 
+  -- Keep the lock order consistent with open_offer_conversation:
+  -- offer row first, then conversation row. Locking these in opposite orders
+  -- can deadlock when a participant opens a conversation while a message is sent.
   select c.offer_id into v_offer_id
   from public.conversations c
-  where c.id=p_conversation_id
-    and kala_private.is_conversation_member(c.id)
-  for update;
+  where c.id=p_conversation_id;
   if not found then
     raise exception using errcode='42501',message='Conversation is not available to this user';
   end if;
 
   select o.status into v_offer_status
   from public.swap_offers o where o.id=v_offer_id for update;
-  if v_offer_status not in ('pending','countered','accepted','disputed') then
+  if not found or v_offer_status not in ('pending','countered','accepted','disputed') then
     raise exception using errcode='22023',message='This conversation is read-only';
+  end if;
+
+  perform 1 from public.conversations c
+  where c.id=p_conversation_id
+    and kala_private.is_conversation_member(c.id)
+  for update;
+  if not found then
+    raise exception using errcode='42501',message='Conversation is not available to this user';
   end if;
 
   perform pg_catalog.pg_advisory_xact_lock(
