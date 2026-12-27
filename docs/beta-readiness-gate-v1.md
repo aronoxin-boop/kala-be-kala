@@ -25,7 +25,7 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Listing media | Reservation/upload/finalization/delivery/deletion components and tests exist, but the live form is not connected. Live Storage bucket and Edge Function deployment are unverified. | BLOCKED |
 | Barter offers | SQL draft and service-side building blocks/tests exist. No verified end-to-end UI-to-live-database offer flow is available. | BLOCKED |
 | Conversations | Access/service drafts and tests exist; real Auth/RLS/Realtime integration is not verified for the target environment. | BLOCKED |
-| Reporting/moderation | Private report schema, server-controlled queue/actions, append-only audit events, reviewer-role checks, standalone accessible review view and SQL/JS tests exist on the development branch. Moderator bootstrap, real Auth/RLS, and UI wiring remain unconfigured/unverified in staging. | BLOCKED |
+| Reporting/moderation | Private report schema, server-controlled queue/actions, append-only audit events, reviewer-role checks, standalone review view and listing-card report form/controller exist on the development branch. The form calls the existing report service but cannot submit successfully until real Auth and the draft RPCs are deployed in staging; message-report UI awaits chat. | BLOCKED |
 | Security | Many static and disposable-PostgreSQL tests are authored. They do not prove the live Supabase project's grants, RLS, Storage, Auth or Edge Functions. | BLOCKED |
 | CI | Static quality + frontend tests passed on `4322f6c` (run 52136720341); PostgreSQL 17 disposable SQL compile/integration passed on `33dcbf7` (run 52136565106); media validation + JavaScript service tests passed on `aadaa17` (run 52136115725). | PASS for isolated CI only; live-project verification still BLOCKED |
 | Production isolation | No live Supabase migrations/settings or main-branch deployment were changed during this review. | PRESERVED |
@@ -257,3 +257,11 @@ The SQL CI workflow deliberately compiles/tests both generations against a dispo
 - Static/frontend and media validation workflows passed on the exact commits listed above.
 - The moderation view, report form, and services remain disconnected from the public page. No staging/production Supabase schema, Auth settings, buckets, functions or secrets were changed.
 - **Release decision remains NO-GO.** Real staging Auth/JWT/RLS/Storage/Realtime integration, browser acceptance, backup/restore and explicit owner approval are still required.
+
+
+### Reporting UI follow-up — 2026-12-27
+
+- Listing cards now expose a report action and a dedicated accessible report form. The controller validates supported target IDs/reasons and keeps backend errors generic.
+- CI frontend tests and static checks passed on commit `02463c2` (run 52139331950); media validation passed on the same candidate (run 52139331988).
+- This is UI wiring only. The beta Supabase project remains empty; Auth is disabled, so real report submission is not yet possible. No migration, RPC, Storage, Auth or production change was performed.
+- Chat/message report entry point remains deferred until the chat UI exists. Beta remains NO-GO.
