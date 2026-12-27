@@ -157,4 +157,41 @@ revoke all on function public.list_my_blocked_users() from public,anon,authentic
 grant execute on function public.block_user(uuid) to authenticated;
 grant execute on function public.unblock_user(uuid) to authenticated;
 grant execute on function public.list_my_blocked_users() to authenticated;
+
+-- Resolve the owner server-side from an active listing. The owner's UUID is
+-- never added to the public listing projection or supplied by the browser.
+create or replace function kala_private.block_listing_owner(p_listing_id uuid)
+returns boolean language plpgsql security definer set search_path = ''
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_owner uuid;
+begin
+  if v_actor is null or auth.jwt() ->> 'is_anonymous' is distinct from 'false'
+     or not exists(select 1 from public.profiles p where p.id=v_actor) then
+    raise exception using errcode='28000',message='A permanent signed-in account is required';
+  end if;
+  if p_listing_id is null then
+    raise exception using errcode='22023',message='Invalid listing';
+  end if;
+  select l.owner_id into v_owner
+  from public.listings l
+  where l.id=p_listing_id and l.status='active';
+  if v_owner is null then
+    raise exception using errcode='22023',message='Invalid listing';
+  end if;
+  perform kala_private.block_user(v_owner);
+  return true;
+end;
+$function$;
+alter function kala_private.block_listing_owner(uuid) owner to postgres;
+revoke all on function kala_private.block_listing_owner(uuid) from public,anon,authenticated;
+grant execute on function kala_private.block_listing_owner(uuid) to authenticated;
+
+create or replace function public.block_listing_owner(p_listing_id uuid)
+returns boolean language sql security invoker set search_path = ''
+as $function$ select kala_private.block_listing_owner(p_listing_id); $function$;
+revoke all on function public.block_listing_owner(uuid) from public,anon,authenticated;
+grant execute on function public.block_listing_owner(uuid) to authenticated;
+
 commit;

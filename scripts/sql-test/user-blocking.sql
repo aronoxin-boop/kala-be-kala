@@ -36,7 +36,7 @@ select public.submit_swap_offer(
 select public.open_offer_conversation(:'offer_id') as conversation_id \gset
 select set_config('test.conversation_id', :'conversation_id', false);
 select set_config('test.offer_id', :'offer_id', false);
-select public.block_user(:'user_b'::uuid);
+select public.block_listing_owner(:'listing_b'::uuid);
 select public.block_user(:'user_b'::uuid);
 do $$
 begin

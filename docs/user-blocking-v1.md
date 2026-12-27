@@ -11,7 +11,7 @@ Status: DRAFT / NOT DEPLOYED. Applies to the canonical UUID marketplace model on
 
 ## Server enforcement
 - The private user_blocks table is RLS-enabled and has no direct client table grants.
-- block_user, unblock_user, and list_my_blocked_users are narrow authenticated RPCs. The actor comes from auth.uid(), never a caller-supplied blocker ID.
+- block_user, block_listing_owner, unblock_user, and list_my_blocked_users are narrow authenticated RPCs. The actor comes from auth.uid(), never a caller-supplied blocker ID. block_listing_owner resolves the active listing owner inside the database; public listing data does not expose owner UUIDs.
 - Before a new offer, counteroffer version change, or message insert, database triggers check both directions of the pair.
 - Blocking and protected writes take the same deterministic transaction advisory lock for the user pair. This serializes the check with concurrent block/write operations.
 - A blocked pair cannot start a new offer, counter an existing offer, or send a new message in an existing conversation. Existing conversations remain readable under the current conversation-member policy; the UI should label them read-only once the block state is known.
@@ -19,7 +19,7 @@ Status: DRAFT / NOT DEPLOYED. Applies to the canonical UUID marketplace model on
 
 ## Limits and rollout gates
 - This migration is ordered after content reporting and depends on the canonical listing, offer and conversation schema.
-- The disposable SQL integration test covers idempotent blocking, self-block rejection, owner-only block listing, new offer denial, existing-conversation message denial, and history preservation.
+- The disposable SQL integration test covers listing-owner resolution, idempotent blocking, self-block rejection, owner-only block listing, new offer denial, existing-conversation message denial, and history preservation.
 - The pair-lock logic still needs an explicit concurrent block-versus-message/offer test before hosted beta.
 - Client block controls, blocked-list screen, offer-state UI and account-support workflows are not implemented by this SQL draft.
 - No Auth, RLS, SQL, Storage, Edge Function or other hosted Supabase setting has been changed. The beta remains NO-GO.
