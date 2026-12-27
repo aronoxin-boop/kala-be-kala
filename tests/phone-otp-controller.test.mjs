@@ -62,7 +62,7 @@ test("passes a supplied CAPTCHA token to the Auth adapter", async () => {
     started: true,
     status: "code-sent",
   });
-  assert.deepEqual(calls, [[" +989123456789".trim(), { captchaToken: "captcha-proof" }]]);
+  assert.deepEqual(calls, [["+989123456789", { captchaToken: "captcha-proof" }]]);
 });
 
 test("verifies code only for the phone that received the OTP", async () => {
