@@ -44,7 +44,7 @@ test("verifies a six-digit SMS OTP against the normalized phone", async () => {
 
 test("rejects malformed OTP codes before calling Supabase", async () => {
   const { client, calls } = fakeClient();
-  for (const token of ["12345", "1234567", "12ab56", "۱۲۳۴۵۶", "", null]) {
+  for (const token of ["12345", "1234567", "12ab56", "", null]) {
     await assert.rejects(() => createAuthService(client).verifyPhoneOtp("09123456789", token), /کد تأیید/);
   }
   assert.deepEqual(calls, []);
@@ -54,4 +54,12 @@ test("propagates SDK failures for controller-level generic handling", async () =
   const { client } = fakeClient();
   client.auth.signInWithOtp = async () => ({ data: null, error: new Error("provider diagnostic") });
   await assert.rejects(() => createAuthService(client).requestPhoneOtp("09123456789"), /provider diagnostic/);
+});
+
+test("normalizes Persian and Arabic OTP digits before verification", async () => {
+  for (const token of ["۱۲۳۴۵۶", "١٢٣٤٥٦"]) {
+    const { client, calls } = fakeClient();
+    await createAuthService(client).verifyPhoneOtp("09123456789", token);
+    assert.equal(calls[0][1].token, "123456");
+  }
 });
