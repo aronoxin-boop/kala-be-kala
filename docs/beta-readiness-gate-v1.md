@@ -119,4 +119,6 @@ Abuse-control boundary remains explicit: the browser's resend cooldown is only a
 - An absent token is intentionally omitted rather than replaced with a fake value. If CAPTCHA is enabled in the hosted Supabase project, the server must reject requests without a valid proof. The browser must not be treated as the enforcement point.
 - The in-browser 60-second resend cooldown remains a UX-only guard and is bypassable. It is not a per-IP, per-phone, per-device or project-wide rate limiter.
 - Before enabling phone OTP, configure and verify Supabase Auth's project-wide SMS limit, per-IP OTP limit, per-phone SMS frequency, CAPTCHA provider and provider-side anti-abuse controls in the isolated beta project. Test expected 429 and CAPTCHA-failure handling without exposing provider diagnostics to users.
+
+- The OTP view now accepts an injected asynchronous `getCaptchaToken` adapter, passes a non-empty proof to the controller, suppresses duplicate clicks while the challenge is loading, and fails closed with a generic message if token retrieval fails. No CAPTCHA vendor/widget is bundled or activated; the current page remains unconfigured and disabled.
 - No hosted settings, CAPTCHA secrets, SMS provider credentials, deployments or real SMS sends were changed or performed. External tester invitation remains **NO-GO**.
