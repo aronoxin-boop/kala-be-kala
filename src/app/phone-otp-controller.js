@@ -38,7 +38,7 @@ export function createPhoneOtpController({
       });
     },
 
-    async requestCode(input) {
+    async requestCode(input, { captchaToken } = {}) {
       if (disposed || pending) return Object.freeze({ started: false, reason: "busy-or-disposed" });
       if (!isConfigured) {
         publish("unconfigured", "ورود پیامکی هنوز پیکربندی و تأیید نشده است.");
@@ -59,7 +59,10 @@ export function createPhoneOtpController({
       phone = normalized;
       publish("sending", "در حال درخواست کد تأیید…");
       try {
-        await authService.requestPhoneOtp(phone);
+        const requestOptions = typeof captchaToken === "string" && captchaToken.trim()
+          ? { captchaToken: captchaToken.trim() }
+          : undefined;
+        await authService.requestPhoneOtp(phone, requestOptions);
         nextRequestAt = now() + cooldownMs;
         publish("code-sent", "کد تأیید ارسال شد؛ آن را وارد کن.", {
           phone,
