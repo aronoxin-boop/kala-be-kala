@@ -1,3 +1,5 @@
+import { normalizeIranianMobile } from "./iranian-phone.js";
+
 const isAllowedRedirect = (value) => {
   if (typeof value !== "string" || !value.trim()) return false;
   try {
@@ -10,13 +12,15 @@ const isAllowedRedirect = (value) => {
 };
 
 /**
- * Small browser-auth adapter. It does not configure providers or redirect URLs;
- * those must be explicitly configured in Supabase before OAuth is enabled.
+ * Browser-auth adapter. Phone OTP calls are provider-agnostic, but will fail
+ * until Phone Auth and a verified SMS delivery path are explicitly configured.
  */
 export function createAuthService(client, { redirectTo } = {}) {
   const auth = client?.auth;
   if (!auth || typeof auth.getUser !== "function"
     || typeof auth.signInWithOAuth !== "function"
+    || typeof auth.signInWithOtp !== "function"
+    || typeof auth.verifyOtp !== "function"
     || typeof auth.signOut !== "function"
     || typeof auth.onAuthStateChange !== "function") {
     throw new TypeError("A configured Supabase Auth client is required.");
@@ -27,6 +31,28 @@ export function createAuthService(client, { redirectTo } = {}) {
       const { data, error } = await auth.getUser();
       if (error) throw error;
       return data?.user ?? null;
+    },
+
+    async requestPhoneOtp(input) {
+      const phone = normalizeIranianMobile(input);
+      if (!phone) throw new TypeError("شماره موبایل ایران معتبر نیست.");
+      const { data, error } = await auth.signInWithOtp({
+        phone,
+        options: { channel: "sms", shouldCreateUser: true },
+      });
+      if (error) throw error;
+      return data ?? null;
+    },
+
+    async verifyPhoneOtp(input, token) {
+      const phone = normalizeIranianMobile(input);
+      if (!phone) throw new TypeError("شماره موبایل ایران معتبر نیست.");
+      if (typeof token !== "string" || !/^\d{6}$/.test(token)) {
+        throw new TypeError("کد تأیید باید شش رقم باشد.");
+      }
+      const { data, error } = await auth.verifyOtp({ phone, token, type: "sms" });
+      if (error) throw error;
+      return data ?? null;
     },
 
     async signInWithGoogle() {
