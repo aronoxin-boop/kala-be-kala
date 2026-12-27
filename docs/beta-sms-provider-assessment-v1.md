@@ -84,14 +84,21 @@ Run only in beta and only after explicit owner approval:
 ## Signed hook scaffold implementation (2026-12-27)
 
 Implemented on the development branch only:
-- `supabase/functions/_shared/send-sms-hook.mjs`: dependency-free Standard Webhooks v1 HMAC-SHA256 verification, timestamp tolerance, support for secret rotation values separated by `|`, strict Iranian E.164 destination validation, OTP shape validation, bounded request-body streaming (20 KiB), fatal UTF-8 decoding, no payload logging, and generic provider failure responses.
-- `supabase/functions/send-sms/index.ts`: Supabase Edge Function entry point. It reads only `SEND_SMS_HOOK_SECRET`; no SMS provider adapter is configured, so valid requests fail closed with HTTP 503.
-- `supabase/config.toml`: `[functions.send-sms]` sets `verify_jwt = false` because Auth invokes the hook before a user session exists. The handler itself verifies the Standard Webhooks signature. This local configuration does not enable the hook in the hosted beta project.
-- `tests/send-sms-hook.test.mjs`: Node tests for unsigned/stale/malformed requests, no-provider fail-closed behavior, valid signed delivery through an injected test adapter, invalid phone formats, and generic provider errors.
+- `supabase/functions/_shared/send-sms-hook.mjs`: provider-neutral request handling, 20 KiB bounded streaming body read, fatal UTF-8 decoding, strict Iranian E.164 destination validation, OTP shape validation, no payload logging, and generic provider failure responses. Signature verification is injected rather than reimplemented here.
+- `supabase/functions/send-sms/index.ts`: Supabase Edge Function entry point using the maintained `standardwebhooks@1.0.0` library for Standard Webhooks verification. It supports the documented `v1,whsec_...` secret format and pipe-separated rotation secrets. It reads only `SEND_SMS_HOOK_SECRET`; no SMS provider adapter is configured, so valid requests fail closed with HTTP 503.
+- `supabase/config.toml`: `[functions.send-sms]` sets `verify_jwt = false` because Auth invokes the hook before a user session exists. The handler itself verifies the Standard Webhooks signature. This function-level setting does not enable the Auth hook.
+- `tests/send-sms-hook.test.mjs`: Node tests for unsigned/stale/malformed requests, no-provider fail-closed behavior, valid test-verifier delivery, invalid phone formats, and generic provider errors.
+- `supabase/functions/_shared/send-sms-hook.standardwebhooks.test.ts`: Deno tests against the actual Standard Webhooks library for valid signatures and tampered payload rejection.
+- `.github/workflows/media-validation.yml`: includes the SMS function in Deno type-checking and adds the Standard Webhooks test command.
+
+Verification performed:
+- The four Node unit tests passed locally on Node 22.16.0 using a temporary local copy of the exact handler and test source.
+- Deno is not installed in the current execution environment, so the Deno library integration tests and Edge Function type-check have not been run locally.
+- GitHub Actions runs remain queued with no runner assigned; CI has not yet verified these changes.
 
 Important boundary:
 - No Edge Function has been deployed.
-- No hosted Auth hook has been configured or enabled.
+- No hosted Auth hook has been configured or enabled. The function-level `verify_jwt = false` entry is not an Auth hook activation.
 - No secrets or provider credentials have been created.
 - No SMS was sent and no paid provider was activated.
-- These tests have not yet been executed locally or in CI; the GitHub Actions runner backlog remains unresolved. Do not treat the scaffold as production-ready until tests run and the provider integration is reviewed.
+- Do not treat the scaffold as production-ready until the Deno tests and CI complete and the provider integration is reviewed.
