@@ -29,7 +29,7 @@ function categoryMatches(adCategory, selectedCategory) {
   return adValue === selectedCategory || adValue === selectedSlug;
 }
 
-function renderCards(container, ads, query, category, province, city, hasMore, savedStore, savedOnly, onToggleSaved) {
+function renderCards(container, ads, query, category, province, city, hasMore, savedStore, savedOnly, onToggleSaved, onReport) {
   const normalizedQuery = normalizeSearchText(query);
   const normalizedProvince = normalizeSearchText(province).replace(/\s/g, "");
   const normalizedCity = normalizeSearchText(city).replace(/\s/g, "");
@@ -69,6 +69,11 @@ function renderCards(container, ads, query, category, province, city, hasMore, s
     }
     const location = [ad.city, ad.province].filter(Boolean).join("، ");
     if (location) appendText(card, "p", "", `📍 ${location}`);
+    const reportButton = appendText(card, "button", "report-ad-button", "گزارش تخلف");
+    reportButton.type = "button";
+    reportButton.dataset.reportListing = String(ad.id);
+    reportButton.setAttribute("aria-label", "گزارش تخلف درباره آگهی " + (ad.title || ad.offered_item || ""));
+    reportButton.addEventListener("click", () => onReport({ targetKind: "listing", targetId: String(ad.id) }));
     const saveButton = appendText(card, "button", "save-ad-button", "");
     saveButton.type = "button";
     saveButton.dataset.saveAd = String(ad.id);
@@ -85,7 +90,7 @@ function renderCards(container, ads, query, category, province, city, hasMore, s
  * Public marketplace with device-local saved ads. Only listing IDs are stored
  * locally; listing content is always reloaded from the active public feed.
  */
-export function mountMarketplace({ client, elements, savedStore = createSavedAdsStore() }) {
+export function mountMarketplace({ client, elements, savedStore = createSavedAdsStore(), onReport = () => {} }) {
   const required = ["list", "search", "categories"];
   for (const key of required) {
     if (!elements?.[key]) throw new TypeError(`Missing marketplace element: ${key}`);
@@ -123,6 +128,7 @@ export function mountMarketplace({ client, elements, savedStore = createSavedAds
     savedStore,
     savedOnly,
     handleToggleSaved,
+    onReport,
   );
 
   const updateLoadMore = () => {
