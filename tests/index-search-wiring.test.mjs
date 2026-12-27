@@ -46,3 +46,13 @@ test("marketplace wires barter proposal composer and user blocking controls", as
   assert.match(html, /createUserBlockingService/);
   assert.match(html, /manageBlockedUsersBtn/);
 });
+
+test("marketplace wires a private swap-offer inbox with server-side actions", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /createSwapOfferInboxService/);
+  assert.match(html, /createSwapOfferInboxController/);
+  assert.match(html, /mountSwapOfferInboxView/);
+  assert.match(html, /mySwapOffersBtn/);
+  assert.match(html, /swapOfferInboxController\?\.refresh\(\)/);
+  assert.match(html, /swapOfferInboxController\?\.dispose\(\)/);
+});

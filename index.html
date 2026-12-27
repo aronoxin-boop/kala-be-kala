@@ -31,7 +31,7 @@
     .category:hover,.category.active{border-color:#79bda4;background:#eaf6f0}
     .category b{display:block;font-size:25px;margin-bottom:5px}
     .ads{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:15px}
-    .ad{background:#fff;border:1px solid #e5eeeb;border-radius:16px;padding:18px;box-shadow:0 4px 14px #183d3510}.block-ad-button{width:100%;margin-top:8px;background:#fff2ed;color:#94543f;border:1px solid #f0d7cc}.offer-ad-button{width:100%;margin-top:8px;background:#eaf6f0;color:#176b65;border:1px solid #cfe5da}.swap-offer-panel{background:#fff;border:1px solid #dcebe5;border-radius:16px;padding:20px;margin:18px 0;box-shadow:0 4px 14px #183d3510}.swap-offer-status{color:#60716e}.swap-offer-listing{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #e5eeeb;border-radius:10px;margin:8px 0}.swap-offer-listing input{width:auto}.swap-offer-listing small{color:#71817d}.swap-offer-cash-direction,.swap-offer-cash-amount{display:block;width:100%;margin:8px 0 14px;padding:12px;border:1px solid #dce8e4;border-radius:10px;font:inherit}.swap-offer-safety{background:#fff8e8;color:#795b20;border-radius:10px;padding:12px}.swap-offer-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.blocked-users-list{padding-right:22px}.blocked-user-item{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #e5eeeb;padding:10px 0}.user-blocking-status{color:#647773;font-size:14px}
+    .ad{background:#fff;border:1px solid #e5eeeb;border-radius:16px;padding:18px;box-shadow:0 4px 14px #183d3510}.block-ad-button{width:100%;margin-top:8px;background:#fff2ed;color:#94543f;border:1px solid #f0d7cc}.offer-ad-button{width:100%;margin-top:8px;background:#eaf6f0;color:#176b65;border:1px solid #cfe5da}.swap-offer-panel{background:#fff;border:1px solid #dcebe5;border-radius:16px;padding:20px;margin:18px 0;box-shadow:0 4px 14px #183d3510}.swap-offer-status{color:#60716e}.swap-offer-listing{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #e5eeeb;border-radius:10px;margin:8px 0}.swap-offer-listing input{width:auto}.swap-offer-listing small{color:#71817d}.swap-offer-cash-direction,.swap-offer-cash-amount{display:block;width:100%;margin:8px 0 14px;padding:12px;border:1px solid #dce8e4;border-radius:10px;font:inherit}.swap-offer-safety{background:#fff8e8;color:#795b20;border-radius:10px;padding:12px}.swap-offer-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.swap-inbox-card{background:#fff;border:1px solid #dcebe5;border-radius:14px;padding:15px;margin:12px 0}.swap-inbox-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.swap-inbox-badge{font-size:.82rem;background:#eef5f1;color:#315b4c;border-radius:20px;padding:5px 10px}.swap-inbox-meta{color:#697a75;font-size:.88rem}.swap-inbox-table{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.swap-inbox-side{background:#f7faf8;border-radius:10px;padding:10px}.swap-inbox-side h4{margin:0 0 8px}.swap-inbox-item{margin:5px 0}.swap-inbox-cash{background:#f4f8f6;padding:10px;border-radius:9px}.swap-inbox-actions,.swap-inbox-filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.swap-inbox-status{color:#536b63}@media(max-width:560px){.swap-inbox-table{grid-template-columns:1fr}}.blocked-users-list{padding-right:22px}.blocked-user-item{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #e5eeeb;padding:10px 0}.user-blocking-status{color:#647773;font-size:14px}
     .ad h3{margin:0 0 8px;font-size:18px;color:#176b65}
     .ad p{margin:6px 0;color:#60716e;font-size:14px;overflow-wrap:anywhere}.save-ad-button{width:100%;margin-top:12px;background:#edf6f1;color:#176b65;border:1px solid #cfe5da}.save-ad-button[aria-pressed="true"]{background:#e8f4f1;border-color:#79bda4;font-weight:bold}
     .tag{display:inline-block;background:#e9f5ef;color:#28765f;border-radius:20px;padding:3px 10px;font-size:12px;margin-bottom:8px}
@@ -95,6 +95,7 @@ textarea {
     <div class="logo">کالا <span>به</span> کالا</div>
     <button class="primary" id="registerBtn">ثبت آگهی رایگان</button>
     <button class="secondary" id="savedAdsBtn" type="button" aria-pressed="false">♥ ذخیره‌شده‌ها (0)</button>
+    <button class="secondary" id="mySwapOffersBtn" type="button">پیشنهادهای من</button>
     <button class="secondary" id="manageBlockedUsersBtn" type="button">کاربران مسدودشده</button>
     <div id="accountStatus" class="hint" role="status" aria-live="polite">وضعیت حساب: در حال بررسی…</div>
     <button id="signInBtn" class="secondary" type="button" disabled aria-describedby="signInStatus">ورود / ثبت‌نام</button>
@@ -142,6 +143,7 @@ textarea {
       <h2 id="adsHeading">آگهی‌های معاوضه</h2>
       <div id="contentReportRoot" class="content-report-panel" hidden></div>
       <div id="swapOfferRoot" class="swap-offer-panel" hidden></div>
+      <section id="swapOfferInboxRoot" class="swap-offer-panel" aria-label="پیشنهادهای معاوضه من" hidden></section>
       <section id="userBlockingRoot" class="panel" aria-label="مدیریت کاربران مسدودشده" hidden></section>
       <div id="adsList" class="ads">
         <div class="state">در حال دریافت آگهی‌ها...</div>
@@ -236,6 +238,9 @@ textarea {
     import { createContentReportController } from './src/app/content-report-controller.js';
     import { mountContentReportView } from './src/app/content-report-view.js';
     import { createSwapOffersService } from './src/services/swap-offers.js';
+    import { createSwapOfferInboxService } from './src/services/swap-offer-inbox.js';
+    import { createSwapOfferInboxController } from './src/app/swap-offer-inbox-controller.js';
+    import { mountSwapOfferInboxView } from './src/app/swap-offer-inbox-view.js';
     import { createMyListingsService } from './src/services/my-listings.js';
     import { createSwapOfferController } from './src/app/swap-offer-controller.js';
     import { mountSwapOfferView } from './src/app/swap-offer-view.js';
@@ -290,6 +295,8 @@ textarea {
     let contentReportView=null;
     let swapOfferController=null;
     let swapOfferView=null;
+    let swapOfferInboxController=null;
+    let swapOfferInboxView=null;
     let userBlockingController=null;
     let userBlockingView=null;
     let stopWatchingAuth=()=>{};
@@ -510,6 +517,8 @@ textarea {
       });
       swapOfferController=createSwapOfferController({offersService:createSwapOffersService(client),myListingsService:createMyListingsService(client)});
       swapOfferView=mountSwapOfferView({root:document.getElementById('swapOfferRoot'),controller:swapOfferController});
+      swapOfferInboxController=createSwapOfferInboxController({service:createSwapOfferInboxService(client)});
+      swapOfferInboxView=mountSwapOfferInboxView({root:document.getElementById('swapOfferInboxRoot'),controller:swapOfferInboxController});
       userBlockingController=createUserBlockingController({service:createUserBlockingService(client)});
       userBlockingView=mountUserBlockingView({root:document.getElementById('userBlockingRoot'),controller:userBlockingController});
       marketplace=mountMarketplace({
@@ -534,6 +543,10 @@ textarea {
       // Keep raw initialization errors out of the browser console; show a safe message instead.
       showState('فعلاً دریافت آگهی‌ها ممکن نیست؛ کمی بعد دوباره تلاش کن.');
     }
+    document.getElementById('mySwapOffersBtn').addEventListener('click',()=>{
+      void swapOfferInboxController?.refresh();
+      document.getElementById('swapOfferInboxRoot').scrollIntoView({behavior:'smooth',block:'center'});
+    });
     document.getElementById('manageBlockedUsersBtn').addEventListener('click',()=>{
       void userBlockingController?.refresh();
       document.getElementById('userBlockingRoot').scrollIntoView({behavior:'smooth',block:'center'});
@@ -998,7 +1011,7 @@ textarea {
     // the back-forward cache; rebuild previews if the page is restored.
     window.addEventListener('pagehide',()=>{revokeMediaUrls();});
     window.addEventListener('pageshow',event=>{if(event.persisted)renderMediaQueue();});
-    window.addEventListener('beforeunload',()=>{revokeMediaUrls();stopWatchingAuth();marketplace?.destroy();contentReportView?.destroy();contentReportController?.dispose();swapOfferView?.destroy();swapOfferController?.dispose();userBlockingView?.destroy();userBlockingController?.dispose();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
+    window.addEventListener('beforeunload',()=>{revokeMediaUrls();stopWatchingAuth();marketplace?.destroy();contentReportView?.destroy();contentReportController?.dispose();swapOfferView?.destroy();swapOfferController?.dispose();swapOfferInboxView?.destroy();swapOfferInboxController?.dispose();userBlockingView?.destroy();userBlockingController?.dispose();authEntryView?.destroy();authEntryController?.dispose();categoryAttributeForm.destroy();});
   </script>
 </body>
 </html>
