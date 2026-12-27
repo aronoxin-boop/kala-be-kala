@@ -2,7 +2,7 @@
 
 Status date: 2026-12-27  
 Target branch: `architecture/blueprint-v1`  
-Reviewed code/test candidate: `50f83bd86f43ed8a76557901dcac352beb23a1a8` (media); `663827f8a98f327d0effa116d20fcad88c3ec162` (static)  
+Reviewed documentation candidate: `4322f6c5bf9011b2540cb037056fbe888ee31826`; latest code/test commits are recorded in CI below  
 Main branch reference (not deployed): `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`  
 Production deployment: unchanged; no deployment or live Supabase mutation was performed
 
@@ -25,9 +25,9 @@ The immediate objective is a small, invite-only staging beta after the blocking 
 | Listing media | Reservation/upload/finalization/delivery/deletion components and tests exist, but the live form is not connected. Live Storage bucket and Edge Function deployment are unverified. | BLOCKED |
 | Barter offers | SQL draft and service-side building blocks/tests exist. No verified end-to-end UI-to-live-database offer flow is available. | BLOCKED |
 | Conversations | Access/service drafts and tests exist; real Auth/RLS/Realtime integration is not verified for the target environment. | BLOCKED |
-| Reporting/moderation | Drafts and design exist; live roles, queues, admin bootstrap and real project policies are not deployed/verified. | BLOCKED |
+| Reporting/moderation | Private report schema, server-controlled queue/actions, append-only audit events, reviewer-role checks, standalone accessible review view and SQL/JS tests exist on the development branch. Moderator bootstrap, real Auth/RLS, and UI wiring remain unconfigured/unverified in staging. | BLOCKED |
 | Security | Many static and disposable-PostgreSQL tests are authored. They do not prove the live Supabase project's grants, RLS, Storage, Auth or Edge Functions. | BLOCKED |
-| CI | Media validation passed on `50f83bd`; static quality passed on `663827f` with 410/410 frontend tests. PostgreSQL 17 disposable SQL workflow last passed on `a1819c7`; no SQL drafts changed since. | PASS for isolated CI only; live-project verification still BLOCKED |
+| CI | Static quality + frontend tests passed on `4322f6c` (run 52136720341); PostgreSQL 17 disposable SQL compile/integration passed on `33dcbf7` (run 52136565106); media validation + JavaScript service tests passed on `aadaa17` (run 52136115725). | PASS for isolated CI only; live-project verification still BLOCKED |
 | Production isolation | No live Supabase migrations/settings or main-branch deployment were changed during this review. | PRESERVED |
 
 ## Hard blockers before inviting testers
@@ -74,13 +74,14 @@ Defer ratings/reputation, payments, automated dispute adjudication, broad public
 
 ## CI and branch notes
 
-- The latest observed static workflow run is queued: [run 52012906839](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52012906839); the previous static and SQL runs are also queued.
-- At the latest inspection, 314 workflow runs were queued and 20 were in progress. Example static and media jobs were still inside `npm test` hours after starting. Workflow logs could not be retrieved (404), so the underlying test or process keeping Node alive is not yet proven.
-- The static, media and SQL workflows do not currently define a concurrency policy. Do not add cancellation or cancel existing runs until the active tests are understood; do not manually cancel the backlog as part of this review.
-- The branch comparison reports `architecture/blueprint-v1` as diverged from `main` (1130 commits ahead, 2 behind). Do not merge/rebase this branch into main as a beta shortcut. First establish a clean release candidate strategy and review the exact diff.
+- Latest static workflow: [run 52136720341](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52136720341) — success, including frontend unit tests and static Supabase-draft guardrails.
+- Latest PostgreSQL 17 disposable SQL workflow: [run 52136565106](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52136565106) — success, including content-reporting, audit immutability, reviewer revocation and forged-metadata tests.
+- Latest media validation workflow: [run 52136115725](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52136115725) — success, including JavaScript service tests, media validation/delivery and image sanitization.
+- These results prove only isolated CI behavior. They do not prove live Supabase Auth, Data API, RLS, Storage, Realtime or Edge Function behavior.
+- Current `main` remains `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`; current development branch is `4322f6c5bf9011b2540cb037056fbe888ee31826`. Do not merge/rebase or deploy as a beta shortcut.
 - All SQL under `supabase/drafts/` remains draft-only until separately reviewed, tested in staging and explicitly approved.
 
-## Follow-up inspection — 2026-12-27
+## Historical follow-up inspection snapshot — superseded by latest verification
 
 - Current development branch head is `0a1e4f250b494911ad571835bb7d79df22364233`; `main` remains `b612a59ebc4bd84303ced7e6ced7a7cc6e37f641`.
 - The beta Supabase project is separate from production and healthy, but has no schema or deployed functions. No migrations, Auth settings, Storage buckets or Edge Functions were changed during this inspection.
@@ -246,3 +247,13 @@ The SQL CI workflow deliberately compiles/tests both generations against a dispo
 - Branch `main` remains `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`; no main-branch change, deployment, hosted migration or beta project setting was made.
 
 **Decision remains NO-GO for hosted migrations and tester invitations.** The new manifest resolves the proposed canonical sequence only. It is not approval to execute it.
+
+
+## Latest verification — 2026-12-27
+
+- Development branch head: `4322f6c5bf9011b2540cb037056fbe888ee31826`.
+- Main remains unchanged at `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`; the two previously identified unintended SMS-hook commits are still present on main and have not been reverted or deployed. No new main-branch write was made.
+- Moderation SQL compiled and passed disposable PostgreSQL 17 integration tests. The tests cover role-table isolation, rejection of editable `user_metadata` elevation, append-only audit rows, disabled-reviewer denial, target/action compatibility and chat restriction enforcement.
+- Static/frontend and media validation workflows passed on the exact commits listed above.
+- The moderation view, report form, and services remain disconnected from the public page. No staging/production Supabase schema, Auth settings, buckets, functions or secrets were changed.
+- **Release decision remains NO-GO.** Real staging Auth/JWT/RLS/Storage/Realtime integration, browser acceptance, backup/restore and explicit owner approval are still required.
