@@ -18,3 +18,9 @@ verify_jwt = false
 # JWT verification is disabled only because the handler requires a dedicated secret.
 [functions.cleanup-listing-media-orphans]
 verify_jwt = false
+
+# Supabase Auth Send SMS hook. JWT verification is disabled because Auth
+# invokes this before a user session exists; the handler verifies the
+# Standard Webhooks signature itself. Configure the hook only after provider approval.
+[functions.send-sms]
+verify_jwt = false
