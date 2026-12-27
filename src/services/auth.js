@@ -33,13 +33,14 @@ export function createAuthService(client, { redirectTo } = {}) {
       return data?.user ?? null;
     },
 
-    async requestPhoneOtp(input) {
+    async requestPhoneOtp(input, { captchaToken } = {}) {
       const phone = normalizeIranianMobile(input);
       if (!phone) throw new TypeError("شماره موبایل ایران معتبر نیست.");
-      const { data, error } = await auth.signInWithOtp({
-        phone,
-        options: { channel: "sms", shouldCreateUser: true },
-      });
+      const options = { channel: "sms", shouldCreateUser: true };
+      if (typeof captchaToken === "string" && captchaToken.trim()) {
+        options.captchaToken = captchaToken.trim();
+      }
+      const { data, error } = await auth.signInWithOtp({ phone, options });
       if (error) throw error;
       return data ?? null;
     },
