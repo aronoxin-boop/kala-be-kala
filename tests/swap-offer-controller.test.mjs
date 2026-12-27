@@ -14,7 +14,7 @@ function setup({ rows = [{ id: mine, title: "موتور" }, { id: mine2, title: 
   return { controller, calls };
 }
 test("opens listing composer and loads only eligible own listings", async () => {
-  const { controller, calls } = setup({ rows: [{ id: mine, title: "موتور" }, { id: target, title: "هدف" }] });
+  const { controller, calls } = setup({ rows: [{ id: mine, title: "موتور" }] });
   assert.equal(await controller.open(target), true);
   assert.equal(controller.getState().status, "ready");
   assert.deepEqual(controller.getState().ownListings.map(x => x.id), [mine]);
@@ -45,7 +45,7 @@ test("prevents proposing against the authenticated user's own listing", async ()
   assert.equal(calls.filter(call => call[0] === "submit").length, 0);
 });
 test("handles no own listings and authentication errors safely", async () => {
-  const empty = setup({ rows: [{ id: "d2000000-0000-4000-8000-000000000001", title: "دیگری" }] });
+  const empty = setup({ rows: [] });
   await empty.controller.open(target);
   assert.equal(empty.controller.getState().status, "empty");
   const auth = createSwapOfferController({

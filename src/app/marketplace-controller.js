@@ -29,7 +29,7 @@ function categoryMatches(adCategory, selectedCategory) {
   return adValue === selectedCategory || adValue === selectedSlug;
 }
 
-function renderCards(container, ads, query, category, province, city, hasMore, savedStore, savedOnly, onToggleSaved, onReport, onBlock) {
+function renderCards(container, ads, query, category, province, city, hasMore, savedStore, savedOnly, onToggleSaved, onReport, onBlock, onOffer) {
   const normalizedQuery = normalizeSearchText(query);
   const normalizedProvince = normalizeSearchText(province).replace(/\s/g, "");
   const normalizedCity = normalizeSearchText(city).replace(/\s/g, "");
@@ -78,6 +78,10 @@ function renderCards(container, ads, query, category, province, city, hasMore, s
     blockButton.type = "button";
     blockButton.dataset.blockListing = String(ad.id);
     blockButton.addEventListener("click", () => onBlock({ listingId: String(ad.id) }));
+    const offerButton = appendText(card, "button", "offer-ad-button", "پیشنهاد معاوضه");
+    offerButton.type = "button";
+    offerButton.dataset.offerListing = String(ad.id);
+    offerButton.addEventListener("click", () => onOffer({ listingId: String(ad.id) }));
     const saveButton = appendText(card, "button", "save-ad-button", "");
     saveButton.type = "button";
     saveButton.dataset.saveAd = String(ad.id);
@@ -94,7 +98,7 @@ function renderCards(container, ads, query, category, province, city, hasMore, s
  * Public marketplace with device-local saved ads. Only listing IDs are stored
  * locally; listing content is always reloaded from the active public feed.
  */
-export function mountMarketplace({ client, elements, savedStore = createSavedAdsStore(), onReport = () => {}, onBlock = () => {} }) {
+export function mountMarketplace({ client, elements, savedStore = createSavedAdsStore(), onReport = () => {}, onBlock = () => {}, onOffer = () => {} }) {
   const required = ["list", "search", "categories"];
   for (const key of required) {
     if (!elements?.[key]) throw new TypeError(`Missing marketplace element: ${key}`);
