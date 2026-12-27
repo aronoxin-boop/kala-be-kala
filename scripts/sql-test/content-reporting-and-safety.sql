@@ -216,7 +216,7 @@ begin
 end $$;
 
 -- Regular authenticated users cannot read or mutate reviewer assignments or audit history.
-do $
+do $privilege_check$
 begin
   if has_table_privilege('authenticated','kala_private.ad_reviewers','SELECT')
      or has_table_privilege('authenticated','kala_private.ad_reviewers','INSERT')
@@ -231,7 +231,7 @@ begin
   if has_function_privilege('authenticated','kala_private.is_enabled_moderator()','EXECUTE') then
     raise exception 'Authenticated role unexpectedly can invoke the private moderator predicate';
   end if;
-end $;
+end $privilege_check$;
 
 -- Bootstrap a test reviewer as database owner, not through a client-facing API.
 reset session authorization;
@@ -324,7 +324,7 @@ end $$;
 
 -- Audit rows cannot be edited or deleted after insertion.
 reset session authorization;
-do $
+do $audit_check$
 begin
   begin
     update kala_private.content_report_events
@@ -339,7 +339,7 @@ begin
     raise exception 'Content report audit event was unexpectedly deleted';
   exception when sqlstate '55000' then null;
   end;
-end $;
+end $audit_check$;
 
 -- A reporter can read only their own report status and not internal evidence.
 reset session authorization;
