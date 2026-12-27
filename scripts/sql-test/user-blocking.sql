@@ -8,19 +8,24 @@ insert into public.profiles(id,display_name) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','کاربر الف'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','کاربر ب')
 on conflict(id) do nothing;
 insert into public.listings(id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at)
-values
- ('44444444-4444-4444-8444-444444444444','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select id from public.categories where slug='vehicles'),'خودرو الف','خودرو','شرح تستی','خوزستان','اهواز','active',pg_catalog.now()),
- ('55555555-5555-4555-8555-555555555555','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',(select id from public.categories where slug='real-estate'),'زمین ب','زمین','شرح تستی','خوزستان','اهواز','active',pg_catalog.now()),
- ('66666666-6666-4666-8666-666666666666','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select id from public.categories where slug='digital'),'موبایل الف','موبایل','شرح تستی','خوزستان','اهواز','active',pg_catalog.now()),
- ('77777777-7777-4777-8777-777777777777','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',(select id from public.categories where slug='home-appliances'),'یخچال ب','یخچال','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
-on conflict(id) do nothing;
+values (gen_random_uuid(),'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select id from public.categories where slug='vehicles'),'خودرو الف','خودرو','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
+returning id as listing_a \gset
+insert into public.listings(id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at)
+values (gen_random_uuid(),'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',(select id from public.categories where slug='real-estate'),'زمین ب','زمین','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
+returning id as listing_b \gset
+insert into public.listings(id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at)
+values (gen_random_uuid(),'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select id from public.categories where slug='digital'),'موبایل الف','موبایل','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
+returning id as listing_c \gset
+insert into public.listings(id,owner_id,category_id,title,offered_item,description,province_name,city_name,status,published_at)
+values (gen_random_uuid(),'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',(select id from public.categories where slug='home-appliances'),'یخچال ب','یخچال','شرح تستی','خوزستان','اهواز','active',pg_catalog.now())
+returning id as listing_d \gset
 
 set session authorization authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","is_anonymous":false}',false);
 select public.submit_swap_offer(
- '55555555-5555-4555-8555-555555555555',null,
- '[{"listing_id":"44444444-4444-4444-8444-444444444444","giver":"proposer"},{"listing_id":"55555555-5555-4555-8555-555555555555","giver":"recipient"}]'::jsonb,
+ :'listing_b'::uuid,null,
+ jsonb_build_array(jsonb_build_object('listing_id',:'listing_a'::uuid,'giver','proposer'),jsonb_build_object('listing_id',:'listing_b'::uuid,'giver','recipient')),
  null,pg_catalog.now()+interval '2 days'
 ) as offer_id \gset
 select public.open_offer_conversation(:'offer_id') as conversation_id \gset
@@ -57,7 +62,7 @@ begin
  begin
    perform public.submit_swap_offer(
     null,current_setting('test.offer_id')::uuid,
-    '[{"listing_id":"44444444-4444-4444-8444-444444444444","giver":"proposer"},{"listing_id":"55555555-5555-4555-8555-555555555555","giver":"recipient"}]'::jsonb,
+    jsonb_build_array(jsonb_build_object('listing_id',:'listing_a'::uuid,'giver','proposer'),jsonb_build_object('listing_id',:'listing_b'::uuid,'giver','recipient')),
     null,pg_catalog.now()+interval '2 days'
    );
    raise exception 'Counteroffer after block was unexpectedly accepted';
@@ -65,8 +70,8 @@ begin
  end;
  begin
    perform public.submit_swap_offer(
-    '66666666-6666-4666-8666-666666666666',null,
-    '[{"listing_id":"77777777-7777-4777-8777-777777777777","giver":"proposer"},{"listing_id":"66666666-6666-4666-8666-666666666666","giver":"recipient"}]'::jsonb,
+    :'listing_c'::uuid,null,
+    jsonb_build_array(jsonb_build_object('listing_id',:'listing_d'::uuid,'giver','proposer'),jsonb_build_object('listing_id',:'listing_c'::uuid,'giver','recipient')),
     null,pg_catalog.now()+interval '2 days'
    );
    raise exception 'New offer after block was unexpectedly accepted';
