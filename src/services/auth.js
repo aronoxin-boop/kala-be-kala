@@ -1,4 +1,4 @@
-import { normalizeIranianMobile } from "./iranian-phone.js";
+import { normalizeIranianMobile, normalizeIranianOtp } from "./iranian-phone.js";
 
 const isAllowedRedirect = (value) => {
   if (typeof value !== "string" || !value.trim()) return false;
@@ -47,10 +47,9 @@ export function createAuthService(client, { redirectTo } = {}) {
     async verifyPhoneOtp(input, token) {
       const phone = normalizeIranianMobile(input);
       if (!phone) throw new TypeError("شماره موبایل ایران معتبر نیست.");
-      if (typeof token !== "string" || !/^\d{6}$/.test(token)) {
-        throw new TypeError("کد تأیید باید شش رقم باشد.");
-      }
-      const { data, error } = await auth.verifyOtp({ phone, token, type: "sms" });
+      const otp = normalizeIranianOtp(token);
+      if (!otp) throw new TypeError("کد تأیید باید شش رقم باشد.");
+      const { data, error } = await auth.verifyOtp({ phone, token: otp, type: "sms" });
       if (error) throw error;
       const { data: verified, error: verificationError } = await auth.getUser();
       if (verificationError) throw verificationError;
