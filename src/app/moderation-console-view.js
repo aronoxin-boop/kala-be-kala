@@ -79,6 +79,10 @@ function createReportCard(documentRef, report, controller, busy) {
   for (const [value, label] of ACTIONS) {
     const option = makeElement(documentRef, "option", "", label);
     option.value = value;
+    option.disabled =
+      (value === "hide_listing" && report.targetKind !== "listing") ||
+      (value === "hide_message" && report.targetKind !== "message") ||
+      (value === "restrict_chat" && !report.reportedUserId);
     action.append(option);
   }
   action.value = report.targetKind === "listing" ? "hide_listing" : "hide_message";
@@ -188,8 +192,7 @@ export function mountModerationConsoleView({ root, controller, documentRef = roo
       const list = makeElement(documentRef, "section", "moderation-report-list");
       list.setAttribute("aria-label", "گزارش‌های نیازمند بررسی");
       for (const report of state.reports) {
-        list.append(createReportCard(documentRef, report, controller,
-          state.status === "resolving" && state.activeReportId === report.reportId));
+        list.append(createReportCard(documentRef, report, controller, state.busy));
       }
       fragment.append(list);
     }

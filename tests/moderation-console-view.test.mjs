@@ -82,6 +82,17 @@ test("shows restriction duration only for the restrict-chat decision", () => {
   view.destroy();
 });
 
+test("disables decisions that do not match the report target", () => {
+  const { root, controller } = setup();
+  const view = mountModerationConsoleView({ root, controller });
+  const action = flatten(root).find(node => node.tagName === "select");
+  const options = action.children;
+  assert.equal(options.find(node => node.value === "hide_listing").disabled, true);
+  assert.equal(options.find(node => node.value === "hide_message").disabled, false);
+  assert.equal(options.find(node => node.value === "restrict_chat").disabled, false);
+  view.destroy();
+});
+
 test("submits a validated decision through the controller", () => {
   const { root, controller, calls, report } = setup();
   const view = mountModerationConsoleView({ root, controller });
