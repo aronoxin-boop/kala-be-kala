@@ -236,44 +236,44 @@ begin
   perform public.create_listing_draft(
     'ملک برای معاوضه','real-estate','خوزستان','اهواز','زمین کشاورزی','',
     array['خودرو'],'none',null,
-    '{"property_type":"farm","land_area_m2":10000}'::jsonb,1
+    '{"property_type":"farm","land_area_m2":10000}'::jsonb,1::smallint
   );
   perform public.create_listing_draft(
     'خودرو برای معاوضه','vehicles','خوزستان','اهواز','خودرو سالم','',
     array['زمین'],'none',null,
-    '{"make":"Peugeot","year":1400,"gearbox":"manual"}'::jsonb,1
+    '{"make":"Peugeot","year":1400,"gearbox":"manual"}'::jsonb,1::smallint
   );
   perform public.create_listing_draft(
     'لپ‌تاپ برای معاوضه','digital','خوزستان','اهواز','لپ‌تاپ سالم','',
     array['گوشی'],'none',null,
-    '{"device_type":"laptop","brand":"Lenovo","storage_gb":512}'::jsonb,1
+    '{"device_type":"laptop","brand":"Lenovo","storage_gb":512}'::jsonb,1::smallint
   );
   perform public.create_listing_draft(
     'یخچال برای معاوضه','home-appliances','خوزستان','اهواز','یخچال سالم','',
     array['تلویزیون'],'none',null,
-    '{"appliance_type":"refrigerator","condition":"used"}'::jsonb,1
+    '{"appliance_type":"refrigerator","condition":"used"}'::jsonb,1::smallint
   );
   perform public.create_listing_draft(
     'تراکتور برای معاوضه','agriculture-industry','خوزستان','اهواز','تراکتور سالم','',
     array['زمین'],'none',null,
-    '{"equipment_type":"tractor","power_kw":75,"condition":"working"}'::jsonb,1
+    '{"equipment_type":"tractor","power_kw":75,"condition":"working"}'::jsonb,1::smallint
   );
   perform public.create_listing_draft(
     'مغازه برای معاوضه','business','خوزستان','اهواز','مغازه فعال','',
     array['خودرو'],'none',null,
-    '{"business_type":"grocery","activity_years":5,"ownership_type":"rented"}'::jsonb,1
+    '{"business_type":"grocery","activity_years":5,"ownership_type":"rented"}'::jsonb,1::smallint
   );
   perform public.create_listing_draft(
     'ابزار برای معاوضه','other','خوزستان','اهواز','ابزار سالم','',
     array['کالا'],'none',null,
-    '{"item_type":"tool","condition":"used"}'::jsonb,1
+    '{"item_type":"tool","condition":"used"}'::jsonb,1::smallint
   );
 
   -- Text values are canonicalized at the server boundary before persistence.
   v_trimmed_listing_id := public.create_listing_draft(
     'خودرو برای معاوضه','vehicles','خوزستان','اهواز',
     'خودرو سالم','',array['زمین'],'none',null,
-    '{"make":"  Peugeot  "}'::jsonb,1
+    '{"make":"  Peugeot  "}'::jsonb,1::smallint
   );
   select category_attributes ->> 'make' into v_trimmed_make
   from public.listings where id = v_trimmed_listing_id;
@@ -285,7 +285,7 @@ begin
   begin
     perform public.create_listing_draft(
       'عنوان معتبر آگهی','vehicles','خوزستان','مسجدسلیمان',
-      'خودرو','',array['زمین'],'none',null,'{}'::jsonb,2
+      'خودرو','',array['زمین'],'none',null,'{}'::jsonb,2::smallint
     );
     raise exception 'Unsupported category attribute version unexpectedly accepted';
   exception when invalid_parameter_value then null;
