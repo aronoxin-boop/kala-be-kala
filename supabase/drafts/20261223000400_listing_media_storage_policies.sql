@@ -89,6 +89,10 @@ begin
 end
 $function$;
 
+-- The Storage policy helper reads private reservation rows; pin its owner so
+-- execution does not depend on which database role applies the draft.
+alter function kala_private.can_upload_listing_media(text) owner to postgres;
+
 revoke all on function kala_private.can_upload_listing_media(text)
   from public, anon, authenticated;
 grant usage on schema kala_private to authenticated;

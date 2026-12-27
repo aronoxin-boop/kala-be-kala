@@ -375,6 +375,7 @@ assert.match(listingMediaSchema, /auth[.]jwt\(\) ->> 'is_anonymous'\) = 'false'/
 assert.match(listingMediaSchemaTest, /Anonymous Auth unexpectedly read owner draft media metadata/i, 'SQL tests must reject anonymous Auth reads of owner media metadata');
 assert.match(listingMediaStorage, /create or replace function kala_private[.]can_upload_listing_media/i, 'Storage reservation helper must live in the non-exposed private schema');
 assert.match(listingMediaStorage, /security definer[\s\S]*?set search_path = ''/i, 'The reservation helper must use a pinned empty search_path');
+assert.match(listingMediaStorage, /alter function kala_private[.]can_upload_listing_media\(text\) owner to postgres/i, 'The privileged Storage reservation helper must have a deterministic postgres owner');
 assert.match(listingMediaStorage, /auth[.]jwt\(\) ->> 'is_anonymous' is distinct from 'false'/i, 'Storage upload helper must reject anonymous Auth users');
 assert.match(listingMediaStorage, /r[.]state = 'reserved'[\s\S]*?r[.]expires_at > pg_catalog[.]clock_timestamp\(\)/i, 'Storage upload helper must require an unexpired reservation');
 assert.match(listingMediaStorage, /kala_private[.]can_upload_listing_media\(name\)/i, 'Storage INSERT policy must bind uploads to a live reservation through the private helper');
