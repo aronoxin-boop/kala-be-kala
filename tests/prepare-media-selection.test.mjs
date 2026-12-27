@@ -7,7 +7,9 @@ const media = (name, type, size = 1024) => ({ name, type, size });
 test("keeps canonical images and videos upload-ready without changing their identity", async () => {
   const jpg = media("photo.jpg", "image/jpeg");
   const mp4 = media("clip.mp4", "video/mp4");
-  const result = await prepareMediaSelection([jpg, mp4]);
+  const result = await prepareMediaSelection([jpg, mp4], {
+    normalizeImage: async source => ({ file: source, converted: false }),
+  });
   assert.equal(result.ready, true);
   assert.deepEqual(result.files, [jpg, mp4]);
   assert.deepEqual(result.statuses.map((item) => item.status), ["ready", "video_ready"]);
@@ -111,7 +113,9 @@ test("isolates signature inspection errors and continues preparing later files",
     slice() { throw new Error("read_failed"); },
   };
   const good = media("good.jpg", "image/jpeg");
-  const result = await prepareMediaSelection([broken, good]);
+  const result = await prepareMediaSelection([broken, good], {
+    normalizeImage: async source => ({ file: source, converted: false }),
+  });
   assert.equal(result.ready, false);
   assert.deepEqual(result.files, [good]);
   assert.deepEqual(result.statuses.map((item) => item.status), ["unsupported", "ready"]);

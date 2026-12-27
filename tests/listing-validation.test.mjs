@@ -41,7 +41,7 @@ test("requires a positive safe integer for cash difference", () => {
 });
 
 test("enforces file count, MIME type and per-file size", () => {
-  const validFile = { type: "image/webp", size: 1024 };
+  const validFile = { name: "valid.webp", type: "image/webp", size: 1024 };
   assert.equal(validateMediaFiles([validFile]).valid, true);
   assert.equal(validateMediaFiles(Array(9).fill(validFile)).valid, false);
   assert.equal(validateMediaFiles([{ type: "image/svg+xml", size: 100 }]).valid, false);
@@ -55,7 +55,7 @@ test("trims text and rejects overlong fields", () => {
 });
 
 test("uses the shared media preflight contract and fails closed on malformed input", () => {
-  const validFile = { type: "image/jpeg", size: 1024 };
+  const validFile = { name: "valid.jpg", type: "image/jpeg", size: 1024 };
   assert.deepEqual(validateMediaFiles([validFile]), {
     valid: true,
     errors: [],

@@ -36,6 +36,8 @@ function makeDependencies({ user = { id: "11111111-1111-4111-8111-111111111111",
         return { data: { user }, error: null };
       },
       async signInWithOAuth() { return { data: null, error: null }; },
+      async signInWithOtp() { return { data: null, error: null }; },
+      async verifyOtp() { return { data: null, error: null }; },
       async signOut() { return { error: null }; },
       onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
     },
@@ -76,6 +78,8 @@ test("composes form adapter, verified Auth, atomic draft RPC and controller", as
         p_wants: ["زمین کشاورزی"],
         p_cash_direction: "none",
         p_cash_amount_minor: null,
+        p_category_attributes: {},
+        p_category_attributes_version: 1,
       },
     },
   ]);
@@ -112,7 +116,6 @@ test("requires media service methods before creating a workflow", () => {
     onState() {},
   }), /media service/);
 });
-
 
 test("renders workflow states through injected UI nodes", async () => {
   const submitButton = {
@@ -153,7 +156,6 @@ test("requires a state callback when no UI nodes are injected", () => {
   };
   assert.throws(() => createListingFormWorkflow({ client, mediaService }), /callback or injected UI/);
 });
-
 
 test("retry button resumes a partially failed media upload through the controller", async () => {
   let uploadAttempts = 0;

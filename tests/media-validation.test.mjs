@@ -9,7 +9,7 @@ import {
   validateMediaFiles,
 } from "../src/features/media/validation.js";
 
-const file = (type = "image/jpeg", size = 1024, name = "sample.jpg") => ({ type, size, name });
+const file = (type = "image/jpeg", size = 1024, name = type.startsWith("video/") ? "sample.mp4" : type.startsWith("image/") ? "sample.jpg" : "sample.bin") => ({ type, size, name });
 
 test("allows an empty selection and valid supported media", () => {
   assert.equal(validateMediaFiles([]).valid, true);
@@ -32,8 +32,8 @@ test("enforces the 50 MiB per-file boundary", () => {
 });
 
 test("rejects empty, unknown, and malformed file metadata", () => {
-  assert.equal(validateMediaFiles([file("image/png", 0)]).code, "unsupported_file");
-  assert.equal(validateMediaFiles([file("application/pdf", 100)]).code, "unsupported_file");
+  assert.equal(validateMediaFiles([file("image/png", 0, "empty.png")]).code, "unsupported_file");
+  assert.equal(validateMediaFiles([file("application/pdf", 100, "sample.pdf")]).code, "unsupported_file");
   assert.equal(validateMediaFiles([{ type: "image/jpeg", size: Number.NaN }]).code, "unsupported_file");
   assert.equal(validateMediaFiles([null]).code, "unsupported_file");
   assert.equal(validateMediaFiles([null]).errors.length, 1);
@@ -67,7 +67,7 @@ test("accepts only filename extensions compatible with the declared media type",
   const mismatch = validateMediaFiles([file("image/jpeg", 1024, "photo.png")]);
   assert.equal(mismatch.code, "extension_mismatch");
   assert.match(mismatch.errors[0], /پسوند نام یکی از فایل‌ها/);
-  assert.equal(validateMediaFiles([file("video/mp4", 1024, "clip.exe")]).code, "extension_mismatch");
+  assert.equal(validateMediaFiles([file("video/mp4", 1024, "clip.exe")]).code, "unsupported_file");
 });
 
 test("accepts common phone photo formats including HEIC, HEIF, AVIF and RAW DNG", () => {
