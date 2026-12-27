@@ -263,9 +263,10 @@ const sendMessageRoutine = offerConversations.slice(
   offerConversations.indexOf('create or replace function kala_private.send_conversation_message'),
   offerConversations.indexOf('$function$;', offerConversations.indexOf('create or replace function kala_private.send_conversation_message')) + 11
 );
+const offerRowLock = sendMessageRoutine.indexOf('from public.swap_offers o where o.id=v_offer_id for update');
+const conversationRowLock = sendMessageRoutine.indexOf('perform 1 from public.conversations c');
 assert.ok(
-  sendMessageRoutine.indexOf('from public.swap_offers o where o.id=v_offer_id for update')
-    < sendMessageRoutine.indexOf('from public.conversations c'),
+  offerRowLock >= 0 && conversationRowLock > offerRowLock,
   'Message sending must lock the offer before the conversation to match conversation opening and avoid lock-order deadlocks'
 );
 assert.match(sendMessageRoutine, /perform 1 from public[.]conversations c[\s\S]*?for update/i, 'Message sending must lock the conversation after the offer and recheck membership');
