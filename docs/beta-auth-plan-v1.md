@@ -92,7 +92,7 @@ Implemented on the development branch only:
 - Tests: `tests/iranian-phone.test.mjs`, `tests/auth-phone-otp.test.mjs`, and `tests/phone-otp-controller.test.mjs`; existing `tests/auth-service.test.mjs` fake SDK client was updated with OTP methods.
 
 Verification:
-- 17 focused Node tests passed locally against a temporary working copy of the exact implementation and focused test cases.
+- 25 focused Node tests passed locally against temporary local mirrors of the phone-auth implementation, its focused tests, and the updated existing Auth service tests.
 - The full repository test suite has not yet been confirmed by GitHub Actions; current Actions jobs are queued without a runner.
 - No UI is connected to the phone OTP controller yet. No phone OTP request has been sent.
 
