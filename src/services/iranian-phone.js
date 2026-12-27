@@ -28,3 +28,10 @@ export function normalizeIranianMobile(input) {
 export function isValidIranianMobile(input) {
   return normalizeIranianMobile(input) !== null;
 }
+
+/** Normalize a six-digit OTP entered with Persian, Arabic or ASCII digits. */
+export function normalizeIranianOtp(input) {
+  if (typeof input !== "string") return null;
+  const value = toAsciiDigits(input).trim();
+  return /^\d{6}$/.test(value) ? value : null;
+}
