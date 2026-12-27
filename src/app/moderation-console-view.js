@@ -157,21 +157,32 @@ export function mountModerationConsoleView({ root, controller, documentRef = roo
 
   let destroyed = false;
   root.setAttribute("dir", "rtl");
-  root.setAttribute("aria-live", "polite");
+  root.classList?.add("moderation-console");
 
   const render = state => {
     if (destroyed) return;
     const fragment = documentRef.createDocumentFragment();
+    const header = makeElement(documentRef, "header", "moderation-console-header");
+    const title = makeElement(documentRef, "h2", "moderation-console-title", "مرکز رسیدگی به گزارش‌ها");
+    const intro = makeElement(documentRef, "p", "moderation-console-intro",
+      "گزارش‌ها را با بررسی شواهد و رعایت حریم خصوصی رسیدگی کن.");
+    header.append(title, intro);
+    fragment.append(header);
+
+    const toolbar = makeElement(documentRef, "div", "moderation-console-toolbar");
     const status = makeElement(documentRef, "p", "moderation-status", state.message);
     status.setAttribute("role", state.status === "error" ? "alert" : "status");
-    fragment.append(status);
+    status.setAttribute("aria-live", state.status === "error" ? "assertive" : "polite");
+    toolbar.append(status);
 
     if (state.status === "idle" || state.status === "error") {
       const reload = makeElement(documentRef, "button", "moderation-reload", "بارگذاری دوباره گزارش‌ها");
       reload.type = "button";
       reload.addEventListener("click", () => { void controller.load(); });
-      fragment.append(reload);
+      reload.disabled = state.busy;
+      toolbar.append(reload);
     }
+    fragment.append(toolbar);
 
     if (state.reports.length) {
       const list = makeElement(documentRef, "section", "moderation-report-list");
