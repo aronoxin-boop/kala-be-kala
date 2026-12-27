@@ -224,8 +224,8 @@ Deno.test("applies EXIF orientation before writing normalized pixels", () => {
     if (image.width !== 16 || image.height !== 24) {
       throw new Error("EXIF orientation was not applied to output dimensions");
     }
-    if (image.orientation !== Orientation.TopLeft) {
-      throw new Error("normalized output retained a non-default orientation");
+    if (image.orientation !== Orientation.Undefined) {
+      throw new Error("normalized output retained an EXIF orientation tag");
     }
   });
 });

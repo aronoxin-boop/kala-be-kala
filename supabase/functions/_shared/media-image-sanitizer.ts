@@ -66,9 +66,9 @@ export function sanitizeListingImage(input: Uint8Array): Uint8Array {
     }
 
     image.autoOrient();
-    // autoOrient transforms pixels but may preserve the source EXIF flag;
-    // clear it so downstream viewers do not rotate the normalized pixels twice.
-    image.orientation = Orientation.TopLeft;
+    // The orientation tag is no longer needed after autoOrient has transformed
+    // the pixels. Undefined removes the tag instead of writing a new EXIF value.
+    image.orientation = Orientation.Undefined;
 
     if (image.width > MAX_SANITIZER_EDGE_PIXELS) {
       image.resize(MAX_SANITIZER_EDGE_PIXELS, 0);

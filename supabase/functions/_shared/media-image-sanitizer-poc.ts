@@ -3,6 +3,7 @@ import {
   initializeImageMagick,
   MagickColor,
   MagickFormat,
+  Orientation,
   ResourceLimits,
 } from "npm:@imagemagick/magick-wasm@0.0.47";
 
@@ -62,6 +63,8 @@ export function sanitizeImage(input: Uint8Array): Uint8Array {
     }
 
     image.autoOrient();
+    // Pixels are now normalized; do not write an orientation tag back out.
+    image.orientation = Orientation.Undefined;
 
     if (image.width > MAX_EDGE_PIXELS) {
       image.resize(MAX_EDGE_PIXELS, 0);
