@@ -55,6 +55,9 @@ test("worker runs fixed argument arrays, re-probes output and requires sanitized
     assert.equal(result.outputBytes, Buffer.byteLength("normalized-video"));
     assert.equal(result.posterBytes, Buffer.byteLength("sanitized-webp"));
     assert.equal(calls.filter(call => call.binary === "ffprobe").length, 2);
+    const inputProbe = calls.find(call => call.binary === "ffprobe");
+    assert.notEqual(inputProbe.args.at(-1), source);
+    assert.ok(inputProbe.args.at(-1).includes("kbb-video-"));
     const transcode = calls.find(call => call.binary === "ffmpeg" && call.args.at(-1).endsWith("normalized.mp4"));
     assert.ok(transcode.args.includes("-map_metadata"));
     assert.ok(transcode.args.includes("-map_chapters"));

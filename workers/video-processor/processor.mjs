@@ -1,5 +1,8 @@
 import { spawn as nodeSpawn } from "node:child_process";
-import { mkdtemp, mkdir, lstat, realpath, stat, rm } from "node:fs/promises";
+import { constants } from "node:fs";
+import { mkdtemp, mkdir, open, stat, rm } from "node:fs/promises";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 
@@ -110,14 +113,42 @@ export function validateProbe(probe, { extension, maxDurationSeconds = VIDEO_LIM
   return { duration, width, height, frameRate, hasAudio: audios.length === 1 };
 }
 
-async function assertRegularInput(inputPath, maxInputBytes) {
-  const resolved = resolve(inputPath);
-  const info = await lstat(resolved);
-  if (!info.isFile() || info.isSymbolicLink()) throw new Error("INVALID_SOURCE_FILE");
-  const canonical = await realpath(resolved);
-  if (canonical !== resolved) throw new Error("INVALID_SOURCE_PATH");
-  if (info.size < 1 || info.size > maxInputBytes) throw new Error("INPUT_SIZE_LIMIT");
-  return { path: canonical, size: info.size };
+async function copySourceIntoWorkdir(inputPath, destinationPath, maxInputBytes) {
+  let sourceHandle;
+  let destinationHandle;
+  try {
+    sourceHandle = await open(resolve(inputPath), constants.O_RDONLY | constants.O_NOFOLLOW);
+  } catch {
+    throw new Error("INVALID_SOURCE_FILE");
+  }
+  try {
+    const initial = await sourceHandle.stat();
+    if (!initial.isFile()) throw new Error("INVALID_SOURCE_FILE");
+    if (initial.size < 1 || initial.size > maxInputBytes) throw new Error("INPUT_SIZE_LIMIT");
+    destinationHandle = await open(destinationPath, "wx", 0o400);
+    let copied = 0;
+    const byteLimit = new Transform({
+      transform(chunk, encoding, callback) {
+        copied += chunk.length;
+        if (copied > maxInputBytes) callback(new Error("INPUT_SIZE_LIMIT"));
+        else callback(null, chunk);
+      },
+    });
+    await pipeline(
+      sourceHandle.createReadStream({ autoClose: false }),
+      byteLimit,
+      destinationHandle.createWriteStream({ autoClose: false }),
+    );
+    const finalInfo = await sourceHandle.stat();
+    if (copied !== initial.size || finalInfo.size !== initial.size) {
+      throw new Error("INPUT_CHANGED_DURING_COPY");
+    }
+    await destinationHandle.sync();
+    return { path: destinationPath, size: copied };
+  } finally {
+    await destinationHandle?.close().catch(() => {});
+    await sourceHandle.close().catch(() => {});
+  }
 }
 
 export async function processVideo({
@@ -134,14 +165,15 @@ export async function processVideo({
   if (typeof sanitizePoster !== "function") throw new Error("POSTER_SANITIZER_REQUIRED");
   const extension = extname(basename(inputPath ?? "")).toLowerCase();
   if (!VIDEO_EXTENSIONS.has(extension)) throw new Error("UNSUPPORTED_EXTENSION");
-  const source = await assertRegularInput(inputPath, limits.maxInputBytes);
   await mkdir(workRoot, { recursive: true });
   const directory = await mkdtemp(join(workRoot, "kbb-video-"));
+  const isolatedInputPath = join(directory, `source${extension}`);
   const outputPath = join(directory, "normalized.mp4");
   const posterRawPath = join(directory, "poster-raw.jpg");
   const posterPath = join(directory, "poster-sanitized.webp");
 
   try {
+    const source = await copySourceIntoWorkdir(inputPath, isolatedInputPath, limits.maxInputBytes);
     const probeResult = await run(ffprobePath, [
       "-v", "error", "-protocol_whitelist", "file,pipe",
       "-show_format", "-show_streams", "-of", "json", source.path,
