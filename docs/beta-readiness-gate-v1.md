@@ -316,3 +316,38 @@ The SQL CI workflow deliberately compiles/tests both generations against a dispo
 - Realtime remains disabled. Supabase requires private-channel authorization through `realtime.messages` RLS and private client channels; configure only after explicit staging approval and test with real Auth JWTs. [Supabase Realtime authorization](https://supabase.com/docs/guides/realtime/authorization).
 - Controller tests cover opening eligible offers, terminal-state rejection, send/refresh, duplicate-send prevention, close-time cache clearing and send failures. CI and browser acceptance are pending.
 - No hosted Supabase configuration/schema, production, or main branch was changed. Beta remains **NO-GO** pending real Auth/RLS/RPC/Realtime and browser acceptance.
+
+
+## Re-verification — 2026-12-28
+
+**Verified development head:** `7a8989caf73f70ac79a3f897e6f92544d3d99188` on `architecture/blueprint-v1`.  
+**Main:** remains `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`.  
+**Release decision:** still **NO-GO**. No hosted schema, Auth settings, Storage buckets, Edge Functions, secrets, deployments, or production changes were made.
+
+### Read-only beta inventory
+
+The isolated beta project was rechecked through read-only project/database inventory:
+
+- Project `kala-be-kala-beta`, ref `yugxzcfimqkoneqdxvil`, region `eu-central-1`, status `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.012`.
+- Public tables: **0**.
+- Recorded migrations: **0**.
+- Deployed Edge Functions: **0**.
+- The available read-only Supabase actions in this inspection did not expose a Storage-bucket listing action; the previous 2026-12-27 inventory recorded **0** buckets. Do not treat that prior count as a fresh 2026-12-28 bucket verification.
+- Auth provider and redirect settings were not independently readable through the available actions.
+
+### Exact-commit CI
+
+- Static quality workflow [52165194619](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52165194619) passed on this exact head. The Node suite reported **503 tests, 503 passed, 0 failed**; static checks and Supabase draft guardrails also passed.
+- SQL draft compilation workflow [52165194617](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52165194617) passed on this exact head. The disposable PostgreSQL 17 job compiled and exercised canonical listing/media, atomic draft, barter, chat, moderation, blocking, notification, quota, and concurrency SQL tests.
+- Media validation workflow [52164560781](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52164560781) passed on `b6c32049b86eb472099f6a8eea157fd2acc9fc00`. A GitHub compare of that commit to the verified head shows the only intervening file change is `scripts/sql-test/notifications.sql`; no media/application source changed after the media-validation run. This supports source equivalence for media code, but it is not a new media workflow run on the exact head.
+
+### Listing-form integration boundary
+
+- The repository already contains tested, dependency-injected listing draft/media workflow modules and a safe workflow-state view.
+- The served `index.html` intentionally does **not** instantiate them. The form still validates and previews locally; it does not persist a server draft or upload media.
+- Keep this boundary unchanged until the canonical-only migration manifest, staging Auth, schema/RLS, private Storage bucket and required Edge Functions have been installed and verified in the isolated beta project. Do not enable a partial no-media submission path as a shortcut.
+- The current backend upload allowlist remains JPEG, PNG, WebP, MP4 and WebM; wider local source-format recognition is not a promise of server upload support.
+
+### Next gate
+
+The next meaningful step is controlled staging provisioning and real-account acceptance, not another feature addition. That requires explicit owner approval before any hosted migration, Auth-provider setting, bucket, secret, Edge Function deployment or other hosted write. Until then, continue only with source review, disposable tests and documentation; do not invite external testers.
