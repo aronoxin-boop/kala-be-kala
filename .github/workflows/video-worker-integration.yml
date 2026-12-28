@@ -20,21 +20,25 @@ permissions:
 jobs:
   ffmpeg-integration:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install FFmpeg runtime
+      - name: Build pinned video worker test image
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes ffmpeg
-          ffmpeg -version
-          ffprobe -version
-      - name: Run worker policy and orchestration tests
-        run: node --test tests/video-processor.test.mjs
-      - name: Run real FFmpeg integration test
-        env:
-          KBB_FFMPEG_INTEGRATION: '1'
-        run: node --test workers/video-processor/processor.integration.test.mjs
+          docker build --pull --file workers/video-processor/Dockerfile --tag kbb-video-worker-test:ci .
+      - name: Run worker tests in a restricted container
+        run: |
+          docker run --rm \
+            --network none \
+            --read-only \
+            --user 1000:1000 \
+            --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            --pids-limit 64 \
+            --memory 1g \
+            --cpus 2 \
+            --ulimit nofile=1024:1024 \
+            --tmpfs /work:rw,noexec,nosuid,nodev,size=128m,mode=700,uid=1000,gid=1000 \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=32m,mode=700,uid=1000,gid=1000 \
+            --env KBB_FFMPEG_INTEGRATION=1 \
+            kbb-video-worker-test:ci
