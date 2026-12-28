@@ -8,7 +8,7 @@ import { processVideo, validateProbe, cleanupVideoResult } from "../workers/vide
 const jobId = "2f1e7a44-1e0a-4e8b-9e3b-2a7c44b7d102";
 const validProbe = {
   format: { format_name: "mov,mp4,m4a,3gp,3g2,mj2", duration: "12.5" },
-  streams: [{ codec_type: "video", codec_name: "h264", width: 1280, height: 720, avg_frame_rate: "30/1", duration: "12.5" }],
+  streams: [{ codec_type: "video", codec_name: "h264", pix_fmt: "yuv420p", width: 1280, height: 720, avg_frame_rate: "30/1", duration: "12.5" }],
 };
 
 test("probe policy accepts supported MP4 and returns bounded metadata", () => {
@@ -19,7 +19,7 @@ test("probe policy accepts supported MP4 and returns bounded metadata", () => {
 
 test("probe policy rejects extra streams, excessive duration, dimensions and frame rate", () => {
   assert.throws(() => validateProbe({ ...validProbe, streams: [...validProbe.streams, { codec_type: "subtitle" }] }, { extension: ".mp4" }), /UNSUPPORTED_STREAM_LAYOUT/);
-  assert.throws(() => validateProbe({ ...validProbe, format: { format_name: "mp4", duration: "31" } }, { extension: ".mp4" }), /DURATION_LIMIT/);
+  assert.throws(() => validateProbe({ ...validProbe, format: { format_name: "mp4", duration: "31" }, streams: [{ ...validProbe.streams[0], duration: "31" }] }, { extension: ".mp4" }), /DURATION_LIMIT/);
   assert.throws(() => validateProbe({ ...validProbe, streams: [{ ...validProbe.streams[0], width: 3840 }] }, { extension: ".mp4" }), /DIMENSION_LIMIT/);
   assert.throws(() => validateProbe({ ...validProbe, streams: [{ ...validProbe.streams[0], avg_frame_rate: "60/1" }] }, { extension: ".mp4" }), /FRAME_RATE_LIMIT/);
 });
