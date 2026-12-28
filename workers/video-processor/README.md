@@ -13,7 +13,7 @@ Run the repository unit suite with `npm test`. The policy/orchestration tests us
 
 ## Current engine boundary
 
-`processVideo` accepts a server-selected local source path and a UUID job identifier. It rejects symlink/non-regular input files and unsupported extensions, probes the source, enforces stream/duration/dimension/frame-rate policy, invokes FFmpeg with fixed argument arrays, re-probes the MP4 derivative, creates a poster frame, and requires a separately supplied sanitizer before returning paths. On failure it removes the isolated job directory. The caller must upload returned derivatives to private storage, commit the ready state transactionally, and call `cleanupVideoResult` after upload/commit or failure.
+`processVideo` accepts a server-selected local source path and a UUID job identifier. It opens the source without following symlinks, checks its type and size, copies it through a bounded file-descriptor loop into a per-job private directory, then probes that isolated copy. It enforces extension/container-specific video codec and stream policy, duration/dimension/frame-rate limits, invokes FFmpeg with fixed argument arrays, re-probes the MP4 derivative, creates a poster frame, and requires a separately supplied sanitizer before returning paths. On failure it removes the isolated job directory. The caller must upload returned derivatives to private storage, commit the ready state transactionally, and call `cleanupVideoResult` after upload/commit or failure.
 
 Do not expose this function directly as an HTTP endpoint. Do not pass browser-supplied paths, arguments, URLs, bucket names, or output paths into it.
 
