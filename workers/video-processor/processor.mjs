@@ -1,8 +1,6 @@
 import { spawn as nodeSpawn } from "node:child_process";
 import { constants } from "node:fs";
 import { mkdtemp, mkdir, open, stat, rm } from "node:fs/promises";
-import { Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 
@@ -126,19 +124,20 @@ async function copySourceIntoWorkdir(inputPath, destinationPath, maxInputBytes) 
     if (!initial.isFile()) throw new Error("INVALID_SOURCE_FILE");
     if (initial.size < 1 || initial.size > maxInputBytes) throw new Error("INPUT_SIZE_LIMIT");
     destinationHandle = await open(destinationPath, "wx", 0o400);
+    const buffer = Buffer.allocUnsafe(64 * 1024);
     let copied = 0;
-    const byteLimit = new Transform({
-      transform(chunk, encoding, callback) {
-        copied += chunk.length;
-        if (copied > maxInputBytes) callback(new Error("INPUT_SIZE_LIMIT"));
-        else callback(null, chunk);
-      },
-    });
-    await pipeline(
-      sourceHandle.createReadStream({ autoClose: false }),
-      byteLimit,
-      destinationHandle.createWriteStream({ autoClose: false }),
-    );
+    while (true) {
+      const { bytesRead } = await sourceHandle.read(buffer, 0, buffer.length, copied);
+      if (bytesRead === 0) break;
+      copied += bytesRead;
+      if (copied > maxInputBytes) throw new Error("INPUT_SIZE_LIMIT");
+      let written = 0;
+      while (written < bytesRead) {
+        const result = await destinationHandle.write(buffer, written, bytesRead - written, copied - bytesRead + written);
+        if (result.bytesWritten < 1) throw new Error("SOURCE_COPY_FAILED");
+        written += result.bytesWritten;
+      }
+    }
     const finalInfo = await sourceHandle.stat();
     if (copied !== initial.size || finalInfo.size !== initial.size) {
       throw new Error("INPUT_CHANGED_DURING_COPY");
