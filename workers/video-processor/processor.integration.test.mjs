@@ -17,6 +17,13 @@ function command(binary, args) {
   return result.stdout;
 }
 
+async function sanitizePoster(input, output) {
+  command("ffmpeg", [
+    "-nostdin", "-hide_banner", "-v", "error", "-i", input,
+    "-frames:v", "1", "-map_metadata", "-1", "-c:v", "libwebp", "-y", output,
+  ]);
+}
+
 test("real FFmpeg transcodes a generated MP4, validates derivatives and decodes output", { skip: !enabled }, async () => {
   const root = await mkdtemp(join(tmpdir(), "kbb-video-real-"));
   const source = join(root, "fixture.mp4");
@@ -36,12 +43,7 @@ test("real FFmpeg transcodes a generated MP4, validates derivatives and decodes 
       inputPath: source,
       jobId,
       workRoot: root,
-      sanitizePoster: async (input, output) => {
-        command("ffmpeg", [
-          "-nostdin", "-hide_banner", "-v", "error", "-i", input,
-          "-frames:v", "1", "-map_metadata", "-1", "-c:v", "libwebp", "-y", output,
-        ]);
-      },
+      sanitizePoster,
     });
 
     assert.equal(result.workerProfile, "kbb-h264-aac-v1");
@@ -59,6 +61,56 @@ test("real FFmpeg transcodes a generated MP4, validates derivatives and decodes 
     assert.equal(video.pix_fmt, "yuv420p");
     assert.equal(audio.codec_name, "aac");
 
+    command("ffmpeg", ["-nostdin", "-hide_banner", "-v", "error", "-i", result.outputPath, "-f", "null", "-"]);
+  } finally {
+    if (result) await cleanupVideoResult(result);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("real FFmpeg transcodes a generated WebM VP9/Opus file to the normalized MP4 profile", { skip: !enabled }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-video-webm-"));
+  const source = join(root, "fixture.webm");
+  let result;
+  try {
+    command("ffmpeg", [
+      "-nostdin", "-hide_banner", "-v", "error", "-f", "lavfi",
+      "-i", "testsrc2=size=320x180:rate=12",
+      "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=48000",
+      "-t", "3", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8",
+      "-row-mt", "1", "-threads", "2", "-b:v", "350k",
+      "-c:a", "libopus", "-b:a", "48k", "-y", source,
+    ]);
+    const sourceInfo = await stat(source);
+    assert.ok(sourceInfo.size > 0 && sourceInfo.size < 50 * 1024 * 1024);
+    const sourceProbe = JSON.parse(command("ffprobe", [
+      "-v", "error", "-show_format", "-show_streams", "-of", "json", source,
+    ]));
+    assert.ok(sourceProbe.format.format_name.split(",").includes("webm"));
+    assert.equal(sourceProbe.streams.find(stream => stream.codec_type === "video")?.codec_name, "vp9");
+    assert.equal(sourceProbe.streams.find(stream => stream.codec_type === "audio")?.codec_name, "opus");
+
+    result = await processVideo({
+      inputPath: source,
+      jobId: "3a2f8e71-5b64-4a2d-9c31-6f7e8d9a0b12",
+      workRoot: root,
+      sanitizePoster,
+    });
+
+    assert.equal(result.workerProfile, "kbb-h264-aac-v1");
+    assert.equal(result.hasAudio, true);
+    assert.ok(result.durationSeconds > 2.8 && result.durationSeconds < 3.2);
+    assert.ok(result.outputBytes > 0 && result.outputBytes <= 25 * 1024 * 1024);
+    assert.ok(result.posterBytes > 0 && result.posterBytes <= 2 * 1024 * 1024);
+
+    const probe = JSON.parse(command("ffprobe", [
+      "-v", "error", "-show_format", "-show_streams", "-of", "json", result.outputPath,
+    ]));
+    const video = probe.streams.find(stream => stream.codec_type === "video");
+    const audio = probe.streams.find(stream => stream.codec_type === "audio");
+    assert.equal(video.codec_name, "h264");
+    assert.equal(video.pix_fmt, "yuv420p");
+    assert.equal(audio.codec_name, "aac");
     command("ffmpeg", ["-nostdin", "-hide_banner", "-v", "error", "-i", result.outputPath, "-f", "null", "-"]);
   } finally {
     if (result) await cleanupVideoResult(result);
