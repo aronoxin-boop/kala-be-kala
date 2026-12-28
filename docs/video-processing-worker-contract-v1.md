@@ -1,8 +1,12 @@
 # Video processing worker contract v1
 
-Status: implementation contract / no worker provisioned
+Status: implementation contract / isolated engine prototype started; no worker provisioned
 Date: 2026-12-28
 Scope: canonical UUID-based `public.listings` media only. Legacy numeric `public.ads/ad_media` remains isolated.
+
+## Prototype status
+
+A provider-neutral Node.js engine now exists at `workers/video-processor/processor.mjs`, with policy/orchestration tests in `tests/video-processor.test.mjs`. It performs source-file checks, ffprobe policy validation, fixed-argument FFmpeg transcoding, output re-probing, poster extraction, and requires a trusted poster-sanitizer callback. It is deliberately not wired to HTTP, Supabase, Storage, a queue, or the listing UI. The test runner is injected; these tests do not claim real FFmpeg execution or container isolation. See `workers/video-processor/README.md` for current boundaries and missing work.
 
 ## 1. Decision
 
@@ -120,27 +124,13 @@ Worker claims should use a bounded database claim operation with row locking / s
 
 1. Valid MP4 and WebM source files from current iOS and Android devices.
 2. Spoofed extension/MIME, wrong magic/container, truncated headers and truncated media near end-of-file.
-3. Malformed EBML/MP4 boxes, oversized dimensions, excessive frame rate/duration, multi-video/audio/subtitle/data streams and unsupported codecs.
-4. Decompression/resource exhaustion samples and concurrent worker load at configured concurrency.
-5. Output re-probe and frame decode; verify metadata/GPS/location tags are absent.
-6. Retry, duplicate enqueue, duplicate completion, stale lease, worker crash, timeout and partial output cleanup.
-7. Cross-user source/job isolation and attempts to forge output paths or worker status.
-8. Listing pause/delete/expiry during processing; no resurrection and no signed source URL.
-9. End-to-end signed URL delivery only for ready derivatives and sanitized poster.
-10. Storage budget, quota accounting, retention and orphan cleanup.
-11. Real-device browser upload and playback on current iOS Safari and Android Chrome.
+3. Malformed EBML/MP4 boxes, oversized dimensions, excessive frame rate/duration, multi-video/audio/subtitle/data streams.
+4. Decoder timeout, memory/disk exhaustion, process crash, lease expiry and duplicate worker completion.
+5. Output re-probe failure, missing/oversized poster, failed poster sanitization and derivative upload failure.
+6. Stale worker after listing deletion/pause/expiry.
+7. Cross-user source/job access attempts and attempts to sign original source URLs.
+8. Retry ceiling, dead-letter path, orphan cleanup and idempotent replay.
+9. iOS/Android playback, orientation, audio, seek/fast-start and low-bandwidth behavior.
+10. Load test at the chosen concurrency limit with measured CPU, memory, disk and cost.
 
-## 9. Rollout gates
-
-- Keep video disabled in the current client until the worker, job schema, quarantine/delivery separation, status UX and tests are deployed to an isolated beta project.
-- Do not connect the listing form to the upload service until the image and video backend paths both pass staging acceptance.
-- Run a private beta with video processing feature-flagged off by default; enable only for test accounts first.
-- Measure CPU-seconds, memory, average processing time, output size, failure rate, storage egress and monthly worker cost before wider enablement.
-- Do not provision a paid worker host or processing vendor without explicit owner approval.
-- No live Supabase migration, bucket, secret, Edge Function, scheduler or production deployment is authorized by this document.
-
-## 10. References
-
-- Supabase Edge Function limits: https://supabase.com/docs/guides/functions/limits
-- Supabase Storage resumable uploads: https://supabase.com/docs/guides/storage/uploads/resumable-uploads
-- FFmpeg documentation: https://ffmpeg.org/documentation.html
+Do not enable video until all security, compatibility, operational and cost gates pass.

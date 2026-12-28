@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile, readFile, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { processVideo, validateProbe, cleanupVideoResult } from "../workers/video-processor/processor.mjs";
+
+const jobId = "2f1e7a44-1e0a-4e8b-9e3b-2a7c44b7d102";
+const validProbe = {
+  format: { format_name: "mov,mp4,m4a,3gp,3g2,mj2", duration: "12.5" },
+  streams: [{ codec_type: "video", codec_name: "h264", width: 1280, height: 720, avg_frame_rate: "30/1", duration: "12.5" }],
+};
+
+test("probe policy accepts supported MP4 and returns bounded metadata", () => {
+  assert.deepEqual(validateProbe(validProbe, { extension: ".mp4" }), {
+    duration: 12.5, width: 1280, height: 720, frameRate: 30, hasAudio: false,
+  });
+});
+
+test("probe policy rejects extra streams, excessive duration, dimensions and frame rate", () => {
+  assert.throws(() => validateProbe({ ...validProbe, streams: [...validProbe.streams, { codec_type: "subtitle" }] }, { extension: ".mp4" }), /UNSUPPORTED_STREAM_LAYOUT/);
+  assert.throws(() => validateProbe({ ...validProbe, format: { format_name: "mp4", duration: "31" } }, { extension: ".mp4" }), /DURATION_LIMIT/);
+  assert.throws(() => validateProbe({ ...validProbe, streams: [{ ...validProbe.streams[0], width: 3840 }] }, { extension: ".mp4" }), /DIMENSION_LIMIT/);
+  assert.throws(() => validateProbe({ ...validProbe, streams: [{ ...validProbe.streams[0], avg_frame_rate: "60/1" }] }, { extension: ".mp4" }), /FRAME_RATE_LIMIT/);
+});
+
+test("worker rejects invalid job identifiers, unsupported extension and missing poster sanitizer", async () => {
+  await assert.rejects(processVideo({ inputPath: "/tmp/anything.mp4", jobId: "unsafe", sanitizePoster() {} }), /INVALID_JOB_ID/);
+  await assert.rejects(processVideo({ inputPath: "/tmp/anything.mov", jobId, sanitizePoster() {} }), /UNSUPPORTED_EXTENSION/);
+  await assert.rejects(processVideo({ inputPath: "/tmp/anything.mp4", jobId }), /POSTER_SANITIZER_REQUIRED/);
+});
+
+test("worker runs fixed argument arrays, re-probes output and requires sanitized poster", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-worker-test-"));
+  const source = join(root, "sample.mp4");
+  await writeFile(source, Buffer.from("source"));
+  const calls = [];
+  const fakeRun = async (binary, args) => {
+    calls.push({ binary, args });
+    if (binary === "ffprobe") return { stdout: Buffer.from(JSON.stringify(validProbe)) };
+    await writeFile(args.at(-1), Buffer.from(args.at(-1).includes("normalized.mp4") ? "normalized-video" : "raw-poster"));
+    return { stdout: Buffer.alloc(0) };
+  };
+  try {
+    const result = await processVideo({
+      inputPath: source, jobId, workRoot: root, run: fakeRun,
+      sanitizePoster: async (input, output) => {
+        assert.equal(input.endsWith("poster-raw.jpg"), true);
+        await writeFile(output, Buffer.from("sanitized-webp"));
+      },
+    });
+    assert.equal(result.workerProfile, "kbb-h264-aac-v1");
+    assert.equal(result.outputBytes, Buffer.byteLength("normalized-video"));
+    assert.equal(result.posterBytes, Buffer.byteLength("sanitized-webp"));
+    assert.equal(calls.filter(call => call.binary === "ffprobe").length, 2);
+    const transcode = calls.find(call => call.binary === "ffmpeg" && call.args.at(-1).endsWith("normalized.mp4"));
+    assert.ok(transcode.args.includes("-map_metadata"));
+    assert.ok(transcode.args.includes("-map_chapters"));
+    assert.ok(transcode.args.includes("-sn"));
+    await cleanupVideoResult(result);
+    await assert.rejects(readFile(result.outputPath));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("worker rejects a symlink source before invoking media tools", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-worker-link-"));
+  const real = join(root, "real.mp4");
+  const link = join(root, "link.mp4");
+  await writeFile(real, "source");
+  await symlink(real, link);
+  let invoked = false;
+  try {
+    await assert.rejects(processVideo({
+      inputPath: link, jobId, workRoot: root,
+      run: async () => { invoked = true; return { stdout: Buffer.alloc(0) }; },
+      sanitizePoster() {},
+    }), /INVALID_SOURCE_FILE/);
+    assert.equal(invoked, false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
