@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, stat, rm } from "node:fs/promises";
+import { mkdtemp, stat, rm, writeFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { processVideo, cleanupVideoResult } from "./processor.mjs";
@@ -114,6 +114,26 @@ test("real FFmpeg transcodes a generated WebM VP9/Opus file to the normalized MP
     command("ffmpeg", ["-nostdin", "-hide_banner", "-v", "error", "-i", result.outputPath, "-f", "null", "-"]);
   } finally {
     if (result) await cleanupVideoResult(result);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test("malformed WebM is rejected and its isolated work directory is removed", { skip: !enabled }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-video-invalid-"));
+  const source = join(root, "broken.webm");
+  try {
+    await writeFile(source, Buffer.from("not a WebM container: malformed media fixture"));
+    await assert.rejects(
+      processVideo({
+        inputPath: source,
+        jobId: "4b1f8d2a-7c3e-4a91-8d5f-2e6b9c0a1f73",
+        workRoot: root,
+        sanitizePoster,
+      }),
+    );
+    assert.deepEqual((await readdir(root)).sort(), ["broken.webm"]);
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
