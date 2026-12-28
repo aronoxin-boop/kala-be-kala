@@ -9,7 +9,7 @@ This directory contains a provider-neutral Node.js processing engine. It is not 
 - A trusted poster sanitizer supplied by the worker composition root. The engine deliberately refuses to run without one.
 - A private, bounded working directory with sufficient temporary disk space.
 
-Run the repository unit suite with `npm test`. The current worker tests use an injected process runner to test policy and orchestration without requiring FFmpeg binaries. They do not prove real codec compatibility, FFmpeg sandboxing, CPU/memory bounds, or end-to-end poster sanitization.
+Run the repository unit suite with `npm test`. The policy/orchestration tests use an injected process runner. A separate opt-in real integration test generates a synthetic MP4, transcodes it with real FFmpeg, checks H.264/AAC output with FFprobe, and decodes the derivative. CI runs that integration test on Ubuntu 24.04 after installing the distribution FFmpeg package. This is a codec/runtime smoke test, not proof of container sandboxing, pinned production binaries, mobile-device compatibility, or adversarial-media safety.
 
 ## Current engine boundary
 
@@ -19,11 +19,11 @@ Do not expose this function directly as an HTTP endpoint. Do not pass browser-su
 
 ## Not yet implemented
 
-- Container image and pinned OS/FFmpeg build.
+- Production container image and pinned OS/FFmpeg build.
 - Worker API authentication, queue claim/lease, idempotent completion and bounded concurrency.
 - OS/container CPU, memory, process, network and filesystem sandbox configuration.
-- Actual poster-sanitizer adapter and private Storage adapter.
-- Real iOS/Android media fixtures, malformed-file corpus and real FFmpeg integration tests.
+- Actual poster-sanitizer adapter and private Storage adapter. The sanitizer callback in the integration test is only a smoke-test transformation, not the production image sanitizer.
+- Real iOS/Android media fixtures, malformed-file corpus and adversarial decoder tests.
 - Deployment, monitoring, retry/dead-letter handling and cleanup scheduler.
 
 Until those items and the staging acceptance gates are complete, video remains disabled for publication.

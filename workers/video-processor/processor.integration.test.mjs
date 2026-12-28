@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, stat, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { processVideo, cleanupVideoResult } from "./processor.mjs";
+
+const enabled = process.env.KBB_FFMPEG_INTEGRATION === "1";
+const jobId = "2f1e7a44-1e0a-4e8b-9e3b-2a7c44b7d102";
+
+function command(binary, args) {
+  const result = spawnSync(binary, args, { encoding: "utf8", timeout: 120_000 });
+  if (result.error || result.status !== 0) {
+    throw new Error(`COMMAND_FAILED:${binary}:${result.stderr ?? result.error?.message ?? result.status}`);
+  }
+  return result.stdout;
+}
+
+test("real FFmpeg transcodes a generated MP4, validates derivatives and decodes output", { skip: !enabled }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-video-real-"));
+  const source = join(root, "fixture.mp4");
+  let result;
+  try {
+    command("ffmpeg", [
+      "-nostdin", "-hide_banner", "-v", "error", "-f", "lavfi",
+      "-i", "testsrc2=size=640x360:rate=24",
+      "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000",
+      "-t", "4", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-y", source,
+    ]);
+    const sourceInfo = await stat(source);
+    assert.ok(sourceInfo.size > 0 && sourceInfo.size < 50 * 1024 * 1024);
+
+    result = await processVideo({
+      inputPath: source,
+      jobId,
+      workRoot: root,
+      sanitizePoster: async (input, output) => {
+        command("ffmpeg", [
+          "-nostdin", "-hide_banner", "-v", "error", "-i", input,
+          "-frames:v", "1", "-map_metadata", "-1", "-c:v", "libwebp", "-y", output,
+        ]);
+      },
+    });
+
+    assert.equal(result.workerProfile, "kbb-h264-aac-v1");
+    assert.equal(result.hasAudio, true);
+    assert.ok(result.durationSeconds > 3.8 && result.durationSeconds < 4.2);
+    assert.ok(result.outputBytes > 0 && result.outputBytes <= 25 * 1024 * 1024);
+    assert.ok(result.posterBytes > 0 && result.posterBytes <= 2 * 1024 * 1024);
+
+    const probe = JSON.parse(command("ffprobe", [
+      "-v", "error", "-show_format", "-show_streams", "-of", "json", result.outputPath,
+    ]));
+    const video = probe.streams.find(stream => stream.codec_type === "video");
+    const audio = probe.streams.find(stream => stream.codec_type === "audio");
+    assert.equal(video.codec_name, "h264");
+    assert.equal(video.pix_fmt, "yuv420p");
+    assert.equal(audio.codec_name, "aac");
+
+    command("ffmpeg", ["-nostdin", "-hide_banner", "-v", "error", "-i", result.outputPath, "-f", "null", "-"]);
+  } finally {
+    if (result) await cleanupVideoResult(result);
+    await rm(root, { recursive: true, force: true });
+  }
+});

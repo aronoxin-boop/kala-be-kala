@@ -1,0 +1,40 @@
+name: Video worker FFmpeg integration
+on:
+  push:
+    branches:
+      - architecture/blueprint-v1
+    paths:
+      - 'workers/video-processor/**'
+      - 'tests/video-processor*'
+      - '.github/workflows/video-worker-integration.yml'
+  pull_request:
+    paths:
+      - 'workers/video-processor/**'
+      - 'tests/video-processor*'
+      - '.github/workflows/video-worker-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ffmpeg-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install FFmpeg runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+          ffmpeg -version
+          ffprobe -version
+      - name: Run worker policy and orchestration tests
+        run: node --test tests/video-processor.test.mjs
+      - name: Run real FFmpeg integration test
+        env:
+          KBB_FFMPEG_INTEGRATION: '1'
+        run: node --test workers/video-processor/processor.integration.test.mjs
