@@ -149,6 +149,56 @@ test("real FFmpeg preserves silent video without inventing an audio stream", { s
   }
 });
 
+
+
+test("oversized sparse input is rejected before media probing and cleaned up", { skip: !enabled }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-video-oversize-"));
+  const source = join(root, "oversized.mp4");
+  try {
+    const handle = await (await import("node:fs/promises")).open(source, "w");
+    try { await handle.truncate(50 * 1024 * 1024 + 1); } finally { await handle.close(); }
+    await assert.rejects(
+      processVideo({ inputPath: source, jobId: "6d3e8a21-4b7c-4f91-8a2d-5e6f0b1c3d74", workRoot: root, sanitizePoster }),
+      /INPUT_SIZE_LIMIT/,
+    );
+    assert.deepEqual((await readdir(root)).sort(), ["oversized.mp4"]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("real FFmpeg duration above the 30-second limit is rejected and cleaned up", { skip: !enabled }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-video-duration-"));
+  const source = join(root, "too-long.mp4");
+  try {
+    command("ffmpeg", [
+      "-nostdin", "-hide_banner", "-v", "error", "-f", "lavfi",
+      "-i", "color=c=black:s=320x180:r=1", "-t", "31",
+      "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-an", "-y", source,
+    ]);
+    await assert.rejects(
+      processVideo({ inputPath: source, jobId: "7e4f9b32-5c8d-4a01-9b3e-6f7a1c2d4e85", workRoot: root, sanitizePoster }),
+      /DURATION_LIMIT/,
+    );
+    assert.deepEqual((await readdir(root)).sort(), ["too-long.mp4"]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("real FFmpeg source wider than 1920 pixels is rejected and cleaned up", { skip: !enabled }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-video-dimensions-"));
+  const source = join(root, "too-wide.mp4");
+  try {
+    command("ffmpeg", [
+      "-nostdin", "-hide_banner", "-v", "error", "-f", "lavfi",
+      "-i", "color=c=black:s=1922x180:r=1", "-t", "1",
+      "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-an", "-y", source,
+    ]);
+    await assert.rejects(
+      processVideo({ inputPath: source, jobId: "8f5a0c43-6d9e-4b12-8c4f-7a8b2d3e5f96", workRoot: root, sanitizePoster }),
+      /DIMENSION_LIMIT/,
+    );
+    assert.deepEqual((await readdir(root)).sort(), ["too-wide.mp4"]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("malformed WebM is rejected and its isolated work directory is removed", { skip: !enabled }, async () => {
   const root = await mkdtemp(join(tmpdir(), "kbb-video-invalid-"));
   const source = join(root, "broken.webm");
