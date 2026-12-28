@@ -1,11 +1,11 @@
 # Canonical invite-only beta migration manifest — v1
 
 Status: REVIEWED ORDERING DRAFT — NOT EXECUTED
-Date: 2026-12-27
+Date: 2026-12-28
 Target: isolated Supabase beta project only (`yugxzcfimqkoneqdxvil`)
 Production project: explicitly out of scope
 Branch reviewed: `architecture/blueprint-v1`
-Reviewed branch base: `663827f8a98f327d0effa116d20fcad88c3ec162`
+Reviewed branch head: `e8d03330c59ff3b9e726ff365a61bd287805d577`
 
 ## Purpose and safety boundary
 
@@ -41,6 +41,7 @@ The following order follows the dependency graph and the current disposable SQL 
 | 12 | `supabase/drafts/20261225000300_offer_conversations.sql` | Offer-scoped conversations/messages; requires swap offer engine. |
 | 13 | `supabase/drafts/20261225000400_content-reporting-and-safety.sql` | Reports and moderator safety actions; requires listings, swap offers and conversations. |
 | 14 | `supabase/drafts/20261227000100_user_blocking.sql` | Private unilateral blocks and server-side guards for new offers, counteroffers and messages; requires profiles, swap offers and conversations. |
+| 15 | `supabase/drafts/20261227000200_private_notifications.sql` | Recipient-scoped notification records, offer-event and message triggers, and authenticated list/count/mark-read RPCs; requires swap offers, offer events, conversations, conversation members/messages, and user blocks. Notifications are derived server-side; message bodies are never copied. |
 
 The ordering above is the proposed canonical sequence, not a claim that hosted integration has been validated. The SQL CI fixture compiles the canonical drafts and tests their behavior in a disposable PostgreSQL environment; it does not provision Supabase Auth, Storage, Realtime, Edge Functions or actual project roles exactly as a hosted beta does.
 
@@ -82,3 +83,12 @@ Important: the draft's schema-specific default ACL statements do not remove Post
 ## Current decision
 
 **NO-GO for hosted migration and tester invitations.** This manifest resolves the ordering and legacy/canonical boundary only. The user-blocking draft is included as order 14 and remains unexecuted. It does not close Auth provider configuration, listing UI persistence, live media deployment, offer/chat UI integration, moderator bootstrap, browser acceptance, or backup/restore gates. No live Supabase project or branch was modified while preparing this document.
+
+
+## Notification migration audit — 2026-12-28
+
+The private notification draft was compared with the dependency graph and the disposable SQL workflow. It belongs after user blocking (order 14), because its triggers query `kala_private.user_blocks`; it also depends on the offer-event and conversation/message tables. The migration and its dedicated test are present in the SQL draft workflow in that order.
+
+The notification draft exposes only authenticated wrapper RPCs; the underlying table and private functions remain inaccessible to client roles. Event recipient IDs are resolved from trusted offer/conversation rows, duplicate events are idempotent, blocked pairs are suppressed, and message content is not persisted in notification records. These properties have disposable PostgreSQL test coverage, not live Supabase verification.
+
+The notification migration is now included in the proposed canonical beta sequence as order 15. This is a documentation correction only: no SQL was applied, no bucket/function/provider was configured, and the beta and production projects remain unchanged.
