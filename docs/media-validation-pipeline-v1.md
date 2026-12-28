@@ -64,6 +64,9 @@ Current execution status: media-validation unit-test run `51972114526`, created 
 
 ## 4. Video processing
 
+The detailed implementation contract is maintained in [video-processing-worker-contract-v1.md](./video-processing-worker-contract-v1.md). The current decision is to keep CPU-heavy probing/transcoding in a separately isolated container worker, not a hosted Edge Function. This is based on the documented Edge Function resource limits and must be revisited only if the runtime limits or measured workload materially change.
+
+
 A 16-byte MP4/WebM signature is not video validation. It does not establish a valid container, safe streams, supported codecs, duration, dimensions, frame rate or successful decode.
 
 Do not attempt to claim full video validation by extending the magic-byte list. A production video path needs a real container parser and preferably a bounded transcode/remux step (for example, a controlled FFmpeg-based worker) with explicit limits for duration, resolution, frame rate, streams, codec and output size. The worker must run with resource limits and must never publish an unprocessed original merely because its header matched.
