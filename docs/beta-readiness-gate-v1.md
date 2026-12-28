@@ -351,3 +351,17 @@ The isolated beta project was rechecked through read-only project/database inven
 ### Next gate
 
 The next meaningful step is controlled staging provisioning and real-account acceptance, not another feature addition. That requires explicit owner approval before any hosted migration, Auth-provider setting, bucket, secret, Edge Function deployment or other hosted write. Until then, continue only with source review, disposable tests and documentation; do not invite external testers.
+
+
+## Edge Function JWT configuration and exact-candidate CI — 2026-12-28
+
+**Verified development candidate:** `43762a5a8899ba9d151ffcc88bdd6ea7507feb40` on `architecture/blueprint-v1`.
+
+- Static quality workflow [52233291837](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52233291837) completed successfully on this exact commit. Dependency-free static checks, the complete Node test command, and Supabase draft guardrails all completed successfully. The focused `tests/edge-function-jwt-config.test.mjs` is included in that run; the workflow summary does not expose a test count, so no count is asserted here.
+- Media validation workflow [52233291859](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52233291859) completed successfully on this exact commit. Edge Function type-checks, sanitizer checks, JavaScript service tests, media validation/reservation/delivery tests, Standard Webhooks signature tests, EXIF/GPS removal tests and the isolated WASM experiment all completed successfully.
+- No SQL draft changed in this commit; the latest disposable PostgreSQL 17 SQL workflow remains [52165194617](https://github.com/aronoxin-boop/kala-be-kala/actions/runs/52165194617) on the prior SQL candidate. This is not a new SQL workflow run on `43762a5`.
+- `supabase/config.toml` now explicitly records Gateway JWT behavior for public UUID media delivery, owner-authenticated UUID media mutations, secret-protected cleanup and the signed Auth SMS hook. The focused test asserts that public delivery still has handler-side visibility/path/signed-URL gates, owner mutations retain JWT and permanent-user checks, and cleanup/SMS retain their compensating secret/signature controls.
+- The complete function dependency and staging order is recorded in `docs/edge-function-deployment-matrix-v1.md`. This remains a source/config review only.
+- `main` remains `b1da0a135c4aef0c343a1203ba8a806bc9a7b5c2`. No Supabase beta or production project was changed; no migrations, Auth settings, buckets, secrets, Edge Functions, schedules or SMS sends were performed.
+
+**Release decision remains NO-GO.** The served listing form is still preview-only. Real staging Auth, schema/RLS, private Storage, function deployment, two-account browser acceptance and backup/restore remain blocking. No external tester invitation is authorized by these CI results.

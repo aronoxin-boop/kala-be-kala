@@ -5,7 +5,7 @@ Date: 2026-12-28
 Target: isolated Supabase beta project only (`yugxzcfimqkoneqdxvil`)
 Production project: explicitly out of scope
 Branch reviewed: `architecture/blueprint-v1`
-Reviewed branch head: `e8d03330c59ff3b9e726ff365a61bd287805d577`
+Reviewed branch head: `43762a5a8899ba9d151ffcc88bdd6ea7507feb40`
 
 ## Purpose and safety boundary
 
@@ -92,3 +92,10 @@ The private notification draft was compared with the dependency graph and the di
 The notification draft exposes only authenticated wrapper RPCs; the underlying table and private functions remain inaccessible to client roles. Event recipient IDs are resolved from trusted offer/conversation rows, duplicate events are idempotent, blocked pairs are suppressed, and message content is not persisted in notification records. These properties have disposable PostgreSQL test coverage, not live Supabase verification.
 
 The notification migration is now included in the proposed canonical beta sequence as order 15. This is a documentation correction only: no SQL was applied, no bucket/function/provider was configured, and the beta and production projects remain unchanged.
+
+
+## Edge Function configuration review — 2026-12-28
+
+The source-level deployment matrix is documented in [`docs/edge-function-deployment-matrix-v1.md`](edge-function-deployment-matrix-v1.md). The public UUID listing-media delivery function is explicitly configured with Gateway JWT verification disabled only because its handler enforces public listing visibility, allowed category, canonical media paths and short-lived signed URLs from the private bucket. Owner upload/finalize/delete functions retain Gateway JWT verification and permanent-user checks. Cleanup is JWT-exempt only behind its dedicated high-entropy secret and bounded server-side cleanup controls. The Auth SMS hook is JWT-exempt only because it verifies the Standard Webhooks signature; it remains unconfigured and non-operational until provider and durable idempotency adapters are approved.
+
+This review added explicit `supabase/config.toml` entries and a focused regression test. It did not deploy or configure any function, secret, bucket, Auth provider or scheduler. Hosted beta and production remain unchanged.
