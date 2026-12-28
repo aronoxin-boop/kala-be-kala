@@ -199,6 +199,32 @@ test("real FFmpeg source wider than 1920 pixels is rejected and cleaned up", { s
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+
+
+test("real FFmpeg source above 30 fps is rejected and cleaned up", { skip: !enabled }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-video-framerate-"));
+  const source = join(root, "too-fast.mp4");
+  try {
+    command("ffmpeg", [
+      "-nostdin", "-hide_banner", "-v", "error", "-f", "lavfi",
+      "-i", "color=c=black:s=320x180:r=31", "-t", "1",
+      "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-an", "-y", source,
+    ]);
+    await assert.rejects(
+      processVideo({
+        inputPath: source,
+        jobId: "9a6b1d54-7e0f-4c23-9d5a-8b2c3e4f6a17",
+        workRoot: root,
+        sanitizePoster,
+      }),
+      /FRAME_RATE_LIMIT/,
+    );
+    assert.deepEqual((await readdir(root)).sort(), ["too-fast.mp4"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("malformed WebM is rejected and its isolated work directory is removed", { skip: !enabled }, async () => {
   const root = await mkdtemp(join(tmpdir(), "kbb-video-invalid-"));
   const source = join(root, "broken.webm");
