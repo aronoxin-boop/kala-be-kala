@@ -2,11 +2,25 @@
 [functions.get-ad-media-urls]
 verify_jwt = false
 
-# Owner-authenticated media upload reservation. JWT verification stays enabled.
+# Public delivery for active UUID listings. The handler independently validates
+# listing visibility, media ownership/path, category policy and signed URL access.
+[functions.get-listing-media-urls]
+verify_jwt = false
+
+# Owner-authenticated UUID listing media operations.
+[functions.reserve-listing-media-upload]
+verify_jwt = true
+
+[functions.finalize-listing-media]
+verify_jwt = true
+
+[functions.delete-listing-media]
+verify_jwt = true
+
+# Owner-authenticated legacy numeric ad-media operations.
 [functions.reserve-ad-media-upload]
 verify_jwt = true
 
-# Owner-authenticated media removal. JWT verification stays enabled.
 [functions.delete-ad-media]
 verify_jwt = true
 
