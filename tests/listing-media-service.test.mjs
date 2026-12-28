@@ -7,7 +7,7 @@ const listingId = "22222222-2222-4222-8222-222222222222";
 const reservationId = "33333333-3333-4333-8333-333333333333";
 const fileId = "44444444-4444-4444-8444-444444444444";
 const mediaId = "55555555-5555-4555-8555-555555555555";
-const file = (type = "image/jpeg") => new File(["1234567890"], "photo.jpg", { type });
+const file = (type = "image/jpeg", name = "photo.jpg") => new File(["1234567890"], name, { type });
 
 function makeClient({ reserve, upload, finalize, delivery, remove, user = { id: userId, is_anonymous: false }, listing = { id: listingId, owner_id: userId, status: "draft", deleted_at: null, expires_at: null }, media = [] } = {}) {
   const calls = [];
@@ -86,6 +86,18 @@ test("rejects anonymous Auth user before reading or deleting draft media", async
   assert.equal(calls.length, 0);
 });
 
+test("rejects video files before auth, reservation or Storage upload", async () => {
+  const { client, calls } = makeClient();
+  const service = createListingMediaService(client);
+  for (const selected of [file("video/mp4", "clip.mp4"), file("video/webm", "clip.webm")]) {
+    await assert.rejects(
+      service.uploadForDraft({ listingId, files: [selected] }),
+      /視頻|ویدئو|تصویرهای JPG/,
+    );
+  }
+  assert.equal(calls.length, 0);
+});
+
 test("rejects numeric or malformed listing IDs and unsupported files", async () => {
   const { client, calls } = makeClient();
   const service = createListingMediaService(client);
@@ -121,7 +133,7 @@ test("recovers draft media progress from owner-visible metadata after a refresh"
   const secondMediaId = "66666666-6666-4666-8666-666666666666";
   const { client } = makeClient({ media: [
     { id: mediaId, sort_order: 0, mime_type: "image/jpeg", byte_size: 1024 },
-    { id: secondMediaId, sort_order: 1, mime_type: "video/mp4", byte_size: 2048 },
+    { id: secondMediaId, sort_order: 1, mime_type: "image/webp", byte_size: 2048 },
   ] });
   const progress = await createListingMediaService(client).getDraftMediaProgress({ listingId });
   assert.deepEqual(progress, {
@@ -130,6 +142,13 @@ test("recovers draft media progress from owner-visible metadata after a refresh"
     nextSortOrder: 2,
     remainingSlots: 6,
   });
+});
+
+test("fails closed when recovered metadata contains a video not supported by finalization", async () => {
+  const { client } = makeClient({ media: [
+    { id: mediaId, sort_order: 0, mime_type: "video/mp4", byte_size: 1024 },
+  ] });
+  await assert.rejects(createListingMediaService(client).getDraftMediaProgress({ listingId }), /مشخصات رسانه/);
 });
 
 test("does not recover another user's or a non-draft listing", async () => {

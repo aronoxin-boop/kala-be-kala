@@ -5,16 +5,15 @@
  * separate from the legacy numeric ad-media service and is not wired to the
  * listing form until the full media lifecycle is integration-tested.
  */
-import { validateMediaFiles } from "../features/media/validation.js";
+import { getMediaKind, validateMediaFiles } from "../features/media/validation.js";
 
 const BUCKET = "listing-media";
 const MEDIA_EXTENSIONS = Object.freeze({
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
-  "video/mp4": "mp4",
-  "video/webm": "webm",
 });
+const IMAGE_MIME_BY_EXTENSION = Object.freeze({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function requireClient(client) {
@@ -30,7 +29,14 @@ function unwrap(result, message) {
   return result.data;
 }
 
-function validReservation(value, userId, listingId, file) {
+function uploadMimeType(file) {
+  const declared = String(file?.type ?? "").toLowerCase();
+  if (Object.hasOwn(MEDIA_EXTENSIONS, declared)) return declared;
+  const extension = typeof file?.name === "string" ? file.name.split(".").pop()?.toLowerCase() : "";
+  return IMAGE_MIME_BY_EXTENSION[extension] ?? null;
+}
+
+function validReservation(value, userId, listingId, file, mimeType) {
   if (!value || value.status !== "reserved" ||
       typeof value.reservationId !== "string" || !UUID.test(value.reservationId) ||
       typeof value.storagePath !== "string") return false;
@@ -38,7 +44,7 @@ function validReservation(value, userId, listingId, file) {
   return parts.length === 3 && parts[0].toLowerCase() === userId.toLowerCase() &&
     parts[1].toLowerCase() === listingId.toLowerCase() &&
     UUID.test(parts[2].slice(0, parts[2].lastIndexOf("."))) &&
-    parts[2].slice(parts[2].lastIndexOf(".") + 1).toLowerCase() === MEDIA_EXTENSIONS[file.type];
+    parts[2].slice(parts[2].lastIndexOf(".") + 1).toLowerCase() === MEDIA_EXTENSIONS[mimeType];
 }
 
 function validListingId(value) {
@@ -61,6 +67,14 @@ export function createListingMediaService(client) {
       }
       const validation = validateMediaFiles(files);
       if (!validation.valid) throw new Error("فایل‌های انتخاب‌شده معتبر نیستند.");
+      const uploadFiles = validation.files.map((file) => ({ file, mimeType: uploadMimeType(file) }));
+      const unsupported = uploadFiles.find((item) => item.mimeType === null);
+      if (unsupported) {
+        if (getMediaKind(unsupported.file) === "video") {
+          throw new Error("بارگذاری ویدئو هنوز فعال نیست؛ فعلاً فقط تصویرهای JPG، PNG و WebP قابل بارگذاری‌اند.");
+        }
+        throw new Error("فعلاً فقط تصویرهای JPG، PNG و WebP قابل بارگذاری‌اند.");
+      }
       if (startOrder + validation.files.length > 8) {
         throw new TypeError("تعداد رسانه‌ها از سقف مجاز بیشتر است.");
       }
@@ -71,22 +85,22 @@ export function createListingMediaService(client) {
 
       const completed = [];
       for (let index = 0; index < validation.files.length; index += 1) {
-        const file = validation.files[index];
+        const { file, mimeType } = uploadFiles[index];
         try {
         const reservation = unwrap(
           await client.functions.invoke("reserve-listing-media-upload", {
-            body: { listingId, mimeType: file.type, byteSize: file.size },
+            body: { listingId, mimeType, byteSize: file.size },
           }),
           "رزرو بارگذاری رسانه انجام نشد.",
         );
-        if (!validReservation(reservation, userId, listingId, file)) {
+        if (!validReservation(reservation, userId, listingId, file, mimeType)) {
           throw new Error("پاسخ رزرو بارگذاری معتبر نیست؛ مسیر فایل با حساب یا آگهی تطابق ندارد.");
         }
 
         const { error: uploadError } = await client.storage.from(BUCKET).upload(
           reservation.storagePath,
           file,
-          { contentType: file.type, upsert: false },
+          { contentType: mimeType, upsert: false },
         );
         if (uploadError) throw uploadError;
 
