@@ -119,6 +119,36 @@ test("real FFmpeg transcodes a generated WebM VP9/Opus file to the normalized MP
 });
 
 
+
+test("real FFmpeg preserves silent video without inventing an audio stream", { skip: !enabled }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "kbb-video-silent-"));
+  const source = join(root, "silent.mp4");
+  let result;
+  try {
+    command("ffmpeg", [
+      "-nostdin", "-hide_banner", "-v", "error", "-f", "lavfi",
+      "-i", "testsrc2=size=320x180:rate=15", "-t", "2",
+      "-c:v", "libx264", "-pix_fmt", "yuv420p", "-an", "-y", source,
+    ]);
+    result = await processVideo({
+      inputPath: source,
+      jobId: "5c2d9e71-3a4b-4f82-9c16-7d8e0a1b2c63",
+      workRoot: root,
+      sanitizePoster,
+    });
+    assert.equal(result.hasAudio, false);
+    const probe = JSON.parse(command("ffprobe", [
+      "-v", "error", "-show_format", "-show_streams", "-of", "json", result.outputPath,
+    ]));
+    assert.equal(probe.streams.filter(stream => stream.codec_type === "video").length, 1);
+    assert.equal(probe.streams.filter(stream => stream.codec_type === "audio").length, 0);
+    command("ffmpeg", ["-nostdin", "-hide_banner", "-v", "error", "-i", result.outputPath, "-f", "null", "-"]);
+  } finally {
+    if (result) await cleanupVideoResult(result);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("malformed WebM is rejected and its isolated work directory is removed", { skip: !enabled }, async () => {
   const root = await mkdtemp(join(tmpdir(), "kbb-video-invalid-"));
   const source = join(root, "broken.webm");
