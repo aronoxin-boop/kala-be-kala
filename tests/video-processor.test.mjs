@@ -23,6 +23,7 @@ test("probe policy rejects extra streams, excessive duration, dimensions and fra
   assert.throws(() => validateProbe({ ...validProbe, streams: [{ ...validProbe.streams[0], width: 3840 }] }, { extension: ".mp4" }), /DIMENSION_LIMIT/);
   assert.throws(() => validateProbe({ ...validProbe, streams: [{ ...validProbe.streams[0], avg_frame_rate: "60/1" }] }, { extension: ".mp4" }), /FRAME_RATE_LIMIT/);
   assert.throws(() => validateProbe({ ...validProbe, streams: [{ ...validProbe.streams[0], codec_name: "prores" }] }, { extension: ".mp4" }), /UNSUPPORTED_VIDEO_CODEC/);
+  assert.throws(() => validateProbe({ ...validProbe, format: { format_name: "matroska,webm", duration: "12.5" }, streams: [{ ...validProbe.streams[0], codec_name: "h264" }] }, { extension: ".webm" }), /UNSUPPORTED_VIDEO_CODEC/);
   assert.throws(() => validateProbe({ ...validProbe, streams: [{ ...validProbe.streams[0], disposition: { attached_pic: 1 } }] }, { extension: ".mp4" }), /UNSUPPORTED_ATTACHED_PICTURE/);
 });
 

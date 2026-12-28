@@ -18,7 +18,10 @@ export const VIDEO_LIMITS = Object.freeze({
 
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const VIDEO_EXTENSIONS = new Set([".mp4", ".webm"]);
-const VIDEO_CODECS = new Set(["h264", "hevc", "mpeg4", "vp8", "vp9", "av1"]);
+const VIDEO_CODECS_BY_EXTENSION = Object.freeze({
+  ".mp4": new Set(["h264", "hevc", "mpeg4", "av1"]),
+  ".webm": new Set(["vp8", "vp9", "av1"]),
+});
 
 function runProcess(binary, args, { timeoutMs, maxBuffer = 1024 * 1024, spawn = nodeSpawn }) {
   return new Promise((resolvePromise, reject) => {
@@ -97,7 +100,7 @@ export function validateProbe(probe, { extension, maxDurationSeconds = VIDEO_LIM
   const width = Number(video.width);
   const height = Number(video.height);
   const frameRate = parseRate(video.avg_frame_rate) || parseRate(video.r_frame_rate);
-  if (!VIDEO_CODECS.has(video.codec_name)) throw new Error("UNSUPPORTED_VIDEO_CODEC");
+  if (!VIDEO_CODECS_BY_EXTENSION[extension]?.has(video.codec_name)) throw new Error("UNSUPPORTED_VIDEO_CODEC");
   if (video.disposition?.attached_pic === 1) throw new Error("UNSUPPORTED_ATTACHED_PICTURE");
   if (!Number.isFinite(duration) || duration <= 0 || duration > maxDurationSeconds) throw new Error("DURATION_LIMIT");
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||

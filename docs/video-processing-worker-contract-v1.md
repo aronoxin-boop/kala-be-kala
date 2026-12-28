@@ -83,7 +83,7 @@ The worker is a non-root container with:
 - A bounded worker concurrency limit derived from measured peak memory per transcode.
 - Health checks, graceful shutdown, lease expiry recovery and a dead-letter alert path.
 
-Probe before transcoding. Reject unless the probe reports exactly one supported video stream, at most one supported audio stream, allowed codecs/container, expected duration/dimensions/frame rate and no disallowed stream types. Probe output is untrusted input: parse it defensively and impose a maximum output length.
+Probe before transcoding. Reject unless the probe reports exactly one supported video stream, at most one supported audio stream, allowed codecs/container, expected duration/dimensions/frame rate and no disallowed stream types. The prototype codec allowlist is H.264, HEVC, MPEG-4 Part 2 or AV1 in MP4; VP8, VP9 or AV1 in WebM; and AAC, Opus, Vorbis or MP3 for a single optional audio stream. Reject attached-picture/cover-art streams. Keep the extension-to-container-to-codec mapping explicit; never treat an extension or MIME declaration as codec evidence. Probe output is untrusted input: parse it defensively and impose a maximum output length.
 
 Transcode with a fixed, reviewed profile. Strip container, stream, chapter and location metadata. Do not pass through arbitrary subtitle, attachment, data or secondary streams. After transcode, run ffprobe again and verify output container, codec, dimensions, frame rate, duration, stream count and byte size. Decode representative frames (including first and final frames) to detect truncation/corruption. Generate a poster from a decoded frame and sanitize it through the image pipeline.
 
