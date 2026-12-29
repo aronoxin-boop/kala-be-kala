@@ -23,7 +23,7 @@ const VIDEO_CODECS_BY_EXTENSION = Object.freeze({
   ".webm": new Set(["vp8", "vp9", "av1"]),
 });
 
-function runProcess(binary, args, { timeoutMs, maxBuffer = 1024 * 1024, spawn = nodeSpawn }) {
+export function runProcess(binary, args, { timeoutMs, maxBuffer = 1024 * 1024, spawn = nodeSpawn }) {
   return new Promise((resolvePromise, reject) => {
     const child = spawn(binary, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     const stdout = [];
@@ -31,6 +31,7 @@ function runProcess(binary, args, { timeoutMs, maxBuffer = 1024 * 1024, spawn = 
     let stdoutBytes = 0;
     let stderrBytes = 0;
     let settled = false;
+    let terminalError = null;
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
@@ -38,26 +39,31 @@ function runProcess(binary, args, { timeoutMs, maxBuffer = 1024 * 1024, spawn = 
       if (error) reject(error);
       else resolvePromise(value);
     };
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      finish(new Error("PROCESS_TIMEOUT"));
-    }, timeoutMs);
-    child.stdout.on("data", chunk => {
-      stdoutBytes += chunk.length;
-      if (stdoutBytes > maxBuffer) {
+    const stop = error => {
+      if (settled || terminalError) return;
+      terminalError = error;
+      try {
         child.kill("SIGKILL");
-        finish(new Error("PROCESS_OUTPUT_LIMIT"));
-      } else stdout.push(chunk);
+      } catch {
+        finish(error);
+      }
+    };
+    const timer = setTimeout(() => stop(new Error("PROCESS_TIMEOUT")), timeoutMs);
+    child.stdout.on("data", chunk => {
+      if (terminalError) return;
+      stdoutBytes += chunk.length;
+      if (stdoutBytes > maxBuffer) stop(new Error("PROCESS_OUTPUT_LIMIT"));
+      else stdout.push(chunk);
     });
     child.stderr.on("data", chunk => {
+      if (terminalError) return;
       stderrBytes += chunk.length;
-      if (stderrBytes > maxBuffer) {
-        child.kill("SIGKILL");
-        finish(new Error("PROCESS_OUTPUT_LIMIT"));
-      } else stderr.push(chunk);
+      if (stderrBytes > maxBuffer) stop(new Error("PROCESS_OUTPUT_LIMIT"));
+      else stderr.push(chunk);
     });
-    child.on("error", () => finish(new Error("PROCESS_START_FAILED")));
+    child.on("error", () => finish(terminalError ?? new Error("PROCESS_START_FAILED")));
     child.on("close", code => {
+      if (terminalError) return finish(terminalError);
       if (code !== 0) return finish(new Error("PROCESS_FAILED"));
       finish(null, { stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr) });
     });

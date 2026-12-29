@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, readFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { processVideo, validateProbe, cleanupVideoResult } from "../workers/video-processor/processor.mjs";
+import { processVideo, validateProbe, cleanupVideoResult, runProcess } from "../workers/video-processor/processor.mjs";
 
 const jobId = "2f1e7a44-1e0a-4e8b-9e3b-2a7c44b7d102";
 const validProbe = {
@@ -87,4 +87,59 @@ test("worker rejects a symlink source before invoking media tools", async () => 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("process runner waits for killed child exit before rejecting output overflow", async () => {
+  const { EventEmitter } = await import("node:events");
+  const { PassThrough } = await import("node:stream");
+  let childClosed = false;
+  let killSignal;
+  const spawn = () => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = signal => {
+      killSignal = signal;
+      setTimeout(() => {
+        childClosed = true;
+        child.emit("close", null, "SIGKILL");
+      }, 20);
+      return true;
+    };
+    queueMicrotask(() => child.stdout.write(Buffer.alloc(8)));
+    return child;
+  };
+  await assert.rejects(
+    runProcess("fake-ffmpeg", [], { timeoutMs: 1000, maxBuffer: 4, spawn }),
+    /PROCESS_OUTPUT_LIMIT/,
+  );
+  assert.equal(killSignal, "SIGKILL");
+  assert.equal(childClosed, true);
+});
+
+test("process runner waits for killed child exit after timeout", async () => {
+  const { EventEmitter } = await import("node:events");
+  const { PassThrough } = await import("node:stream");
+  let childClosed = false;
+  let killSignal;
+  const spawn = () => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = signal => {
+      killSignal = signal;
+      setTimeout(() => {
+        childClosed = true;
+        child.emit("close", null, "SIGKILL");
+      }, 20);
+      return true;
+    };
+    return child;
+  };
+  await assert.rejects(
+    runProcess("fake-ffmpeg", [], { timeoutMs: 10, maxBuffer: 4, spawn }),
+    /PROCESS_TIMEOUT/,
+  );
+  assert.equal(killSignal, "SIGKILL");
+  assert.equal(childClosed, true);
 });
