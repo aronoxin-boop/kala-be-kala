@@ -9,7 +9,7 @@ This directory contains a provider-neutral Node.js processing engine. It is not 
 - A trusted poster sanitizer supplied by the worker composition root. The engine deliberately refuses to run without one.
 - A private, bounded working directory with sufficient temporary disk space.
 
-Run the repository unit suite with `npm test`. The policy/orchestration tests use an injected process runner. The opt-in real integration test generates a synthetic MP4, transcodes it with real FFmpeg, checks H.264/AAC output with FFprobe, and decodes the derivative.
+Run the repository unit suite with `npm test`. The policy/orchestration tests use an injected process runner. The opt-in real integration tests generate synthetic MP4 and WebM (VP9/Opus) fixtures, transcode them with real FFmpeg, check normalized H.264/AAC output with FFprobe, decode the derivatives, verify silent-video handling, and exercise malformed and over-limit media rejection.
 
 The CI workflow now builds a pinned-base container test harness and runs the tests inside a restricted container: no network, read-only root, non-root user, dropped capabilities, no-new-privileges, bounded memory/CPU/processes/file descriptors, and bounded tmpfs scratch space. See [the container isolation profile](../../docs/video-worker-container-isolation-v1.md). This is a hardened CI smoke test, not proof of a production sandbox or a byte-for-byte reproducible OS image.
 
@@ -26,7 +26,7 @@ Do not expose this function directly as an HTTP endpoint. Do not pass browser-su
 - A VM/microVM or stronger sandbox runtime for hostile media; OCI container restrictions alone are not a complete security boundary.
 - Worker API authentication, queue claim/lease, idempotent completion and bounded concurrency.
 - Actual poster-sanitizer adapter and private Storage adapter. The sanitizer callback in the integration test is only a smoke-test transformation, not the production image sanitizer.
-- Real WebM codec integration, iOS/Android media fixtures, malformed-file corpus and adversarial decoder tests.
+- iOS/Android media fixtures, a broader malformed-file corpus and adversarial decoder tests.
 - Deployment, monitoring, retry/dead-letter handling and cleanup scheduler.
 
 Until those items and the staging acceptance gates are complete, video remains disabled for publication.

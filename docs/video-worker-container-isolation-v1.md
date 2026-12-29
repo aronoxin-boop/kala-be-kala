@@ -44,7 +44,7 @@ docker run --rm \
   --env KBB_FFMPEG_INTEGRATION=1 kbb-video-worker-test:local
 ```
 
-The test generates a synthetic MP4, transcodes it, probes the output and decodes the derivative. The poster sanitizer in this test remains a smoke-test callback, not the production image sanitizer.
+The tests generate synthetic MP4 and WebM (VP9/Opus) fixtures, transcode them, probe and decode normalized derivatives, verify silent-video handling, and reject malformed or over-limit input. The poster sanitizer in these tests remains a smoke-test callback, not the production image sanitizer.
 
 ## Not covered
 
@@ -52,7 +52,7 @@ The test generates a synthetic MP4, transcodes it, probes the output and decodes
 - production service entrypoint, queue leases, retries, idempotency, Storage/Auth adapters or secret handling;
 - VM/microVM/gVisor/Kata isolation and hosting-provider enforcement;
 - production poster sanitizer integration;
-- WebM real-codec integration and real iOS/Android fixtures;
+- real iOS/Android media fixtures and a broader malformed/adversarial media corpus;
 - malformed/adversarial media corpus, fuzzing, crash containment and security review;
 - deployment, monitoring, cleanup scheduler, backup/restore and staging acceptance.
 
