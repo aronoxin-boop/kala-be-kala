@@ -106,10 +106,11 @@ as $enqueue$
 declare
   v_id uuid;
   v_existing kala_private.video_processing_jobs%rowtype;
+  v_matches integer;
 begin
   if p_idempotency_key is null or p_owner_id is null or p_listing_id is null
      or p_source_generation is null or p_source_storage_path is null
-     or p_worker_profile <> 'kbb-h264-aac-v1' then
+     or p_worker_profile is distinct from 'kbb-h264-aac-v1' then
     raise exception 'Invalid video job request' using errcode = '22023';
   end if;
 
@@ -133,6 +134,16 @@ begin
 
   if v_id is not null then return v_id; end if;
 
+  select count(*)::integer into v_matches
+  from kala_private.video_processing_jobs j
+  where j.idempotency_key = p_idempotency_key
+     or (j.listing_id = p_listing_id and j.source_generation = p_source_generation
+         and j.worker_profile = p_worker_profile);
+  if v_matches <> 1 then
+    raise exception 'Video idempotency key conflicts with a different request'
+      using errcode = '23505';
+  end if;
+
   select j.* into v_existing
   from kala_private.video_processing_jobs j
   where j.idempotency_key = p_idempotency_key
@@ -140,7 +151,8 @@ begin
          and j.worker_profile = p_worker_profile)
   for update;
 
-  if not found or v_existing.owner_id <> p_owner_id
+  if not found or v_existing.idempotency_key <> p_idempotency_key
+     or v_existing.owner_id <> p_owner_id
      or v_existing.listing_id <> p_listing_id
      or v_existing.source_storage_path <> p_source_storage_path
      or v_existing.source_generation <> p_source_generation
@@ -167,7 +179,7 @@ set search_path = pg_catalog
 as $claim$
 begin
   if p_worker_id is null or pg_catalog.length(p_worker_id) not between 1 and 100
-     or p_lease_seconds not between 30 and 900 then
+     or p_lease_seconds is null or p_lease_seconds not between 30 and 900 then
     raise exception 'Invalid video worker claim parameters' using errcode = '22023';
   end if;
 
@@ -216,7 +228,7 @@ set search_path = pg_catalog
 as $heartbeat$
 declare v_rows integer;
 begin
-  if p_lease_seconds not between 30 and 900 then
+  if p_lease_seconds is null or p_lease_seconds not between 30 and 900 then
     raise exception 'Invalid lease duration' using errcode = '22023';
   end if;
   update kala_private.video_processing_jobs
@@ -239,7 +251,135 @@ set search_path = pg_catalog
 as $retry$
 declare v_rows integer;
 begin
-  if p_error_code is null or p_error_code !~ '^[A-Z0-9_]{1,64}$' then
+  if p_error_code is null or p_error_code !~ '^[A-Z0-9_]{1,64}
+    raise exception 'Invalid video processing error code' using errcode = '22023';
+  end if;
+  update kala_private.video_processing_jobs j
+  set state = case when p_retryable and j.attempt_count < j.max_attempts
+                   then 'retry_wait' else 'failed' end,
+      available_at = case when p_retryable and j.attempt_count < j.max_attempts
+        then pg_catalog.clock_timestamp()
+          + pg_catalog.make_interval(secs =>
+              (15 * pg_catalog.power(2::numeric, greatest(j.attempt_count - 1, 0)))::integer
+              + (pg_catalog.random() * 10)::integer)
+        else j.available_at end,
+      lease_token = null, lease_expires_at = null, worker_id = null,
+      last_error_code = p_error_code, updated_at = pg_catalog.clock_timestamp()
+  where j.id = p_job_id and j.state = 'processing'
+    and j.lease_token = p_lease_token and j.lease_expires_at > pg_catalog.clock_timestamp();
+  get diagnostics v_rows = row_count;
+  return v_rows = 1;
+end
+$retry$;
+
+-- Finalize only after the trusted adapter has uploaded immutable objects to
+-- the private bucket. This creates an internal manifest; it does not publish media.
+create or replace function public.finalize_video_processing_job(
+  p_job_id uuid,
+  p_lease_token uuid,
+  p_output_storage_path text,
+  p_poster_storage_path text,
+  p_output_byte_size bigint,
+  p_duration_seconds numeric,
+  p_width integer,
+  p_height integer,
+  p_frame_rate numeric,
+  p_has_audio boolean
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $finalize$
+declare
+  v_job kala_private.video_processing_jobs%rowtype;
+  v_rows integer;
+  v_prefix text;
+begin
+  select j.* into v_job from kala_private.video_processing_jobs j
+  where j.id = p_job_id and j.state = 'processing'
+    and j.lease_token = p_lease_token
+    and j.lease_expires_at > pg_catalog.clock_timestamp()
+  for update;
+  if not found then return false; end if;
+
+  v_prefix := 'video-derived/' || p_job_id::text || '/' || v_job.worker_profile || '/';
+  if p_output_storage_path <> v_prefix || p_output_storage_path !~ '/normalized[.]mp4$'
+     or p_poster_storage_path <> v_prefix || p_poster_storage_path !~ '/poster[.]webp$'
+     or p_output_byte_size not between 1 and 26214400
+     or p_duration_seconds <= 0 or p_duration_seconds > 30
+     or p_width not between 1 and 1920 or p_height not between 1 and 1080
+     or p_frame_rate <= 0 or p_frame_rate > 30 or p_has_audio is null then
+    raise exception 'Invalid video derivative manifest' using errcode = '22023';
+  end if;
+
+  perform 1 from storage.objects o
+  where o.bucket_id = 'video-derived-private' and o.name = p_output_storage_path;
+  if not found then
+    raise exception 'Normalized video object is missing' using errcode = '23503';
+  end if;
+  perform 1 from storage.objects o
+  where o.bucket_id = 'video-derived-private' and o.name = p_poster_storage_path;
+  if not found then
+    raise exception 'Sanitized poster object is missing' using errcode = '23503';
+  end if;
+
+  insert into kala_private.video_processing_manifests(
+    job_id, listing_id, output_storage_path, poster_storage_path,
+    output_byte_size, duration_seconds, width, height, frame_rate,
+    has_audio, worker_profile
+  ) values (
+    v_job.id, v_job.listing_id, p_output_storage_path, p_poster_storage_path,
+    p_output_byte_size, p_duration_seconds, p_width, p_height, p_frame_rate,
+    p_has_audio, v_job.worker_profile
+  )
+  ;
+
+  update kala_private.video_processing_jobs
+  set state = 'ready', output_storage_path = p_output_storage_path,
+      poster_storage_path = p_poster_storage_path, output_byte_size = p_output_byte_size,
+      duration_seconds = p_duration_seconds, width = p_width, height = p_height,
+      frame_rate = p_frame_rate, has_audio = p_has_audio,
+      lease_token = null, lease_expires_at = null, worker_id = null,
+      ready_at = pg_catalog.clock_timestamp(), updated_at = pg_catalog.clock_timestamp()
+  where id = p_job_id and state = 'processing' and lease_token = p_lease_token
+    and lease_expires_at > pg_catalog.clock_timestamp();
+  get diagnostics v_rows = row_count;
+  if v_rows <> 1 then
+    raise exception 'Video job lease was lost during finalization' using errcode = '40001';
+  end if;
+  return true;
+end
+$finalize$;
+
+revoke all on function public.enqueue_video_processing_job(uuid,uuid,uuid,text,uuid,text)
+  from public, anon, authenticated;
+revoke all on function public.claim_video_processing_job(text,integer)
+  from public, anon, authenticated;
+revoke all on function public.heartbeat_video_processing_job(uuid,uuid,integer)
+  from public, anon, authenticated;
+revoke all on function public.retry_video_processing_job(uuid,uuid,text,boolean)
+  from public, anon, authenticated;
+revoke all on function public.finalize_video_processing_job(uuid,uuid,text,text,bigint,numeric,integer,integer,numeric,boolean)
+  from public, anon, authenticated;
+
+grant execute on function public.enqueue_video_processing_job(uuid,uuid,uuid,text,uuid,text) to service_role;
+grant execute on function public.claim_video_processing_job(text,integer) to service_role;
+grant execute on function public.heartbeat_video_processing_job(uuid,uuid,integer) to service_role;
+grant execute on function public.retry_video_processing_job(uuid,uuid,text,boolean) to service_role;
+grant execute on function public.finalize_video_processing_job(uuid,uuid,text,text,bigint,numeric,integer,integer,numeric,boolean) to service_role;
+
+commit;
+
+-- Review gates before use:
+-- * Run against a disposable PostgreSQL/Supabase instance with the exact core schema.
+-- * Add tests for two concurrent claimers, stale-token heartbeat/retry/finalize,
+--   duplicate enqueue, retry exhaustion, and atomic manifest rollback.
+-- * Add Storage create-only semantics/checksum verification and cleanup reconciliation.
+-- * Review the service_role-only public RPC exposure and move worker RPCs to a
+--   dedicated non-exposed schema before production composition.
+-- * This draft intentionally does not create buckets, deploy functions, or publish listing_media.
+ or p_retryable is null then
     raise exception 'Invalid video processing error code' using errcode = '22023';
   end if;
   update kala_private.video_processing_jobs j
