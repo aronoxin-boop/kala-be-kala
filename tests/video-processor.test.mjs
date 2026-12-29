@@ -143,3 +143,37 @@ test("process runner waits for killed child exit after timeout", async () => {
   assert.equal(killSignal, "SIGKILL");
   assert.equal(childClosed, true);
 });
+
+test("process runner maps spawn failures to a stable error", async () => {
+  const { EventEmitter } = await import("node:events");
+  const { PassThrough } = await import("node:stream");
+  const spawn = () => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => true;
+    queueMicrotask(() => child.emit("error", new Error("host detail must not leak")));
+    return child;
+  };
+  await assert.rejects(
+    runProcess("missing-binary", [], { timeoutMs: 1000, spawn }),
+    error => error.message === "PROCESS_START_FAILED",
+  );
+});
+
+test("process runner maps non-zero child exit to a stable error", async () => {
+  const { EventEmitter } = await import("node:events");
+  const { PassThrough } = await import("node:stream");
+  const spawn = () => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => true;
+    queueMicrotask(() => child.emit("close", 7, null));
+    return child;
+  };
+  await assert.rejects(
+    runProcess("fake-ffmpeg", [], { timeoutMs: 1000, spawn }),
+    error => error.message === "PROCESS_FAILED",
+  );
+});
