@@ -1,7 +1,8 @@
 -- DRAFT ONLY — NOT APPLIED to beta or production Supabase.
 -- Durable video job queue with idempotent enqueue, lease fencing and retry/finalize.
--- Requires: public.listings, auth.users, kala_private schema, and a private
--- Storage bucket named video-derived-private. This draft does NOT create the bucket.
+-- Requires: public.listings, public.listing_media, auth.users, kala_private schema,
+-- the existing listing-media source bucket, and a private video-derived-private bucket.
+-- This draft does NOT create either bucket.
 -- Worker must not receive database credentials; a separate trusted adapter calls these RPCs.
 
 begin;
@@ -120,6 +121,21 @@ begin
   for update;
   if not found then
     raise exception 'Listing is unavailable for video processing' using errcode = '42501';
+  end if;
+
+  perform 1 from public.listing_media m
+  where m.listing_id = p_listing_id and m.storage_path = p_source_storage_path
+    and m.mime_type in ('video/mp4','video/webm') and m.deletion_state = 'ready';
+  if not found then
+    raise exception 'Source video is not registered as ready listing media'
+      using errcode = '42501';
+  end if;
+
+  perform 1 from storage.objects o
+  where o.bucket_id = 'listing-media' and o.name = p_source_storage_path
+    and o.owner_id = p_owner_id::text;
+  if not found then
+    raise exception 'Source video object is unavailable' using errcode = '42501';
   end if;
 
   insert into kala_private.video_processing_jobs(
