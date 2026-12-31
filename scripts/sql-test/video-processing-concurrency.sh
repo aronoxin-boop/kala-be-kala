@@ -6,7 +6,7 @@ JOB_ID=""
 
 # Both sessions begin before either commits. The first claimant holds the row
 # lock while sleeping; the second must skip the locked row and return no job.
-claim_sql="begin; select job_id from public.claim_video_processing_job('parallel-worker',180); select pg_sleep(2); commit;"
+claim_sql="begin; select job_id from kala_private.claim_video_processing_job('parallel-worker',180); select pg_sleep(2); commit;"
 set +e
 docker exec "$CONTAINER_ID" psql "${DB_ARGS[@]}" -Atq -c "$claim_sql" > /tmp/video-claim-a.log 2>&1 &
 PID_A=$!
