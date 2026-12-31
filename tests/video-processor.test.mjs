@@ -68,7 +68,7 @@ test("worker runs fixed argument arrays, re-probes output and requires sanitized
     assert.ok(transcode.args.includes("-map_metadata"));
     assert.ok(transcode.args.includes("-map_chapters"));
     assert.ok(transcode.args.includes("-sn"));
-    const unexpectedPath = result.outputPath.replace(/normalized\\.mp4$/, "unexpected.tmp");
+    const unexpectedPath = result.outputPath.replace(/normalized\.mp4$/, "unexpected.tmp");
     await writeFile(unexpectedPath, "must not be recursively deleted");
     await assert.rejects(cleanupVideoResult(result), /UNEXPECTED_WORK_DIRECTORY_CONTENT/);
     assert.equal(await readFile(unexpectedPath, "utf8"), "must not be recursively deleted");
