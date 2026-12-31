@@ -15,7 +15,7 @@ insert into public.listings(
  province_name, city_name, status
 )
 select
- '44444444-4444-4444-8444-444444444444',
+ '12121212-1212-4212-8212-121212121212',
  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
  c.id, 'Video queue test listing', 'Test item', 'Queue lifecycle integration test',
  'خوزستان', 'مسجدسلیمان', 'draft'
@@ -30,15 +30,15 @@ on conflict (id) do nothing;
 insert into storage.objects(bucket_id,name,owner_id)
 values (
  'listing-media',
- 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/55555555-5555-4555-8555-555555555555.mp4',
+ 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/12121212-1212-4212-8212-121212121212/55555555-5555-4555-8555-555555555555.mp4',
  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 )
 on conflict do nothing;
 
 insert into public.listing_media(listing_id,storage_path,mime_type,byte_size,sort_order)
 values (
- '44444444-4444-4444-8444-444444444444',
- 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/55555555-5555-4555-8555-555555555555.mp4',
+ '12121212-1212-4212-8212-121212121212',
+ 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/12121212-1212-4212-8212-121212121212/55555555-5555-4555-8555-555555555555.mp4',
  'video/mp4',4096,0
 )
 on conflict (storage_path) do nothing;
@@ -57,15 +57,15 @@ begin
   v_job := public.enqueue_video_processing_job(
     '66666666-6666-4666-8666-666666666666',
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    '44444444-4444-4444-8444-444444444444',
-    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/55555555-5555-4555-8555-555555555555.mp4',
+    '12121212-1212-4212-8212-121212121212',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/12121212-1212-4212-8212-121212121212/55555555-5555-4555-8555-555555555555.mp4',
     '77777777-7777-4777-8777-777777777777'
   );
   v_same_job := public.enqueue_video_processing_job(
     '66666666-6666-4666-8666-666666666666',
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    '44444444-4444-4444-8444-444444444444',
-    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/55555555-5555-4555-8555-555555555555.mp4',
+    '12121212-1212-4212-8212-121212121212',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/12121212-1212-4212-8212-121212121212/55555555-5555-4555-8555-555555555555.mp4',
     '77777777-7777-4777-8777-777777777777'
   );
   if v_job is distinct from v_same_job then
@@ -76,8 +76,8 @@ begin
     perform public.enqueue_video_processing_job(
       '88888888-8888-4888-8888-888888888888',
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      '44444444-4444-4444-8444-444444444444',
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/55555555-5555-4555-8555-555555555555.mp4',
+      '12121212-1212-4212-8212-121212121212',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/12121212-1212-4212-8212-121212121212/55555555-5555-4555-8555-555555555555.mp4',
       '77777777-7777-4777-8777-777777777777'
     );
   exception when unique_violation then
