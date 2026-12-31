@@ -166,6 +166,7 @@ create or replace function public.finalize_listing_media(
   p_listing_id uuid,
   p_storage_path text,
   p_mime_type text,
+  p_source_byte_size bigint,
   p_byte_size bigint,
   p_sort_order smallint default 0
 )
@@ -182,8 +183,8 @@ declare
   v_new_id uuid;
 begin
   if p_owner_id is null or p_listing_id is null or p_storage_path is null
-     or p_mime_type is null or p_byte_size is null
-     or p_sort_order is null or p_sort_order < 0 or p_sort_order > 7 then
+     or p_mime_type is null or p_source_byte_size is null
+     or p_byte_size is null or p_sort_order is null or p_sort_order < 0 or p_sort_order > 7 then
     raise exception 'Invalid media finalization request' using errcode = '22023';
   end if;
 
@@ -200,7 +201,7 @@ begin
     and r.listing_id = p_listing_id
   for update;
   if not found or v_reservation.mime_type is distinct from p_mime_type
-     or v_reservation.expected_byte_size is distinct from p_byte_size
+     or v_reservation.expected_byte_size is distinct from p_source_byte_size
      or (v_reservation.state <> 'reserved' and v_reservation.state <> 'consumed')
      or (v_reservation.state = 'reserved' and v_reservation.expires_at <= clock_timestamp()) then
     raise exception 'Matching active media reservation is unavailable' using errcode = '42501';
@@ -243,9 +244,9 @@ begin
 end
 $finalize$;
 
-revoke all on function public.finalize_listing_media(uuid, uuid, text, text, bigint, smallint)
+revoke all on function public.finalize_listing_media(uuid, uuid, text, text, bigint, bigint, smallint)
   from public, anon, authenticated;
-grant execute on function public.finalize_listing_media(uuid, uuid, text, text, bigint, smallint)
+grant execute on function public.finalize_listing_media(uuid, uuid, text, text, bigint, bigint, smallint)
   to service_role;
 
 commit;

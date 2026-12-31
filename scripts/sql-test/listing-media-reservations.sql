@@ -57,16 +57,30 @@ BEGIN
   v_media_id := public.finalize_listing_media(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '33333333-3333-4333-8333-333333333333',
-    v_path, 'image/jpeg', 2048, 0::smallint
+    v_path, 'image/jpeg', 2048, 1984, 0::smallint
   );
   IF v_media_id IS NULL THEN
     RAISE EXCEPTION 'Finalization RPC did not return a media ID';
   END IF;
+  IF (SELECT byte_size FROM public.listing_media WHERE id=v_media_id) <> 1984 THEN
+    RAISE EXCEPTION 'Finalized metadata did not store the sanitized output byte size';
+  END IF;
+
+  BEGIN
+    PERFORM public.finalize_listing_media(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      '33333333-3333-4333-8333-333333333333',
+      v_path, 'image/jpeg', 2047, 1984, 0::smallint
+    );
+    RAISE EXCEPTION 'Finalization accepted a source size different from the reservation';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
 
   v_retry_id := public.finalize_listing_media(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '33333333-3333-4333-8333-333333333333',
-    v_path, 'image/jpeg', 2048, 0::smallint
+    v_path, 'image/jpeg', 2048, 1984, 0::smallint
   );
   IF v_retry_id <> v_media_id THEN
     RAISE EXCEPTION 'Finalization retry was not idempotent';

@@ -106,7 +106,12 @@ export function createListingMediaService(client) {
 
         const finalized = unwrap(
           await client.functions.invoke("finalize-listing-media", {
-            body: { listingId, storagePath: reservation.storagePath, sortOrder: startOrder + index },
+            body: {
+              listingId,
+              storagePath: reservation.storagePath,
+              sourceByteSize: file.size,
+              sortOrder: startOrder + index,
+            },
           }),
           "تأیید نهایی رسانه انجام نشد؛ فایل برای پاک‌سازی امن علامت‌گذاری خواهد شد.",
         );

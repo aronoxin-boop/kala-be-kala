@@ -59,7 +59,10 @@ test("UUID listing upload reserves, uploads privately and finalizes in order", a
   assert.equal(calls[1][4].upsert, false);
   assert.deepEqual(calls[0][2].body, { listingId, mimeType: "image/jpeg", byteSize: 10 });
   assert.deepEqual(calls[2][2].body, {
-    listingId, storagePath: `${userId}/${listingId}/${fileId}.jpg`, sortOrder: 0,
+    listingId,
+    storagePath: `${userId}/${listingId}/${fileId}.jpg`,
+    sourceByteSize: 10,
+    sortOrder: 0,
   });
 });
 

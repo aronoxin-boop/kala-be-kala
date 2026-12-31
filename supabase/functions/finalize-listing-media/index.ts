@@ -60,6 +60,7 @@ function parseRequestBody(value: unknown): {
   listingId: string;
   storagePath: string;
   sortOrder: number;
+  sourceByteSize: number;
 } | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
@@ -72,8 +73,16 @@ function parseRequestBody(value: unknown): {
   const sortOrder = body.sortOrder === undefined ? 0 : body.sortOrder;
   if (!Number.isInteger(sortOrder) || (sortOrder as number) < 0 ||
     (sortOrder as number) > 7) return null;
+  const sourceByteSize = body.sourceByteSize;
+  if (!Number.isSafeInteger(sourceByteSize) || (sourceByteSize as number) < 1 ||
+    (sourceByteSize as number) > MAX_MEDIA_BYTES) return null;
 
-  return { listingId: listingId.toLowerCase(), storagePath: body.storagePath, sortOrder: sortOrder as number };
+  return {
+    listingId: listingId.toLowerCase(),
+    storagePath: body.storagePath,
+    sortOrder: sortOrder as number,
+    sourceByteSize: sourceByteSize as number,
+  };
 }
 
 
@@ -166,7 +175,12 @@ async function processUploadedImage(
 
   try {
     const sanitized = sanitizeListingImage(bytes);
-    return { bytes: sanitized, contentType: validation.contentType };
+    if (sanitized.byteLength < 1 || sanitized.byteLength > MAX_MEDIA_BYTES) return null;
+    return {
+      bytes: sanitized,
+      contentType: validation.contentType,
+      sourceByteSize: blob.size,
+    };
   } catch {
     return null;
   }
@@ -307,6 +321,7 @@ Deno.serve(async (req: Request) => {
         p_listing_id: input.listingId,
         p_storage_path: input.storagePath,
         p_mime_type: processed.contentType,
+        p_source_byte_size: processed.sourceByteSize,
         p_byte_size: processed.bytes.byteLength,
         p_sort_order: input.sortOrder,
       },
