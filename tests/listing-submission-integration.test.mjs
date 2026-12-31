@@ -43,7 +43,7 @@ function makeClient({ failUpload = false } = {}) {
         if (name === "finalize-listing-media") {
           assert.deepEqual(options.body, {
             listingId, storagePath: `${userId}/${listingId}/${fileId}.jpg`,
-            sortOrder: 0,
+            sourceByteSize: 10, sortOrder: 0,
           });
           return { data: { status: "finalized", mediaId }, error: null };
         }
