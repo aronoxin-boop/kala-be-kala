@@ -49,6 +49,13 @@ BEGIN
   );
   v_failed := false;
   BEGIN
+    INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/99999999-9999-4999-8999-999999999999.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  IF NOT v_failed THEN RAISE EXCEPTION 'Owner A unexpectedly uploaded directly to the reserved derivative path'; END IF;
+
+  v_failed := false;
+  BEGIN
     INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES ('listing-media','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/55555555-5555-4555-8555-555555555555.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
   END;
