@@ -1,6 +1,6 @@
 # Idempotent image finalization and interrupted-upload recovery v1
 
-Status: **design decision; implementation pending**  
+Status: **implemented in draft branch; live deployment and real Storage integration remain pending**  
 Scope: UUID listing-media image upload/finalization only. This document does not authorize a live Supabase change or deployment.
 
 ## Problem confirmed in the current draft
@@ -79,6 +79,22 @@ Never overwrite the browser-uploaded source object. Keep source and processed de
 - Wrong owner, listing, reservation, source path, derivative path, MIME, byte size, or hash is rejected.
 - Storage object existence/size checks and SHA-256 checks are tested separately; isolated PostgreSQL tests are not described as real Storage integration tests.
 
-## Current boundary
+## Draft implementation now present
 
-The current draft implementation is **not safe to describe as retry-safe after the in-place overwrite step**. Until this design is implemented and the above tests pass, do not wire the media flow into the live listing form, do not deploy the Edge Functions, and do not apply draft SQL to either Supabase project. The current front-end remains preview-only.
+The development branch now contains the first coordinated implementation:
+
+- `20261231000100_immutable_listing_media_finalization.sql` reserves a separate derivative path, stores the processed manifest, associates canonical media with its reservation, exposes a service-role-only reservation status RPC, and makes finalization idempotent by reservation identity plus immutable metadata.
+- `reserve-listing-media-upload` creates independent source and derivative UUID paths. Only the source path is returned to the browser; the derivative path remains in the private reservation row.
+- `finalize-listing-media` verifies the reservation, keeps the source untouched during processing, creates the derivative with upsert disabled, and accepts an existing derivative only after a full byte-for-byte SHA-256 match. A consumed reservation returns its already-committed media ID without downloading or re-encoding the source.
+- `immutable-image-object.js` contains the create-only upload and collision verification logic. Unit tests cover initial creation, exact-match reuse, mismatched existing bytes, missing objects, and SHA-256.
+- `20261231000200_listing_media_committed_source_cleanup.sql` extends the fenced cleanup queue to committed source objects and abandoned derivatives. The worker re-checks canonical media references immediately before deletion and will not remove a derivative already linked to a listing.
+- The SQL test fixture now models Storage object metadata, and reservation/Storage-policy tests use separate source and derivative paths. The Storage policy test explicitly verifies that a browser cannot upload directly to the reserved derivative path.
+
+## Remaining limits and deployment boundary
+
+- The retry contract is implemented for a caller that retains the source path and can retry the finalize request. Full browser-restart recovery when the reservation response itself was lost still needs a client-side reservation recovery/status flow; do not claim that complete browser-session recovery is finished.
+- The SQL tests use an isolated PostgreSQL fixture. They validate database constraints, reservation identity, finalization idempotency, queue leases, and object-size metadata checks, but they are **not** a real Supabase Storage upload/download integration test.
+- Source deletion is attempted immediately after commit and is also queued for bounded retry. The worker's derivative-reference guard is implemented in the Edge Function; an actual deployed Storage run remains untested.
+- No live database, Storage bucket, Edge Function, secret, or Auth configuration has been changed.
+
+Do not wire the media flow into the live listing form, deploy the Edge Functions, or apply draft SQL to either Supabase project until the deployment sequence and real Storage integration checks are completed. The current front-end remains preview-only.
