@@ -57,7 +57,10 @@ test("UUID listing upload reserves, uploads privately and finalizes in order", a
     "reserve-listing-media-upload", "listing-media", "finalize-listing-media",
   ]);
   assert.equal(calls[1][4].upsert, false);
-  assert.deepEqual(calls[0][2].body, { listingId, mimeType: "image/jpeg", byteSize: 10 });
+  assert.equal(calls[0][2].body.listingId, listingId);
+  assert.equal(calls[0][2].body.mimeType, "image/jpeg");
+  assert.equal(calls[0][2].body.byteSize, 10);
+  assert.match(calls[0][2].body.clientRequestId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.deepEqual(calls[2][2].body, {
     listingId,
     storagePath: `${userId}/${listingId}/${fileId}.jpg`,
@@ -245,4 +248,34 @@ test("does not recover expired or malformed-expiry drafts", async () => {
     createListingMediaService(malformed.client).getDraftMediaProgress({ listingId }),
     /در دسترس نیست/,
   );
+});
+
+
+test("uses the durable journal request UUID for a reserve retry after a lost response", async () => {
+  const requestId = "77777777-7777-4777-8777-777777777777";
+  let reserveCalls = 0;
+  const journal = {
+    available: true,
+    ensure: async () => ({
+      status: "prepared", clientRequestId: requestId,
+    }),
+    update: async () => true,
+  };
+  const { client, calls } = makeClient({
+    reserve: async () => {
+      reserveCalls += 1;
+      if (reserveCalls === 1) return { data: null, error: new Error("response lost") };
+      return { data: {
+        status: "reserved", reservationId,
+        storagePath: `${userId}/${listingId}/${fileId}.jpg`,
+      }, error: null };
+    },
+  });
+  const service = createListingMediaService(client, { recoveryStore: journal });
+  await assert.rejects(service.uploadForDraft({ listingId, files: [file()] }), /response lost/);
+  const ids = await service.uploadForDraft({ listingId, files: [file()] });
+  assert.deepEqual(ids, [mediaId]);
+  const reserveBodies = calls.filter(call => call[1] === "reserve-listing-media-upload").map(call => call[2].body);
+  assert.equal(reserveBodies.length, 2);
+  assert.deepEqual(reserveBodies.map(body => body.clientRequestId), [requestId, requestId]);
 });

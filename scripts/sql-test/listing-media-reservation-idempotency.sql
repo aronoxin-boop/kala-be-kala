@@ -51,7 +51,8 @@ BEGIN
   END IF;
 
   UPDATE kala_private.listing_media_upload_reservations
-  SET expires_at = clock_timestamp() - interval '1 second'
+  SET created_at = clock_timestamp() - interval '1 hour',
+      expires_at = clock_timestamp() - interval '1 second'
   WHERE id = v_first.reservation_id;
   select * into v_retry from public.reserve_listing_media_upload_idempotent(
     v_owner, v_listing, v_key, 'image/jpeg', 2048
