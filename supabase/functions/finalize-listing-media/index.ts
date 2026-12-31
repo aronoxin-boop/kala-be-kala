@@ -221,8 +221,12 @@ Deno.serve(async (req: Request) => {
     }
 
     if (reservation.state === "consumed") {
-      if (typeof reservation.media_id !== "string") {
-        return json(409, { error: "media_finalize_failed" }, origin, allowedOrigins);
+      if (typeof reservation.media_id !== "string" ||
+          reservation.finalized_sort_order !== input.sortOrder ||
+          typeof reservation.content_sha256 !== "string" ||
+          !/^[0-9a-f]{64}$/.test(reservation.content_sha256) ||
+          Number(reservation.processed_byte_size) < 1) {
+        return json(409, { error: "media_finalize_conflict" }, origin, allowedOrigins);
       }
       return json(200, { mediaId: reservation.media_id, status: "finalized", recovered: true }, origin, allowedOrigins);
     }
