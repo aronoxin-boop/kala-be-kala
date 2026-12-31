@@ -82,3 +82,23 @@ test("rejects incomplete dependencies and invalid draft UUIDs", async () => {
   const h = makeHarness();
   await assert.rejects(h.recovery.onDraftCreated("not-a-uuid"), /valid server draft UUID/);
 });
+
+test("clears the local retry suffix after a controller retry succeeds", async () => {
+  let attempts = 0;
+  const h = makeHarness({ media: [
+    { id: 8, source: fileA, preparedFile: fileA, status: "ready" },
+  ], workflowOverrides: {
+    async uploadRecoveredFiles() {
+      return { submitted: false, reason: "media-pending" };
+    },
+    async retryMedia() {
+      attempts += 1;
+      return { submitted: true };
+    },
+  } });
+  await h.recovery.recover();
+  assert.equal((await h.recovery.resumeRemaining()).reason, "media-pending");
+  assert.equal((await h.recovery.retryMedia()).submitted, true);
+  assert.equal(attempts, 1);
+  assert.deepEqual(await h.recovery.resumeRemaining(), { submitted: false, reason: "nothing-to-resume" });
+});

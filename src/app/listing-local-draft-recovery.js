@@ -103,8 +103,13 @@ export function createListingLocalDraftRecovery({ localDraftStore, workflow } = 
       return result;
     },
 
-    retryMedia() {
-      return workflow.retryMedia();
+    async retryMedia() {
+      const result = await workflow.retryMedia();
+      if (result?.submitted) {
+        recoveredFiles = [];
+        recoveredLocalMediaIds = [];
+      }
+      return result;
     },
   });
 }
