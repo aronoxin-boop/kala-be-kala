@@ -47,6 +47,16 @@ function validReservation(value, userId, listingId, file, mimeType) {
     parts[2].slice(parts[2].lastIndexOf(".") + 1).toLowerCase() === MEDIA_EXTENSIONS[mimeType];
 }
 
+async function sameBlobBytes(blob, file) {
+  if (!(blob instanceof Blob) || blob.size !== file.size) return false;
+  const [existingBytes, selectedBytes] = await Promise.all([
+    blob.arrayBuffer(), file.arrayBuffer(),
+  ]);
+  const left = new Uint8Array(existingBytes);
+  const right = new Uint8Array(selectedBytes);
+  return left.length === right.length && left.every((byte, offset) => byte === right[offset]);
+}
+
 function validListingId(value) {
   return typeof value === "string" && UUID.test(value);
 }
@@ -57,10 +67,15 @@ function requirePermanentUser(userData, message) {
   return user.id;
 }
 
-export function createListingMediaService(client) {
+export function createListingMediaService(client, options = {}) {
   requireClient(client);
+  const recoveryStore = options.recoveryStore ?? null;
+  if (recoveryStore !== null && (!recoveryStore.available ||
+      typeof recoveryStore.ensure !== "function" || typeof recoveryStore.update !== "function")) {
+    throw new TypeError("A durable listing media recovery store is required.");
+  }
   return Object.freeze({
-    async uploadForDraft({ listingId, files, startOrder = 0, onProgress }) {
+    async uploadForDraft({ listingId, files, startOrder = 0, onProgress, localMediaIds }) {
       if (!validListingId(listingId)) throw new TypeError("شناسه پیش‌نویس معتبر نیست.");
       if (!Number.isInteger(startOrder) || startOrder < 0 || startOrder > 7) {
         throw new TypeError("ترتیب رسانه معتبر نیست.");
@@ -75,6 +90,12 @@ export function createListingMediaService(client) {
         }
         throw new Error("فعلاً فقط تصویرهای JPG، PNG و WebP قابل بارگذاری‌اند.");
       }
+      if (localMediaIds !== undefined && (!Array.isArray(localMediaIds) ||
+          localMediaIds.length !== validation.files.length ||
+          localMediaIds.some(id => !Number.isSafeInteger(id) || id < 1) ||
+          new Set(localMediaIds).size !== localMediaIds.length)) {
+        throw new TypeError("شناسه فایل‌های محلی معتبر نیست.");
+      }
       if (startOrder + validation.files.length > 8) {
         throw new TypeError("تعداد رسانه‌ها از سقف مجاز بیشتر است.");
       }
@@ -87,22 +108,90 @@ export function createListingMediaService(client) {
       for (let index = 0; index < validation.files.length; index += 1) {
         const { file, mimeType } = uploadFiles[index];
         try {
-        const reservation = unwrap(
-          await client.functions.invoke("reserve-listing-media-upload", {
-            body: { listingId, mimeType, byteSize: file.size },
-          }),
-          "رزرو بارگذاری رسانه انجام نشد.",
-        );
+        const sortOrder = startOrder + index;
+        const localMediaId = localMediaIds?.[index] ?? sortOrder + 1;
+        const journal = recoveryStore
+          ? await recoveryStore.ensure({
+            listingId, localMediaId, sortOrder, mimeType, byteSize: file.size,
+          })
+          : null;
+        if (journal?.status === "finalized") {
+          completed.push(journal.mediaId);
+          if (typeof onProgress === "function") {
+            try {
+              onProgress(Object.freeze({
+                completedCount: completed.length,
+                totalCount: validation.files.length,
+                sortOrder,
+                mediaId: journal.mediaId,
+              }));
+            } catch { /* Presentation callbacks cannot interrupt recovery. */ }
+          }
+          continue;
+        }
+        let reservation;
+        if (journal && journal.status !== "prepared") {
+          reservation = {
+            status: "reserved",
+            reservationId: journal.reservationId,
+            storagePath: journal.storagePath,
+          };
+        } else {
+          reservation = unwrap(
+            await client.functions.invoke("reserve-listing-media-upload", {
+              body: { listingId, mimeType, byteSize: file.size },
+            }),
+            "رزرو بارگذاری رسانه انجام نشد.",
+          );
+          if (!validReservation(reservation, userId, listingId, file, mimeType)) {
+            throw new Error("پاسخ رزرو بارگذاری معتبر نیست؛ مسیر فایل با حساب یا آگهی تطابق ندارد.");
+          }
+          if (journal) {
+            await recoveryStore.update({
+              listingId, localMediaId,
+              patch: {
+                status: "reserved",
+                reservationId: reservation.reservationId,
+                storagePath: reservation.storagePath,
+              },
+            });
+          }
+        }
         if (!validReservation(reservation, userId, listingId, file, mimeType)) {
-          throw new Error("پاسخ رزرو بارگذاری معتبر نیست؛ مسیر فایل با حساب یا آگهی تطابق ندارد.");
+          throw new Error("رزرو ذخیره‌شده با حساب، آگهی یا نوع فایل تطابق ندارد.");
         }
 
-        const { error: uploadError } = await client.storage.from(BUCKET).upload(
-          reservation.storagePath,
-          file,
-          { contentType: mimeType, upsert: false },
-        );
-        if (uploadError) throw uploadError;
+        if (journal?.status === "uploaded") {
+          if (typeof client.storage.from(BUCKET).download !== "function") {
+            throw new Error("برای تأیید فایل بازیابی‌شده، بررسی امن Storage در دسترس نیست.");
+          }
+          const { data: existing, error: downloadError } =
+            await client.storage.from(BUCKET).download(reservation.storagePath);
+          if (downloadError || !await sameBlobBytes(existing, file)) {
+            throw new Error("فایل محلی با نسخه بارگذاری‌شده یکسان نیست؛ برای جلوگیری از نهایی‌سازی فایل اشتباه، بازیابی متوقف شد.");
+          }
+        } else {
+          const { error: uploadError } = await client.storage.from(BUCKET).upload(
+            reservation.storagePath,
+            file,
+            { contentType: mimeType, upsert: false },
+          );
+          if (uploadError) {
+            // A previous upload may have succeeded even when its response was
+            // lost. Reuse the immutable object only after byte-for-byte proof.
+            if (typeof client.storage.from(BUCKET).download !== "function") throw uploadError;
+            const { data: existing, error: downloadError } =
+              await client.storage.from(BUCKET).download(reservation.storagePath);
+            if (downloadError || !await sameBlobBytes(existing, file)) {
+              throw new Error("فایل ذخیره‌شده با نسخه محلی یکسان نیست؛ برای جلوگیری از جایگزینی ناامن، بازیابی متوقف شد.");
+            }
+          }
+          if (journal) {
+            await recoveryStore.update({
+              listingId, localMediaId, patch: { status: "uploaded" },
+            });
+          }
+        }
 
         const finalized = unwrap(
           await client.functions.invoke("finalize-listing-media", {
@@ -110,14 +199,20 @@ export function createListingMediaService(client) {
               listingId,
               storagePath: reservation.storagePath,
               sourceByteSize: file.size,
-              sortOrder: startOrder + index,
+              sortOrder,
             },
           }),
-          "تأیید نهایی رسانه انجام نشد؛ فایل برای پاک‌سازی امن علامت‌گذاری خواهد شد.",
+          "تأیید نهایی رسانه انجام نشد؛ وضعیت برای تلاش مجدد حفظ خواهد شد.",
         );
         if (finalized.status !== "finalized" || typeof finalized.mediaId !== "string" ||
             !UUID.test(finalized.mediaId)) {
           throw new Error("پاسخ تأیید نهایی رسانه معتبر نیست.");
+        }
+        if (journal) {
+          await recoveryStore.update({
+            listingId, localMediaId,
+            patch: { status: "finalized", mediaId: finalized.mediaId },
+          });
         }
         completed.push(finalized.mediaId);
         if (typeof onProgress === "function") {
