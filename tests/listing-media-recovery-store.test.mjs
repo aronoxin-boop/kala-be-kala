@@ -125,7 +125,7 @@ test("lists in stable order and removes only the requested local media entry", a
 test("rejects unsupported media, invalid IDs and expired or malformed records", async () => {
   const store = makeStore();
   await assert.rejects(store.ensure({ ...base, mimeType: "image/svg+xml" }), /Invalid media recovery/);
-  await assert.throws(() => store.get({ listingId: "42", localMediaId: 7 }), /valid owner, listing/);
+  await assert.rejects(store.get({ listingId: "42", localMediaId: 7 }), /valid owner, listing/);
   assert.equal(await store.get({ listingId, localMediaId: 7 }), null);
 });
 
