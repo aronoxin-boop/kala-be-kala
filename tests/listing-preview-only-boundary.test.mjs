@@ -12,8 +12,11 @@ test("served listing form stays preview-only until staging backend gates are ver
   assert.match(html, /آگهی‌های این فرم هنوز در سامانه منتشر نمی‌شوند/);
   assert.match(html, /فعلاً فقط انتخاب و پیش‌نمایش محلی فعال است و بارگذاری واقعی هنوز راه‌اندازی نشده/);
 
-  // The backend workflow must not be instantiated by the served page before
-  // Auth, canonical schema, private Storage and Edge Functions pass staging gates.
+  // The guarded integration may exist in source, but its feature gate must remain
+  // false until Auth, canonical schema, private Storage and Edge Functions pass staging gates.
+  assert.match(html, /LISTING_MEDIA_SUBMISSION_ENABLED\s*=\s*false/);
+  assert.match(html, /if\s*\(LISTING_MEDIA_SUBMISSION_ENABLED\)/);
+  assert.match(html, /createListingMediaRuntime/);
   assert.doesNotMatch(html, /createListingFormWorkflow|createListingSubmissionController/);
   assert.doesNotMatch(html, /createListingDraftService|createListingMediaService/);
   assert.doesNotMatch(html, /create_listing_draft|reserve-listing-media-upload|finalize-listing-media/);
