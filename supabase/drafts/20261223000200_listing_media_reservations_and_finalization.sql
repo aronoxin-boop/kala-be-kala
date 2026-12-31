@@ -184,7 +184,9 @@ declare
 begin
   if p_owner_id is null or p_listing_id is null or p_storage_path is null
      or p_mime_type is null or p_source_byte_size is null
-     or p_byte_size is null or p_sort_order is null or p_sort_order < 0 or p_sort_order > 7 then
+     or p_byte_size is null or p_sort_order is null or p_sort_order < 0 or p_sort_order > 7
+     or p_source_byte_size < 1 or p_source_byte_size > 52428800
+     or p_byte_size < 1 or p_byte_size > 52428800 then
     raise exception 'Invalid media finalization request' using errcode = '22023';
   end if;
 

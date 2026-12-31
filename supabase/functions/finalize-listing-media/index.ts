@@ -153,7 +153,7 @@ async function processUploadedImage(
   storagePath: string,
   userId: string,
   listingId: string,
-): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+): Promise<{ bytes: Uint8Array; contentType: string; sourceByteSize: number } | null> {
   const storage = admin.storage.from(BUCKET);
   const { data: blob, error } = await storage.download(storagePath);
   if (error || !(blob instanceof Blob) || blob.size < 1 ||
