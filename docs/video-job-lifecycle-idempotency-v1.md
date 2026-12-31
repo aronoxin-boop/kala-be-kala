@@ -60,7 +60,7 @@ A periodic privileged, idempotent cleanup/reconciliation task must remove abando
 
 ## Security requirements
 
-- Queue tables and coordination functions live in a non-exposed schema.
+- Queue tables and coordination functions live in the non-exposed `kala_private` schema; worker RPCs must not be created in `public`.
 - Browser roles have no direct write access to queue, lease, or manifest internals.
 - Worker uses narrowly scoped server credentials; no service-role or storage secret enters browser or media decoder.
 - Privileged DB functions require a threat model, fixed search_path, explicit execute grants, and authorization checks. Prefer invoker rights; no public SECURITY DEFINER shortcut.

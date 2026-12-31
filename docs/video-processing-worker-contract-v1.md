@@ -106,7 +106,7 @@ The browser may not:
 
 The control plane must atomically verify the unexpired reservation, authenticated owner, draft listing, source object ownership, actual object size and path, then enqueue one idempotent job. Repeated job creation must return the same job for the same reservation/source, not enqueue duplicate transcodes.
 
-Worker claims should use a bounded database claim operation with row locking / skip-locked semantics and a lease. Completion and failure calls must authenticate the worker, verify the lease and validate all server-generated paths. Prefer a narrowly scoped worker identity and storage permissions; if a privileged Supabase secret is unavoidable for an initial isolated beta, keep it only in the worker's secret store, rotate it, restrict network ingress, and never expose it to the browser or logs.
+Worker claims should use a bounded database claim operation with row locking / skip-locked semantics and a lease. Completion and failure calls must authenticate the worker, verify the lease and validate all server-generated paths. Worker-only database coordination functions are placed in the non-exposed `kala_private` schema; browser roles receive no schema usage or execute rights. Prefer a narrowly scoped worker identity and storage permissions; if a privileged Supabase secret is unavoidable for an initial isolated beta, keep it only in the worker's secret store, rotate it, restrict network ingress, and never expose it to the browser or logs.
 
 ## 7. Retry, cleanup and abuse controls
 

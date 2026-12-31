@@ -91,7 +91,7 @@ grant select on public.listings, storage.objects to service_role;
 
 -- Idempotent enqueue. The trusted API supplies a fresh UUID idempotency key
 -- and immutable source generation; conflicts return the existing logical job.
-create or replace function public.enqueue_video_processing_job(
+create or replace function kala_private.enqueue_video_processing_job(
   p_idempotency_key uuid,
   p_owner_id uuid,
   p_listing_id uuid,
@@ -181,7 +181,7 @@ end
 $enqueue$;
 
 -- Claim one job atomically. Expired leases are reclaimed with a new fencing token.
-create or replace function public.claim_video_processing_job(
+create or replace function kala_private.claim_video_processing_job(
   p_worker_id text,
   p_lease_seconds integer default 180
 )
@@ -234,7 +234,7 @@ begin
 end
 $claim$;
 
-create or replace function public.heartbeat_video_processing_job(
+create or replace function kala_private.heartbeat_video_processing_job(
   p_job_id uuid, p_lease_token uuid, p_lease_seconds integer default 180
 )
 returns boolean
@@ -257,7 +257,7 @@ begin
 end
 $heartbeat$;
 
-create or replace function public.retry_video_processing_job(
+create or replace function kala_private.retry_video_processing_job(
   p_job_id uuid, p_lease_token uuid, p_error_code text, p_retryable boolean
 )
 returns boolean
@@ -292,7 +292,7 @@ $retry$;
 
 -- Finalize only after the trusted adapter has uploaded immutable objects to
 -- the private bucket. This creates an internal manifest; it does not publish media.
-create or replace function public.finalize_video_processing_job(
+create or replace function kala_private.finalize_video_processing_job(
   p_job_id uuid,
   p_lease_token uuid,
   p_output_storage_path text,
@@ -370,22 +370,22 @@ begin
 end
 $finalize$;
 
-revoke all on function public.enqueue_video_processing_job(uuid,uuid,uuid,text,uuid,text)
+revoke all on function kala_private.enqueue_video_processing_job(uuid,uuid,uuid,text,uuid,text)
   from public, anon, authenticated;
-revoke all on function public.claim_video_processing_job(text,integer)
+revoke all on function kala_private.claim_video_processing_job(text,integer)
   from public, anon, authenticated;
-revoke all on function public.heartbeat_video_processing_job(uuid,uuid,integer)
+revoke all on function kala_private.heartbeat_video_processing_job(uuid,uuid,integer)
   from public, anon, authenticated;
-revoke all on function public.retry_video_processing_job(uuid,uuid,text,boolean)
+revoke all on function kala_private.retry_video_processing_job(uuid,uuid,text,boolean)
   from public, anon, authenticated;
-revoke all on function public.finalize_video_processing_job(uuid,uuid,text,text,bigint,numeric,integer,integer,numeric,boolean)
+revoke all on function kala_private.finalize_video_processing_job(uuid,uuid,text,text,bigint,numeric,integer,integer,numeric,boolean)
   from public, anon, authenticated;
 
-grant execute on function public.enqueue_video_processing_job(uuid,uuid,uuid,text,uuid,text) to service_role;
-grant execute on function public.claim_video_processing_job(text,integer) to service_role;
-grant execute on function public.heartbeat_video_processing_job(uuid,uuid,integer) to service_role;
-grant execute on function public.retry_video_processing_job(uuid,uuid,text,boolean) to service_role;
-grant execute on function public.finalize_video_processing_job(uuid,uuid,text,text,bigint,numeric,integer,integer,numeric,boolean) to service_role;
+grant execute on function kala_private.enqueue_video_processing_job(uuid,uuid,uuid,text,uuid,text) to service_role;
+grant execute on function kala_private.claim_video_processing_job(text,integer) to service_role;
+grant execute on function kala_private.heartbeat_video_processing_job(uuid,uuid,integer) to service_role;
+grant execute on function kala_private.retry_video_processing_job(uuid,uuid,text,boolean) to service_role;
+grant execute on function kala_private.finalize_video_processing_job(uuid,uuid,text,text,bigint,numeric,integer,integer,numeric,boolean) to service_role;
 
 commit;
 
