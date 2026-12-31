@@ -145,6 +145,17 @@ begin
     raise exception 'Out-of-scope derivative path was not rejected';
   end if;
 
+  v_rejected := false;
+  begin
+    perform kala_private.finalize_video_processing_job(
+      v_job,v_retry_claim.lease_token,v_output,v_poster,
+      1048576,'not-a-sha256',repeat('b',64),12.5,1280,720,30,true
+    );
+  exception when invalid_parameter_value then
+    v_rejected := true;
+  end;
+  if not v_rejected then raise exception 'Malformed derivative checksum was not rejected'; end if;
+
   v_ok := kala_private.finalize_video_processing_job(
     v_job,v_retry_claim.lease_token,v_output,v_poster,
     1048576,repeat('a',64),repeat('b',64),12.5,1280,720,30,true
@@ -169,17 +180,6 @@ begin
   if v_ok is distinct from false then
     raise exception 'Stale finalization unexpectedly succeeded';
   end if;
-
-  v_rejected := false;
-  begin
-    perform kala_private.finalize_video_processing_job(
-      v_job,v_retry_claim.lease_token,v_output,v_poster,
-      1048576,'not-a-sha256',repeat('b',64),12.5,1280,720,30,true
-    );
-  exception when check_violation then
-    v_rejected := true;
-  end;
-  if not v_rejected then raise exception 'Malformed derivative checksum was not rejected'; end if;
 
   v_rejected := false;
   begin
