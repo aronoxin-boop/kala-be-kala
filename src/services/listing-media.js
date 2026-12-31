@@ -137,12 +137,29 @@ export function createListingMediaService(client, options = {}) {
             storagePath: journal.storagePath,
           };
         } else {
+          const clientRequestId = journal?.clientRequestId ?? globalThis.crypto.randomUUID();
           reservation = unwrap(
             await client.functions.invoke("reserve-listing-media-upload", {
-              body: { listingId, mimeType, byteSize: file.size },
+              body: { listingId, clientRequestId, mimeType, byteSize: file.size },
             }),
             "رزرو بارگذاری رسانه انجام نشد.",
           );
+          if (reservation.status === "finalized" && UUID.test(reservation.mediaId)) {
+            if (journal) {
+              await recoveryStore.update({
+                listingId, localMediaId,
+                patch: { status: "reserved", reservationId: reservation.reservationId, storagePath: reservation.storagePath },
+              });
+              await recoveryStore.update({
+                listingId, localMediaId, patch: { status: "uploaded" },
+              });
+              await recoveryStore.update({
+                listingId, localMediaId, patch: { status: "finalized", mediaId: reservation.mediaId },
+              });
+            }
+            completed.push(reservation.mediaId);
+            continue;
+          }
           if (!validReservation(reservation, userId, listingId, file, mimeType)) {
             throw new Error("پاسخ رزرو بارگذاری معتبر نیست؛ مسیر فایل با حساب یا آگهی تطابق ندارد.");
           }

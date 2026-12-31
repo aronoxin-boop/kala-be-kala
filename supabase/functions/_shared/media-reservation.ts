@@ -39,6 +39,7 @@ const LISTING_UUID_PATTERN =
 
 export type ListingMediaReservationInput = {
   listingId: string;
+  clientRequestId: string;
   mimeType: string;
   byteSize: number;
   extension: string;
@@ -51,11 +52,19 @@ export function parseListingMediaReservationInput(
   const body = value as Record<string, unknown>;
   if (typeof body.listingId !== "string" ||
       !LISTING_UUID_PATTERN.test(body.listingId)) return null;
+  if (typeof body.clientRequestId !== "string" ||
+      !LISTING_UUID_PATTERN.test(body.clientRequestId)) return null;
   if (typeof body.mimeType !== "string") return null;
   const mimeType = body.mimeType.trim().toLowerCase();
   const extension = MEDIA_EXTENSIONS[mimeType];
   if (!extension) return null;
   if (typeof body.byteSize !== "number" || !Number.isSafeInteger(body.byteSize) ||
       body.byteSize < 1 || body.byteSize > MAX_MEDIA_UPLOAD_BYTES) return null;
-  return { listingId: body.listingId.toLowerCase(), mimeType, byteSize: body.byteSize, extension };
+  return {
+    listingId: body.listingId.toLowerCase(),
+    clientRequestId: body.clientRequestId.toLowerCase(),
+    mimeType,
+    byteSize: body.byteSize,
+    extension,
+  };
 }

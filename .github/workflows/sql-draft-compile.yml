@@ -153,6 +153,16 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261231000200_listing_media_committed_source_cleanup.sql
+      - name: Compile idempotent listing media reservations
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261231000300_idempotent_listing_media_reservations.sql
+      - name: Test server-side listing media reservation idempotency
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/listing-media-reservation-idempotency.sql
       - name: Test UUID listing media orphan cleanup
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
