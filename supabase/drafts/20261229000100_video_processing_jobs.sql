@@ -27,7 +27,8 @@ create table kala_private.video_processing_jobs (
   output_storage_path text,
   poster_storage_path text,
   output_byte_size bigint,
-  output_sha256 text check (output_sha256 is null or output_sha256 ~ '^[0-9a-f]{64}
+  output_sha256 text check (output_sha256 is null or output_sha256 ~ '^[0-9a-f]{64}$'),
+  poster_sha256 text check (poster_sha256 is null or poster_sha256 ~ '^[0-9a-f]{64}$'),
   width integer,
   height integer,
   frame_rate numeric(6,3),
@@ -51,7 +52,9 @@ create table kala_private.video_processing_jobs (
   constraint video_job_ready_consistency check (
     (state = 'ready' and output_storage_path is not null and poster_storage_path is not null
       and output_byte_size between 1 and 26214400
-      and output_sha256 ~ '^[0-9a-f]{64} and duration_seconds <= 30
+      and output_sha256 ~ '^[0-9a-f]{64}$'
+      and poster_sha256 ~ '^[0-9a-f]{64}$'
+      and duration_seconds > 0 and duration_seconds <= 30
       and width between 1 and 1920 and height between 1 and 1080
       and frame_rate > 0 and frame_rate <= 30 and has_audio is not null
       and ready_at is not null)
@@ -73,7 +76,9 @@ create table kala_private.video_processing_manifests (
   output_storage_path text not null unique,
   poster_storage_path text not null unique,
   output_byte_size bigint not null check (output_byte_size between 1 and 26214400),
-  output_sha256 text not null check (output_sha256 ~ '^[0-9a-f]{64} check (duration_seconds > 0 and duration_seconds <= 30),
+  output_sha256 text not null check (output_sha256 ~ '^[0-9a-f]{64}$'),
+  poster_sha256 text not null check (poster_sha256 ~ '^[0-9a-f]{64}$'),
+  duration_seconds numeric(6,3) not null check (duration_seconds > 0 and duration_seconds <= 30),
   width integer not null check (width between 1 and 1920),
   height integer not null check (height between 1 and 1080),
   frame_rate numeric(6,3) not null check (frame_rate > 0 and frame_rate <= 30),
@@ -327,7 +332,9 @@ begin
   if p_output_storage_path is distinct from (v_prefix || 'normalized.mp4')
      or p_poster_storage_path is distinct from (v_prefix || 'poster.webp')
      or p_output_byte_size not between 1 and 26214400
-     or p_output_sha256 !~ '^[0-9a-f]{64} or p_duration_seconds > 30
+     or p_output_sha256 !~ '^[0-9a-f]{64}$'
+     or p_poster_sha256 !~ '^[0-9a-f]{64}$'
+     or p_duration_seconds <= 0 or p_duration_seconds > 30
      or p_width not between 1 and 1920 or p_height not between 1 and 1080
      or p_frame_rate <= 0 or p_frame_rate > 30 or p_has_audio is null then
     raise exception 'Invalid video derivative manifest' using errcode = '22023';
