@@ -2,6 +2,10 @@
 -- Extends bounded cleanup to committed source objects and abandoned derivatives.
 begin;
 
+create index listing_media_consumed_source_cleanup_idx
+  on kala_private.listing_media_upload_reservations(cleanup_state, cleanup_claimed_at, expires_at)
+  where state = 'consumed' and source_cleanup_pending;
+
 drop function public.claim_listing_media_upload_orphans(integer);
 
 create function public.claim_listing_media_upload_orphans(p_limit integer default 30)

@@ -147,4 +147,58 @@ BEGIN
   END IF;
 END $block$;
 
+DO $block$
+DECLARE
+  v_claim record;
+  v_completed boolean;
+  v_source text := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/12121212-1212-4121-8121-121212121212.jpg';
+  v_derivative text := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/13131313-1313-4131-8131-131313131313.jpg';
+  v_reservation uuid := '14141414-1414-4141-8141-141414141414';
+BEGIN
+  INSERT INTO kala_private.listing_media_upload_reservations(
+    id, owner_id, listing_id, storage_path, processed_storage_path,
+    mime_type, expected_byte_size, processed_mime_type, processed_byte_size,
+    processed_sha256, state, created_at, expires_at, consumed_at,
+    source_cleanup_pending
+  ) VALUES (
+    v_reservation,
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '33333333-3333-4333-8333-333333333333',
+    v_source, v_derivative, 'image/jpeg', 2048, 'image/jpeg', 128,
+    repeat('c',64), 'consumed', now()-interval '1 hour',
+    now()+interval '1 hour', now(), true
+  );
+  INSERT INTO public.listing_media(
+    listing_id, storage_path, mime_type, byte_size, sort_order,
+    reservation_id, content_sha256
+  ) VALUES (
+    '33333333-3333-4333-8333-333333333333',
+    v_derivative, 'image/jpeg', 128, 1, v_reservation, repeat('c',64)
+  );
+  INSERT INTO storage.objects(bucket_id, name, owner_id, metadata)
+  VALUES
+    ('listing-media', v_source, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '{"size":"2048"}'::jsonb),
+    ('listing-media', v_derivative, null, '{"size":"128"}'::jsonb);
+
+  SELECT * INTO v_claim
+  FROM public.claim_listing_media_upload_orphans(30)
+  WHERE reservation_id=v_reservation;
+  IF v_claim.reservation_id IS NULL OR v_claim.storage_path <> v_source
+     OR v_claim.processed_storage_path <> v_derivative THEN
+    RAISE EXCEPTION 'Committed source cleanup was not claimed with its derivative reference';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.listing_media WHERE storage_path=v_derivative) THEN
+    RAISE EXCEPTION 'Canonical derivative fixture is missing';
+  END IF;
+
+  v_completed := public.complete_listing_media_upload_orphan(v_reservation, v_claim.lease_token);
+  IF v_completed IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Committed source cleanup lease did not complete';
+  END IF;
+  IF (SELECT source_cleanup_pending FROM kala_private.listing_media_upload_reservations
+      WHERE id=v_reservation) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Committed source cleanup flag was not cleared';
+  END IF;
+END $block$;
+
 \echo 'UUID listing media orphan cleanup tests passed.'
