@@ -396,7 +396,7 @@ grant execute on function kala_private.enqueue_video_processing_job(uuid,uuid,uu
 grant execute on function kala_private.claim_video_processing_job(text,integer) to service_role;
 grant execute on function kala_private.heartbeat_video_processing_job(uuid,uuid,integer) to service_role;
 grant execute on function kala_private.retry_video_processing_job(uuid,uuid,text,boolean) to service_role;
-grant execute on function kala_private.finalize_video_processing_job(uuid,uuid,text,text,bigint,numeric,integer,integer,numeric,boolean) to service_role;
+grant execute on function kala_private.finalize_video_processing_job(uuid,uuid,text,text,bigint,text,text,numeric,integer,integer,numeric,boolean) to service_role;
 
 commit;
 

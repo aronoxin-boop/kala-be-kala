@@ -164,7 +164,7 @@ begin
 
   v_ok := kala_private.finalize_video_processing_job(
     v_job,v_retry_claim.lease_token,v_output,v_poster,
-    1048576,12.5,1280,720,30,true
+    1048576,repeat('a',64),repeat('b',64),12.5,1280,720,30,true
   );
   if v_ok is distinct from false then
     raise exception 'Stale finalization unexpectedly succeeded';
