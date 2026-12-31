@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, readFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { processVideo, validateProbe, cleanupVideoResult, runProcess } from "../workers/video-processor/processor.mjs";
+import { processVideo, validateProbe, cleanupVideoResult, verifyVideoResultIntegrity, runProcess } from "../workers/video-processor/processor.mjs";
 
 const jobId = "2f1e7a44-1e0a-4e8b-9e3b-2a7c44b7d102";
 const validProbe = {
@@ -60,6 +60,11 @@ test("worker runs fixed argument arrays, re-probes output and requires sanitized
     assert.equal(result.posterSha256, createHash("sha256").update("sanitized-webp").digest("hex"));
     assert.match(result.outputSha256, /^[0-9a-f]{64}$/);
     assert.match(result.posterSha256, /^[0-9a-f]{64}$/);
+    assert.equal(await verifyVideoResultIntegrity(result), true);
+    await writeFile(result.outputPath, Buffer.from("tampered-video"));
+    await assert.rejects(verifyVideoResultIntegrity(result), /DERIVATIVE_INTEGRITY_MISMATCH/);
+    await writeFile(result.outputPath, Buffer.from("normalized-video"));
+    assert.equal(await verifyVideoResultIntegrity(result), true);
     assert.equal(calls.filter(call => call.binary === "ffprobe").length, 2);
     const inputProbe = calls.find(call => call.binary === "ffprobe");
     assert.notEqual(inputProbe.args.at(-1), source);

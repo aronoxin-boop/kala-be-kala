@@ -266,6 +266,31 @@ export async function processVideo({
   }
 }
 
+export async function verifyVideoResultIntegrity(result) {
+  const directory = cleanupDirectories.get(result);
+  if (!directory || !result?.outputPath || !result?.posterPath ||
+      !/^[0-9a-f]{64}$/.test(result.outputSha256 ?? "") ||
+      !/^[0-9a-f]{64}$/.test(result.posterSha256 ?? "") ||
+      !Number.isSafeInteger(result.outputBytes) || !Number.isSafeInteger(result.posterBytes)) {
+    throw new Error("INVALID_WORK_DIRECTORY");
+  }
+  const parent = resolve(directory);
+  if (resolve(result.outputPath) !== join(parent, "normalized.mp4") ||
+      resolve(result.posterPath) !== join(parent, "poster-sanitized.webp")) {
+    throw new Error("INVALID_WORK_DIRECTORY");
+  }
+  const [outputInfo, posterInfo, outputHash, posterHash] = await Promise.all([
+    stat(result.outputPath), stat(result.posterPath),
+    sha256File(result.outputPath), sha256File(result.posterPath),
+  ]);
+  if (!outputInfo.isFile() || !posterInfo.isFile() ||
+      outputInfo.size !== result.outputBytes || posterInfo.size !== result.posterBytes ||
+      outputHash !== result.outputSha256 || posterHash !== result.posterSha256) {
+    throw new Error("DERIVATIVE_INTEGRITY_MISMATCH");
+  }
+  return true;
+}
+
 export async function cleanupVideoResult(result) {
   const directory = cleanupDirectories.get(result);
   if (!directory || !result?.outputPath || !result?.posterPath) {
