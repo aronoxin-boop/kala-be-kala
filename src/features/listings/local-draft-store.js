@@ -4,6 +4,7 @@ const DATABASE_NAME = "kala-be-kala-local-drafts";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "drafts";
 const ACTIVE_DRAFT_KEY = "active";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function getLocalDraftStorageKey(scope = "device") {
   if (typeof scope !== "string" || !/^[a-zA-Z0-9._:-]{1,128}$/.test(scope)) {
@@ -112,6 +113,7 @@ export function createLocalDraftRecord(payload, now = Date.now()) {
   const wants = Array.from(fields.wants ?? [], value => String(value)).slice(0, 5).map(value => value.slice(0, 160));
   return Object.freeze({
     version: 1,
+    remoteDraftId: payload.remoteDraftId == null ? null : (UUID.test(payload.remoteDraftId) ? payload.remoteDraftId.toLowerCase() : (() => { throw new TypeError("Invalid remote draft identity."); })()),
     savedAt: now,
     expiresAt: now + LOCAL_DRAFT_TTL_MS,
     fields: Object.freeze({
@@ -200,7 +202,7 @@ export function restoreLocalDraftMediaQueue(media) {
 export function restoreLocalDraftRecord(record, options = {}) {
   const now = options.now ?? Date.now();
   const FileConstructor = options.FileConstructor ?? globalThis.File;
-  if (!record || record.version !== 1 || !Number.isFinite(record.savedAt)
+  if (!record || record.version !== 1 || (record.remoteDraftId != null && (typeof record.remoteDraftId !== "string" || !UUID.test(record.remoteDraftId))) || !Number.isFinite(record.savedAt)
     || !Number.isFinite(record.expiresAt) || record.expiresAt <= now
     || record.expiresAt > record.savedAt + LOCAL_DRAFT_TTL_MS
     || !FileConstructor || !record.fields || typeof record.fields !== "object"
@@ -229,6 +231,7 @@ export function restoreLocalDraftRecord(record, options = {}) {
     });
     return Object.freeze({
       savedAt: record.savedAt,
+      remoteDraftId: record.remoteDraftId == null ? null : record.remoteDraftId.toLowerCase(),
       fields: restoreDraftFields(record.fields),
       media: Object.freeze(media),
     });
@@ -367,6 +370,26 @@ export function createLocalDraftStore(options = {}) {
         }
         return restored;
       });
+    },
+    async setRemoteDraftId(remoteDraftId) {
+      if (remoteDraftId !== null && (typeof remoteDraftId !== "string" || !UUID.test(remoteDraftId))) {
+        throw new TypeError("Invalid remote draft identity.");
+      }
+      const key = getStorageKey();
+      return enqueueWrite(() => transact(indexedDBRef, "readwrite", store => {
+        const request = store.get(key);
+        const result = { result: false, error: null };
+        request.onsuccess = () => {
+          const record = request.result;
+          if (!record || record.version !== 1 || !Number.isFinite(record.expiresAt)) {
+            result.error = new Error("local_draft_record_unavailable");
+            return;
+          }
+          store.put({ ...record, remoteDraftId: remoteDraftId?.toLowerCase() ?? null }, key);
+          result.result = true;
+        };
+        return result;
+      }));
     },
     clear,
   });

@@ -40,5 +40,6 @@ export function serializeListingForm(form, options = {}) {
     cashDirection: direction,
     cashAmount: direction === "none" ? null : amount,
     files: Object.freeze(Array.from(options.files ?? mediaField.files ?? [])),
+    ...(options.localMediaIds === undefined ? {} : { localMediaIds: Object.freeze(Array.from(options.localMediaIds)) }),
   });
 }

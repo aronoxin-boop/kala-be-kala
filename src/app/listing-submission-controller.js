@@ -11,11 +11,11 @@ import { validateMediaFiles } from "../features/media/validation.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function createListingSubmissionController({ listingService, mediaService, onState }) {
+export function createListingSubmissionController({ listingService, mediaService, onState, onDraftCreated }) {
   if (!listingService || typeof listingService.createDraft !== "function" ||
       !mediaService || typeof mediaService.uploadForDraft !== "function" ||
       typeof mediaService.getDraftMediaProgress !== "function" ||
-      typeof onState !== "function") {
+      typeof onState !== "function" || (onDraftCreated !== undefined && typeof onDraftCreated !== "function")) {
     throw new TypeError("Listing service, media service and state callback are required.");
   }
 
@@ -25,6 +25,8 @@ export function createListingSubmissionController({ listingService, mediaService
   let generation = 0;
   let savedDraftId = null;
   let pendingFiles = [];
+  let pendingLocalMediaIds = null;
+  let draftIdentityPersisted = false;
   let nextFileIndex = 0;
   let baseFileOrder = 0;
   let uploadedMediaIds = [];
@@ -56,7 +58,7 @@ export function createListingSubmissionController({ listingService, mediaService
         remainingCount: remaining.length,
       });
       try {
-        ids = await mediaService.uploadForDraft({
+        const uploadOptions = {
           listingId: savedDraftId,
           files: remaining,
           startOrder: baseFileOrder + nextFileIndex,
@@ -70,7 +72,9 @@ export function createListingSubmissionController({ listingService, mediaService
               remainingCount: Math.max(0, remaining.length - progress.completedCount),
             });
           },
-        });
+        };
+        if (pendingLocalMediaIds) uploadOptions.localMediaIds = pendingLocalMediaIds.slice(nextFileIndex);
+        ids = await mediaService.uploadForDraft(uploadOptions);
       } finally {
         mediaUploadInFlight = false;
       }
@@ -80,6 +84,7 @@ export function createListingSubmissionController({ listingService, mediaService
       uploadedMediaIds.push(...ids);
       nextFileIndex = pendingFiles.length;
       pendingFiles = [];
+      pendingLocalMediaIds = null;
       publish("saved", {
         message: "پیش‌نویس و همه رسانه‌ها ذخیره شدند؛ آگهی هنوز منتشر نشده است.",
         draftId: savedDraftId,
@@ -147,6 +152,15 @@ export function createListingSubmissionController({ listingService, mediaService
       pending = true;
       const requestGeneration = ++generation;
       pendingFiles = [...mediaValidation.files];
+      if (input.localMediaIds !== undefined && (!Array.isArray(input.localMediaIds) ||
+          input.localMediaIds.length !== mediaValidation.files.length ||
+          input.localMediaIds.some(id => !Number.isSafeInteger(id) || id < 1) ||
+          new Set(input.localMediaIds).size !== input.localMediaIds.length)) {
+        pending = false;
+        publish("invalid", { message: "شناسه فایل‌های محلی معتبر نیست." });
+        return Object.freeze({ submitted: false, reason: "invalid-local-media-ids" });
+      }
+      pendingLocalMediaIds = input.localMediaIds === undefined ? null : [...input.localMediaIds];
       nextFileIndex = 0;
       baseFileOrder = 0;
       uploadedMediaIds = [];
@@ -173,6 +187,10 @@ export function createListingSubmissionController({ listingService, mediaService
           throw new Error("شناسه پیش‌نویس از سرور معتبر نیست.");
         }
         savedDraftId = draftId.toLowerCase();
+        if (onDraftCreated) {
+          await onDraftCreated(savedDraftId);
+          draftIdentityPersisted = true;
+        }
         if (pendingFiles.length === 0) {
           pending = false;
           publish("saved", {
@@ -197,14 +215,17 @@ export function createListingSubmissionController({ listingService, mediaService
       }
     },
 
-    async recoverDraft({ draftId, files = [] }) {
+    async recoverDraft({ draftId, files = [], localMediaIds }) {
       if (pending) return Object.freeze({ submitted: false, reason: "pending" });
       if (savedDraftId) return Object.freeze({ submitted: false, reason: "draft-already-loaded", draftId: savedDraftId });
       if (typeof draftId !== "string" || !UUID.test(draftId)) {
         return Object.freeze({ submitted: false, reason: "invalid-draft-id" });
       }
       const fileValidation = validateMediaFiles(files);
-      if (!fileValidation.valid) {
+      if (!fileValidation.valid || (localMediaIds !== undefined && (!Array.isArray(localMediaIds) ||
+          localMediaIds.length !== fileValidation.files.length ||
+          localMediaIds.some(id => !Number.isSafeInteger(id) || id < 1) ||
+          new Set(localMediaIds).size !== localMediaIds.length))) {
         return Object.freeze({ submitted: false, reason: "invalid-files" });
       }
 
@@ -226,14 +247,23 @@ export function createListingSubmissionController({ listingService, mediaService
             new Set(progress.uploadedMediaIds.map(id => id.toLowerCase())).size !== progress.uploadedMediaIds.length) {
           throw new Error("شناسه رسانه‌های بازیابی‌شده معتبر نیست.");
         }
-        if (files.length > progress.remainingSlots) {
+        if (localMediaIds === undefined && fileValidation.files.length > progress.remainingSlots) {
           throw new Error("تعداد فایل‌های انتخابی از ظرفیت باقی‌مانده بیشتر است.");
+        }
+        if (localMediaIds !== undefined && progress.nextSortOrder > fileValidation.files.length) {
+          throw new Error("فایل‌های محلی با ترتیب رسانه‌های پیش‌نویس مطابقت ندارند.");
         }
 
         savedDraftId = draftId.toLowerCase();
+        draftIdentityPersisted = true;
         uploadedMediaIds = progress.uploadedMediaIds.map(id => id.toLowerCase());
-        baseFileOrder = uploadedMediaIds.length;
-        pendingFiles = [...files];
+        baseFileOrder = progress.nextSortOrder;
+        pendingFiles = localMediaIds === undefined
+          ? [...fileValidation.files]
+          : fileValidation.files.slice(progress.nextSortOrder);
+        pendingLocalMediaIds = localMediaIds === undefined
+          ? null
+          : localMediaIds.slice(progress.nextSortOrder);
         nextFileIndex = 0;
         recoveredDraft = true;
         pending = false;
@@ -243,12 +273,14 @@ export function createListingSubmissionController({ listingService, mediaService
           mediaIds: Object.freeze([...uploadedMediaIds]),
           uploadedCount: uploadedMediaIds.length,
           remainingSlots: progress.remainingSlots,
+          remainingFiles: pendingFiles.length,
         });
         return Object.freeze({
           submitted: true,
           draftId: savedDraftId,
           mediaIds: Object.freeze([...uploadedMediaIds]),
           remainingSlots: progress.remainingSlots,
+          remainingFiles: pendingFiles.length,
         });
       } catch (error) {
         if (requestGeneration !== generation) return Object.freeze({ submitted: false, reason: "superseded" });
@@ -258,15 +290,20 @@ export function createListingSubmissionController({ listingService, mediaService
       }
     },
 
-    async uploadRecoveredFiles(files) {
+    async uploadRecoveredFiles(files, localMediaIds) {
       if (pending) return Object.freeze({ submitted: false, reason: "pending" });
       if (!recoveredDraft || !savedDraftId) return Object.freeze({ submitted: false, reason: "no-recovered-draft" });
       const fileValidation = validateMediaFiles(files);
       if (!fileValidation.valid || fileValidation.files.length < 1 ||
-          fileValidation.files.length > 8 - uploadedMediaIds.length) {
+          fileValidation.files.length > 8 - uploadedMediaIds.length ||
+          (localMediaIds !== undefined && (!Array.isArray(localMediaIds) ||
+            localMediaIds.length !== fileValidation.files.length ||
+            localMediaIds.some(id => !Number.isSafeInteger(id) || id < 1) ||
+            new Set(localMediaIds).size !== localMediaIds.length))) {
         return Object.freeze({ submitted: false, reason: "invalid-files" });
       }
       pendingFiles = [...fileValidation.files];
+      pendingLocalMediaIds = localMediaIds === undefined ? null : [...localMediaIds];
       nextFileIndex = 0;
       pending = true;
       const requestGeneration = ++generation;
@@ -287,6 +324,16 @@ export function createListingSubmissionController({ listingService, mediaService
       }
       pending = true;
       const requestGeneration = ++generation;
+      if (onDraftCreated && !draftIdentityPersisted) {
+        try {
+          await onDraftCreated(savedDraftId);
+          draftIdentityPersisted = true;
+        } catch (error) {
+          pending = false;
+          publish("error", { message: "ذخیره شناسه پیش‌نویس برای بازیابی بعدی انجام نشد؛ دوباره تلاش کن." });
+          return Object.freeze({ submitted: false, reason: "draft-identity-pending", error });
+        }
+      }
       publish("uploading-media", {
         message: "در حال ادامه بارگذاری رسانه‌های باقی‌مانده…",
         draftId: savedDraftId,
@@ -305,6 +352,8 @@ export function createListingSubmissionController({ listingService, mediaService
       pending = false;
       savedDraftId = null;
       pendingFiles = [];
+      pendingLocalMediaIds = null;
+      draftIdentityPersisted = false;
       nextFileIndex = 0;
       baseFileOrder = 0;
       uploadedMediaIds = [];

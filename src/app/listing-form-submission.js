@@ -13,10 +13,10 @@ export function createListingFormSubmission({ controller, onState } = {}) {
   }
 
   return Object.freeze({
-    async submit(form) {
+    async submit(form, options = {}) {
       let input;
       try {
-        input = serializeListingForm(form);
+        input = serializeListingForm(form, options);
       } catch (error) {
         const result = Object.freeze({
           submitted: false,
