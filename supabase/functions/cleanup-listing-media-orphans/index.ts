@@ -77,19 +77,23 @@ Deno.serve(async (req: Request) => {
       reservation_id?: unknown;
       storage_path?: unknown;
       attempt?: unknown;
+      lease_token?: unknown;
     }>) {
       const reservationId = candidate?.reservation_id;
       const path = candidate?.storage_path;
       const attempt = candidate?.attempt;
+      const leaseToken = candidate?.lease_token;
       if (typeof reservationId !== "string" || !UUID.test(reservationId)) {
         deferred += 1;
         continue;
       }
-      if (typeof path !== "string" || !PATH_PATTERN.test(path) ||
+      if (typeof leaseToken !== "string" || !UUID.test(leaseToken) ||
+          typeof path !== "string" || !PATH_PATTERN.test(path) ||
           !Number.isInteger(attempt) || (attempt as number) < 1 ||
           (attempt as number) > MAX_ATTEMPTS) {
         await admin.rpc("release_listing_media_upload_orphan", {
           p_reservation_id: reservationId,
+          p_lease_token: leaseToken,
         });
         deferred += 1;
         continue;
@@ -107,6 +111,7 @@ Deno.serve(async (req: Request) => {
       if (objectError) {
         await admin.rpc("release_listing_media_upload_orphan", {
           p_reservation_id: reservationId,
+          p_lease_token: leaseToken,
         });
         deferred += 1;
         continue;
@@ -128,7 +133,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: completed, error: completeError } = await admin.rpc(
         "complete_listing_media_upload_orphan",
-        { p_reservation_id: reservationId },
+        { p_reservation_id: reservationId, p_lease_token: leaseToken },
       );
       if (completeError || completed !== true) {
         // The lease expires after ten minutes; the next worker can safely retry.

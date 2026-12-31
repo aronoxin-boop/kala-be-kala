@@ -8,14 +8,15 @@ alter table kala_private.listing_media_upload_reservations
   add column cleanup_state text not null default 'waiting'
     check (cleanup_state in ('waiting','pending','claimed','done','dead')),
   add column cleanup_claimed_at timestamptz,
+  add column cleanup_lease_token uuid,
   add column cleanup_attempts integer not null default 0
     check (cleanup_attempts between 0 and 100000),
   add column cleanup_completed_at timestamptz;
 
 alter table kala_private.listing_media_upload_reservations
   add constraint listing_media_cleanup_claim_consistency check (
-    (cleanup_state = 'claimed' and cleanup_claimed_at is not null)
-    or (cleanup_state <> 'claimed' and cleanup_claimed_at is null)
+    (cleanup_state = 'claimed' and cleanup_claimed_at is not null and cleanup_lease_token is not null)
+    or (cleanup_state <> 'claimed' and cleanup_claimed_at is null and cleanup_lease_token is null)
   ),
   add constraint listing_media_cleanup_completion_consistency check (
     (cleanup_state = 'done' and cleanup_completed_at is not null)
@@ -27,7 +28,7 @@ create index listing_media_reservation_cleanup_idx
   where state in ('reserved','expired') and cleanup_state in ('waiting','pending','claimed');
 
 create or replace function public.claim_listing_media_upload_orphans(p_limit integer default 30)
-returns table(reservation_id uuid, storage_path text, attempt integer)
+returns table(reservation_id uuid, storage_path text, attempt integer, lease_token uuid)
 language plpgsql
 security invoker
 set search_path = pg_catalog
@@ -52,7 +53,7 @@ begin
   where r.id = b.id;
 
   update kala_private.listing_media_upload_reservations r
-  set cleanup_state = 'dead', cleanup_claimed_at = null
+  set cleanup_state = 'dead', cleanup_claimed_at = null, cleanup_lease_token = null
   where r.state = 'expired' and r.cleanup_state = 'claimed'
     and r.cleanup_attempts >= 20
     and r.cleanup_claimed_at <= clock_timestamp() - interval '10 minutes';
@@ -73,14 +74,15 @@ begin
   update kala_private.listing_media_upload_reservations r
   set cleanup_state = 'claimed',
       cleanup_claimed_at = clock_timestamp(),
+      cleanup_lease_token = gen_random_uuid(),
       cleanup_attempts = r.cleanup_attempts + 1
   from candidates c
   where r.id = c.id
-  returning r.id, r.storage_path, r.cleanup_attempts;
+  returning r.id, r.storage_path, r.cleanup_attempts, r.cleanup_lease_token;
 end
 $claim$;
 
-create or replace function public.release_listing_media_upload_orphan(p_reservation_id uuid)
+create or replace function public.release_listing_media_upload_orphan(p_reservation_id uuid, p_lease_token uuid)
 returns boolean
 language plpgsql
 security invoker
@@ -91,15 +93,16 @@ declare
 begin
   update kala_private.listing_media_upload_reservations
   set cleanup_state = case when cleanup_attempts >= 20 then 'dead' else 'pending' end,
-      cleanup_claimed_at = null
+      cleanup_claimed_at = null, cleanup_lease_token = null
   where id = p_reservation_id and state = 'expired'
-    and cleanup_state = 'claimed';
+    and cleanup_state = 'claimed' and cleanup_lease_token = p_lease_token
+    and p_lease_token is not null;
   get diagnostics v_rows = row_count;
   return v_rows = 1;
 end
 $release$;
 
-create or replace function public.complete_listing_media_upload_orphan(p_reservation_id uuid)
+create or replace function public.complete_listing_media_upload_orphan(p_reservation_id uuid, p_lease_token uuid)
 returns boolean
 language plpgsql
 security invoker
@@ -110,9 +113,10 @@ declare
 begin
   update kala_private.listing_media_upload_reservations
   set cleanup_state = 'done', cleanup_claimed_at = null,
-      cleanup_completed_at = clock_timestamp()
+      cleanup_lease_token = null, cleanup_completed_at = clock_timestamp()
   where id = p_reservation_id and state = 'expired'
-    and cleanup_state = 'claimed';
+    and cleanup_state = 'claimed' and cleanup_lease_token = p_lease_token
+    and p_lease_token is not null;
   get diagnostics v_rows = row_count;
   return v_rows = 1;
 end
@@ -120,12 +124,12 @@ $complete$;
 
 revoke all on function public.claim_listing_media_upload_orphans(integer)
   from public, anon, authenticated;
-revoke all on function public.release_listing_media_upload_orphan(uuid)
+revoke all on function public.release_listing_media_upload_orphan(uuid, uuid)
   from public, anon, authenticated;
-revoke all on function public.complete_listing_media_upload_orphan(uuid)
+revoke all on function public.complete_listing_media_upload_orphan(uuid, uuid)
   from public, anon, authenticated;
 grant execute on function public.claim_listing_media_upload_orphans(integer) to service_role;
-grant execute on function public.release_listing_media_upload_orphan(uuid) to service_role;
-grant execute on function public.complete_listing_media_upload_orphan(uuid) to service_role;
+grant execute on function public.release_listing_media_upload_orphan(uuid, uuid) to service_role;
+grant execute on function public.complete_listing_media_upload_orphan(uuid, uuid) to service_role;
 
 commit;

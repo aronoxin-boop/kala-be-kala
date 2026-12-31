@@ -59,20 +59,25 @@ BEGIN
   END IF;
 
   -- Simulate a transient Storage API failure and release the lease.
-  IF public.release_listing_media_upload_orphan(v_claim.reservation_id) IS DISTINCT FROM true THEN
+  IF public.release_listing_media_upload_orphan(v_claim.reservation_id, v_claim.lease_token) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Cleanup lease could not be released';
   END IF;
   SELECT * INTO v_reclaimed
   FROM public.claim_listing_media_upload_orphans(30)
   WHERE reservation_id=v_claim.reservation_id;
-  IF v_reclaimed.reservation_id IS NULL OR v_reclaimed.attempt <> 2 THEN
-    RAISE EXCEPTION 'Released orphan was not safely reclaimed';
+  IF v_reclaimed.reservation_id IS NULL OR v_reclaimed.attempt <> 2
+     OR v_reclaimed.lease_token IS NULL OR v_reclaimed.lease_token = v_claim.lease_token THEN
+    RAISE EXCEPTION 'Released orphan was not safely reclaimed with a fresh fencing token';
+  END IF;
+  IF public.release_listing_media_upload_orphan(v_claim.reservation_id, v_claim.lease_token) IS DISTINCT FROM false
+     OR public.complete_listing_media_upload_orphan(v_claim.reservation_id, v_claim.lease_token) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Stale cleanup worker was allowed to release or complete a newer lease';
   END IF;
 
   -- Simulate successful Storage API removal; worker calls Storage API, never SQL DELETE.
   DELETE FROM storage.objects
   WHERE bucket_id='listing-media' AND name=v_reclaimed.storage_path;
-  v_completed := public.complete_listing_media_upload_orphan(v_reclaimed.reservation_id);
+  v_completed := public.complete_listing_media_upload_orphan(v_reclaimed.reservation_id, v_reclaimed.lease_token);
   IF v_completed IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Cleanup completion was not recorded';
   END IF;
@@ -118,7 +123,7 @@ BEGIN
     IF v_claim.reservation_id IS NULL OR v_claim.attempt <> i THEN
       RAISE EXCEPTION 'Cleanup retry % was not claimed in order', i;
     END IF;
-    IF public.release_listing_media_upload_orphan(v_claim.reservation_id) IS DISTINCT FROM true THEN
+    IF public.release_listing_media_upload_orphan(v_claim.reservation_id, v_claim.lease_token) IS DISTINCT FROM true THEN
       RAISE EXCEPTION 'Cleanup retry % could not be released', i;
     END IF;
   END LOOP;
