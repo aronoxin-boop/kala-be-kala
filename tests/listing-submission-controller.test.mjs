@@ -475,3 +475,24 @@ test("recovery uses the persisted full queue and skips server-confirmed media", 
   assert.deepEqual(mediaCalls[0].localMediaIds, [52]);
   assert.equal(mediaCalls[0].startOrder, 1);
 });
+
+
+test("marks a restored draft complete when the full local queue is already committed", async () => {
+  const states = [];
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress() {
+        return { listingId: draftId, uploadedMediaIds: mediaIds, nextSortOrder: 2, remainingSlots: 6 };
+      },
+      async uploadForDraft() { throw new Error("nothing remains to upload"); },
+    },
+    onState: state => states.push(state),
+  });
+  const recovered = await controller.recoverDraft({
+    draftId, files: input.files, localMediaIds: [41, 52],
+  });
+  assert.equal(recovered.submitted, true);
+  assert.equal(recovered.remainingFiles, 0);
+  assert.equal(states.at(-1).status, "saved");
+});

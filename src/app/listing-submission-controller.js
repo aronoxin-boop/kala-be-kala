@@ -267,8 +267,11 @@ export function createListingSubmissionController({ listingService, mediaService
         nextFileIndex = 0;
         recoveredDraft = true;
         pending = false;
-        publish("draft-recovered", {
-          message: "پیش‌نویس بازیابی شد. فایل‌های قبلی محفوظ‌اند؛ برای ادامه، فایل‌های باقی‌مانده را انتخاب کن.",
+        const fullyRecovered = localMediaIds !== undefined && pendingFiles.length === 0;
+        publish(fullyRecovered ? "saved" : "draft-recovered", {
+          message: fullyRecovered
+            ? "پیش‌نویس و همه رسانه‌های آن بازیابی شدند؛ آگهی هنوز منتشر نشده است."
+            : "پیش‌نویس بازیابی شد. فایل‌های قبلی محفوظ‌اند؛ برای ادامه، فایل‌های باقی‌مانده را انتخاب کن.",
           draftId: savedDraftId,
           mediaIds: Object.freeze([...uploadedMediaIds]),
           uploadedCount: uploadedMediaIds.length,

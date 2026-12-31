@@ -16,6 +16,7 @@ test("served listing form stays preview-only until staging backend gates are ver
   // false until Auth, canonical schema, private Storage and Edge Functions pass staging gates.
   assert.match(html, /LISTING_MEDIA_SUBMISSION_ENABLED\s*=\s*false/);
   assert.match(html, /if\s*\(LISTING_MEDIA_SUBMISSION_ENABLED\)/);
+  assert.match(html, /image\\/jpeg.*image\\/png.*image\\/webp/);
   assert.match(html, /createListingMediaRuntime/);
   assert.doesNotMatch(html, /createListingFormWorkflow|createListingSubmissionController/);
   assert.doesNotMatch(html, /createListingDraftService|createListingMediaService/);
