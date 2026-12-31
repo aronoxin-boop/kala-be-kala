@@ -267,7 +267,10 @@ set search_path = pg_catalog
 as $retry$
 declare v_rows integer;
 begin
-  if p_error_code is null or p_error_code !~ '^[A-Z0-9_]{1,64} 'Invalid video processing error code' using errcode = '22023';
+  if p_error_code is null
+     or p_error_code !~ '^[A-Z0-9_]{1,64}$'
+     or p_retryable is null then
+    raise exception 'Invalid video processing error code' using errcode = '22023';
   end if;
   update kala_private.video_processing_jobs j
   set state = case when p_retryable and j.attempt_count < j.max_attempts
