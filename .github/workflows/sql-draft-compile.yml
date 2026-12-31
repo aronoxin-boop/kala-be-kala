@@ -78,6 +78,11 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261223000200_listing_media_reservations_and_finalization.sql
+      - name: Compile immutable image derivative reservation and finalization
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < supabase/drafts/20261231000100_immutable_listing_media_finalization.sql
       - name: Compile durable video processing queue
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}

@@ -97,6 +97,7 @@ function getProjectKeys() {
 type StorageClient = {
   from(bucket: string): {
     download(path: string): Promise<{ data: Blob | null; error: unknown }>;
+    upload(path: string, body: Uint8Array, options: { contentType: string; upsert: false; cacheControl: string }): Promise<{ error: unknown | null }>;
     remove(paths: string[]): Promise<{ error?: unknown | null } | unknown>;
   };
 };
