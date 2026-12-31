@@ -1,6 +1,6 @@
 # Listing media recovery journal v1
 
-Status: the metadata journal and optional UUID media-service integration are implemented on `architecture/blueprint-v1`. The served form is not wired to this workflow. Server-side reservation idempotency remains incomplete.
+Status: the metadata journal, optional UUID media-service integration, and server-side idempotent reservation are implemented on `architecture/blueprint-v1`. The served form is not wired to this workflow.
 
 ## Purpose and data boundaries
 
@@ -11,7 +11,7 @@ The journal does not store File/Blob bytes, access tokens, refresh tokens, sessi
 ## Identity and isolation
 
 - Records are keyed by authenticated owner UUID, listing UUID, and stable local media item ID.
-- Each item receives a client-generated UUID request key before any reservation request is sent. It is currently retained locally but is not yet accepted by the reserve Edge Function/RPC.
+- Each item receives a client-generated UUID request key before any reservation request is sent. The reserve Edge Function validates it and passes it to a service-role-only RPC; a unique owner/listing/request-key index makes retries return the original reservation.
 - The owner UUID comes from the authenticated application context, never from form input.
 - Records expire 24 hours after their most recent successful journal update.
 - The service derives local media IDs from absolute sort order by default; callers may pass explicit `localMediaIds` when their local queue has stable item IDs.
@@ -35,15 +35,15 @@ When `createListingMediaService(client, { recoveryStore })` receives the durable
 3. After a successful private upload, it persists `uploaded` before finalization.
 4. On retry from `uploaded`, it downloads the existing immutable source and compares every byte with the selected local file before finalizing. It does not upload a second copy.
 5. If a non-upsert upload reports an error (for example, a lost successful-upload response), it accepts the existing object only after the same byte-for-byte comparison.
-6. It persists the finalized media UUID. A previously finalized journal entry returns that ID without another network request.
+6. It persists the finalized media UUID. A previously finalized journal entry returns that ID without another network request. If the reserve response was lost while the journal remained `prepared`, the retry sends the same request UUID; if the server already committed finalization, it returns the existing media UUID.
 
 Any mismatch, missing object, unavailable download verification, or invalid journal state fails closed. The existing finalization RPC is retry-safe for a known reservation/path.
 
 ## Known gaps / release blockers
 
-1. **Lost reserve response:** the stable client request UUID is not yet sent to or enforced by the server. If the reserve request succeeds but its response is lost before the path and reservation ID are journaled, a retry can create another reservation; existing bounded orphan cleanup is the fallback. Implement a unique owner/listing/request-key constraint and idempotent reserve RPC/Edge Function before claiming complete recovery.
+1. **Expired request key:** an expired reservation is returned as an explicit expired response and is never silently replaced. The UI still needs a deliberate reset/reselect path that creates a new local recovery identity when retrying after the 15-minute reservation window.
 2. The served HTML form and its composition root do not yet inject the journal or UUID media service. This is still a tested service capability, not a live user-facing workflow.
 3. The application should pass actual local queue IDs via `localMediaIds` when available and ensure the selected File matches the local draft's stored source/prepared file. If local bytes are missing, ask the user to reselect them; never infer or fabricate a file.
-4. Add end-to-end tests for lost reserve response, expired reservation, missing local Blob, IndexedDB quota failure, account switching, and the real Supabase Storage API.
+4. Add end-to-end tests for expired reservation, missing local Blob, IndexedDB quota failure, account switching, and the real Supabase Storage API. The lost-reserve-response contract has isolated service/SQL coverage but is not yet a full browser + Storage end-to-end test.
 5. The service's byte-for-byte recovery check downloads the source object to the browser; this is a deliberate integrity check and has bandwidth/privacy implications. Consider a server-side verification/status endpoint before broad rollout.
 6. No live Supabase schema, bucket, function, secret, Auth configuration, or deployment was changed. No real Storage integration or browser/device end-to-end test is claimed.

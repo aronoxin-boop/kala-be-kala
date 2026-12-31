@@ -92,8 +92,8 @@ The development branch now contains the first coordinated implementation:
 
 ## Remaining limits and deployment boundary
 
-- The retry contract is implemented for a caller that retains the source path and can retry the finalize request. Full browser-restart recovery when the reservation response itself was lost still needs a client-side reservation recovery/status flow; do not claim that complete browser-session recovery is finished.
-- The SQL tests use an isolated PostgreSQL fixture. They validate database constraints, reservation identity, finalization idempotency, queue leases, and object-size metadata checks, but they are **not** a real Supabase Storage upload/download integration test.
+- Server-side reserve idempotency is now drafted in `20261231000300_idempotent_listing_media_reservations.sql`: the browser supplies a stable client request UUID, the Edge Function validates it, and a unique owner/listing/request-key index plus a serialized RPC returns the same reservation/path after a lost response. A consumed reservation returns its existing canonical media ID; an expired key fails closed rather than silently creating a new reservation. The durable journal service now sends this key when its state is still `prepared`. Full browser-session recovery is still not a release-ready user flow because the listing form does not yet inject the journal/service and the expired-key reset path is not implemented.
+- The SQL tests use an isolated PostgreSQL fixture. They validate database constraints, reservation identity/idempotency, finalization idempotency, queue leases, and object-size metadata checks, but they are **not** a real Supabase Storage upload/download integration test.
 - Source deletion is attempted immediately after commit and is also queued for bounded retry. The worker's derivative-reference guard is implemented in the Edge Function; an actual deployed Storage run remains untested.
 - No live database, Storage bucket, Edge Function, secret, or Auth configuration has been changed.
 
