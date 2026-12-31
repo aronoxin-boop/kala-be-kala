@@ -1,7 +1,7 @@
 import { spawn as nodeSpawn } from "node:child_process";
 import { constants, createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, open, stat, lstat, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, open, stat, lstat, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 
@@ -19,6 +19,7 @@ export const VIDEO_LIMITS = Object.freeze({
 
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const VIDEO_EXTENSIONS = new Set([".mp4", ".webm"]);
+const cleanupDirectories = new WeakMap();
 const VIDEO_CODECS_BY_EXTENSION = Object.freeze({
   ".mp4": new Set(["h264", "hevc", "mpeg4", "av1"]),
   ".webm": new Set(["vp8", "vp9", "av1"]),
@@ -241,7 +242,7 @@ export async function processVideo({
       throw new Error("POSTER_SANITIZATION_FAILED");
     }
 
-    return {
+    const result = {
       jobId,
       outputPath,
       posterPath,
@@ -257,6 +258,8 @@ export async function processVideo({
       hasAudio: outputValidated.hasAudio,
       workerProfile: "kbb-h264-aac-v1",
     };
+    cleanupDirectories.set(result, directory);
+    return result;
   } catch (error) {
     await rm(directory, { recursive: true, force: true });
     throw error;
@@ -264,19 +267,43 @@ export async function processVideo({
 }
 
 export async function cleanupVideoResult(result) {
-  if (!result?.outputPath || !result?.posterPath) throw new Error("INVALID_WORK_DIRECTORY");
+  const directory = cleanupDirectories.get(result);
+  if (!directory || !result?.outputPath || !result?.posterPath) {
+    throw new Error("INVALID_WORK_DIRECTORY");
+  }
+  const parent = resolve(directory);
   const output = resolve(result.outputPath);
   const poster = resolve(result.posterPath);
-  const parent = resolve(output, "..");
-  if (resolve(poster, "..") !== parent || basename(parent).length <= "kbb-video-".length ||
-      !basename(parent).startsWith("kbb-video-") || basename(output) !== "normalized.mp4" ||
-      basename(poster) !== "poster-sanitized.webp") throw new Error("INVALID_WORK_DIRECTORY");
-  const directoryInfo = await lstat(parent).catch(error => error.code === "ENOENT" ? null : Promise.reject(error));
-  if (!directoryInfo) return;
-  if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink()) throw new Error("INVALID_WORK_DIRECTORY");
-  for (const file of [output, poster]) {
-    const info = await lstat(file).catch(error => error.code === "ENOENT" ? null : Promise.reject(error));
-    if (info && (!info.isFile() || info.isSymbolicLink())) throw new Error("INVALID_WORK_DIRECTORY");
+  if (output !== join(parent, "normalized.mp4") ||
+      poster !== join(parent, "poster-sanitized.webp") ||
+      !basename(parent).startsWith("kbb-video-")) {
+    throw new Error("INVALID_WORK_DIRECTORY");
   }
-  await rm(parent, { recursive: true, force: true });
+
+  const directoryInfo = await lstat(parent).catch(error =>
+    error.code === "ENOENT" ? null : Promise.reject(error)
+  );
+  if (!directoryInfo) return;
+  if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink()) {
+    throw new Error("INVALID_WORK_DIRECTORY");
+  }
+
+  const entries = await readdir(parent, { withFileTypes: true });
+  const allowedNames = new Set([
+    "source.mp4",
+    "source.webm",
+    "normalized.mp4",
+    "poster-raw.jpg",
+    "poster-sanitized.webp",
+  ]);
+  if (entries.length !== 4 ||
+      entries.some(entry => !allowedNames.has(entry.name) || !entry.isFile()) ||
+      entries.filter(entry => entry.name === "source.mp4" || entry.name === "source.webm").length !== 1 ||
+      !entries.some(entry => entry.name === "normalized.mp4") ||
+      !entries.some(entry => entry.name === "poster-raw.jpg") ||
+      !entries.some(entry => entry.name === "poster-sanitized.webp")) {
+    throw new Error("UNEXPECTED_WORK_DIRECTORY_CONTENT");
+  }
+
+  await rm(parent, { recursive: true, force: false });
 }

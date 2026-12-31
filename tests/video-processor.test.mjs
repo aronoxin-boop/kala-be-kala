@@ -68,11 +68,23 @@ test("worker runs fixed argument arrays, re-probes output and requires sanitized
     assert.ok(transcode.args.includes("-map_metadata"));
     assert.ok(transcode.args.includes("-map_chapters"));
     assert.ok(transcode.args.includes("-sn"));
+    const unexpectedPath = result.outputPath.replace(/normalized\\.mp4$/, "unexpected.tmp");
+    await writeFile(unexpectedPath, "must not be recursively deleted");
+    await assert.rejects(cleanupVideoResult(result), /UNEXPECTED_WORK_DIRECTORY_CONTENT/);
+    assert.equal(await readFile(unexpectedPath, "utf8"), "must not be recursively deleted");
+    await rm(unexpectedPath);
     await cleanupVideoResult(result);
     await assert.rejects(readFile(result.outputPath));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("cleanup rejects fabricated results even when paths look worker-generated", async () => {
+  await assert.rejects(cleanupVideoResult({
+    outputPath: "/tmp/kbb-video-fabricated/normalized.mp4",
+    posterPath: "/tmp/kbb-video-fabricated/poster-sanitized.webp",
+  }), /INVALID_WORK_DIRECTORY/);
 });
 
 test("cleanup rejects paths outside the exact worker-owned output pair", async () => {
