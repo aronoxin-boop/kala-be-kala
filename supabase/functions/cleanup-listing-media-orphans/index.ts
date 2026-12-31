@@ -122,6 +122,7 @@ Deno.serve(async (req: Request) => {
         if (removeError) {
           await admin.rpc("release_listing_media_upload_orphan", {
             p_reservation_id: reservationId,
+            p_lease_token: leaseToken,
           });
           deferred += 1;
           continue;
