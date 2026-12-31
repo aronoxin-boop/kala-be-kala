@@ -29,6 +29,7 @@ create table kala_private.video_processing_jobs (
   output_byte_size bigint,
   output_sha256 text check (output_sha256 is null or output_sha256 ~ '^[0-9a-f]{64}$'),
   poster_sha256 text check (poster_sha256 is null or poster_sha256 ~ '^[0-9a-f]{64}$'),
+  duration_seconds numeric(6,3),
   width integer,
   height integer,
   frame_rate numeric(6,3),
