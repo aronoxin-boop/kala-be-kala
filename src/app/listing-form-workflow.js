@@ -19,6 +19,7 @@ export function createListingFormWorkflow({
   statusElement,
   retryButton,
   redirectTo,
+  onDraftCreated,
 } = {}) {
   if (!client?.auth || typeof client.rpc !== "function") {
     throw new TypeError("A configured Supabase client is required.");
@@ -51,12 +52,22 @@ export function createListingFormWorkflow({
     listingService,
     mediaService,
     onState: stateHandler,
+    onDraftCreated,
   });
   const formSubmission = createListingFormSubmission({ controller });
 
   return Object.freeze({
-    submit(form) {
-      return formSubmission.submit(form);
+    submit(form, options) {
+      return formSubmission.submit(form, options);
+    },
+    recoverDraft(options) {
+      return controller.recoverDraft(options);
+    },
+    retryMedia() {
+      return controller.retryMedia();
+    },
+    getState() {
+      return controller.getState();
     },
     getCurrentUser() {
       return authService.getCurrentUser();

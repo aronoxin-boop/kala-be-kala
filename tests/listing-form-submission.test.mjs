@@ -106,3 +106,16 @@ test("does not expose raw form serialization errors through user-facing state", 
   assert.doesNotMatch(JSON.stringify(states), /sensitive parser detail/);
   assert.equal(Object.hasOwn(states[0], "error"), false);
 });
+
+
+test("passes explicit prepared files and stable local media IDs through the form bridge", async () => {
+  const file = new Blob(["image"], { type: "image/jpeg" });
+  const ids = [12];
+  let received;
+  const bridge = createListingFormSubmission({
+    controller: { async submit(input) { received = input; return { submitted: true }; } },
+  });
+  await bridge.submit(makeForm(), { files: [file], localMediaIds: ids });
+  assert.equal(received.files[0], file);
+  assert.deepEqual(received.localMediaIds, ids);
+});

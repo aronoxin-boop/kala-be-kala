@@ -429,3 +429,49 @@ test("does not reset while media upload is in flight", async () => {
   assert.equal(controller.getState().savedDraftId, draftId);
   assert.equal(states.at(-1).status, "saved");
 });
+
+
+test("persists server draft identity before upload and forwards stable local media IDs", async () => {
+  const order = [];
+  const localMediaIds = [41, 52];
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { order.push("create"); return draftId; } },
+    mediaService: {
+      async getDraftMediaProgress() { throw new Error("not used"); },
+      async uploadForDraft(options) {
+        order.push("upload");
+        assert.deepEqual(options.localMediaIds, localMediaIds);
+        return mediaIds;
+      },
+    },
+    async onDraftCreated(id) { order.push("persist"); assert.equal(id, draftId); },
+    onState: () => {},
+  });
+  const result = await controller.submit({ ...input, localMediaIds });
+  assert.equal(result.submitted, true);
+  assert.deepEqual(order, ["create", "persist", "upload"]);
+});
+
+test("recovery uses the persisted full queue and skips server-confirmed media", async () => {
+  const mediaCalls = [];
+  const localMediaIds = [41, 52, 63];
+  const controller = createListingSubmissionController({
+    listingService: { async createDraft() { throw new Error("must not create"); } },
+    mediaService: {
+      async getDraftMediaProgress() {
+        return { listingId: draftId, uploadedMediaIds: [mediaIds[0]], nextSortOrder: 1, remainingSlots: 7 };
+      },
+      async uploadForDraft(options) { mediaCalls.push(options); return [mediaIds[1], mediaIds[0]]; },
+    },
+    onState: () => {},
+  });
+  const recovered = await controller.recoverDraft({
+    draftId, files: input.files, localMediaIds: localMediaIds.slice(0, 2),
+  });
+  assert.equal(recovered.submitted, true);
+  assert.equal(recovered.remainingFiles, 1);
+  const uploaded = await controller.retryMedia();
+  assert.equal(uploaded.submitted, true);
+  assert.deepEqual(mediaCalls[0].localMediaIds, [52]);
+  assert.equal(mediaCalls[0].startOrder, 1);
+});

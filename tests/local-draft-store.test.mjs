@@ -39,10 +39,12 @@ test("stores only allowlisted listing fields and local media blobs with a seven-
       accessToken: "must-not-be-saved",
     },
     media: [{ id: 7, status: "converted", source, preparedFile: prepared }],
+    remoteDraftId: "22222222-2222-4222-8222-222222222222",
   }, 1000);
 
   assert.equal(record.expiresAt, 1000 + LOCAL_DRAFT_TTL_MS);
   assert.equal(record.fields.title, "زمین برای معاوضه");
+  assert.equal(record.remoteDraftId, "22222222-2222-4222-8222-222222222222");
   assert.equal("accessToken" in record.fields, false);
   assert.equal(record.media[0].source.blob.size, source.size);
   assert.equal(record.media[0].prepared.blob.size, prepared.size);
@@ -523,4 +525,26 @@ test("legacy migration preserves a device draft written by another tab before mi
   assert.equal(restored.fields.title, "پیش‌نویس جدید دستگاه");
   assert.equal(indexedDBRef.records.get("active:device").fields.title, "پیش‌نویس جدید دستگاه");
   assert.equal(indexedDBRef.records.get("active").fields.title, "پیش‌نویس قدیمی");
+});
+
+
+test("persists and clears a remote draft UUID without rewriting local media bytes", async () => {
+  const indexedDBRef = makeFakeIndexedDB();
+  const store = createLocalDraftStore({
+    indexedDBRef, FileConstructor: FakeFile, now: () => 5000, scope: "user-123",
+  });
+  const file = makeFile("persisted.jpg", "image/jpeg");
+  await store.save({
+    fields: { title: "پیش‌نویس" },
+    media: [{ id: 11, status: "ready", source: file, preparedFile: file }],
+  });
+  const before = indexedDBRef.records.get("active:user-123");
+  assert.equal(await store.setRemoteDraftId("22222222-2222-4222-8222-222222222222"), true);
+  const after = indexedDBRef.records.get("active:user-123");
+  assert.equal(after.remoteDraftId, "22222222-2222-4222-8222-222222222222");
+  assert.equal(after.media[0].source.blob, before.media[0].source.blob);
+  assert.equal((await store.load()).remoteDraftId, "22222222-2222-4222-8222-222222222222");
+  await store.setRemoteDraftId(null);
+  assert.equal((await store.load()).remoteDraftId, null);
+  await assert.rejects(store.setRemoteDraftId("not-a-uuid"), /Invalid remote draft identity/);
 });

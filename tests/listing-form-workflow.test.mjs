@@ -204,3 +204,19 @@ test("retry button resumes a partially failed media upload through the controlle
   assert.equal(retryButton.disabled, true);
   assert.match(statusElement.textContent, /آگهی هنوز منتشر نشده/);
 });
+
+
+test("exposes remote draft recovery and retry through the composition root", async () => {
+  const mediaService = {
+    async uploadForDraft() { return []; },
+    async getDraftMediaProgress({ listingId }) {
+      return { listingId, uploadedMediaIds: [], nextSortOrder: 0, remainingSlots: 8 };
+    },
+  };
+  const { workflow } = makeDependencies({ mediaService });
+  const recovered = await workflow.recoverDraft({ draftId, files: [] });
+  assert.equal(recovered.submitted, true);
+  assert.equal(recovered.draftId, draftId);
+  assert.equal(typeof workflow.retryMedia, "function");
+  assert.equal(workflow.getState().recoveredDraft, true);
+});
