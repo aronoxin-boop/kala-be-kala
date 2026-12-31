@@ -76,6 +76,7 @@ Deno.serve(async (req: Request) => {
     for (const candidate of candidates as Array<{
       reservation_id?: unknown;
       storage_path?: unknown;
+      processed_storage_path?: unknown;
       attempt?: unknown;
       lease_token?: unknown;
     }>) {
@@ -87,8 +88,11 @@ Deno.serve(async (req: Request) => {
         deferred += 1;
         continue;
       }
+      const processedPath = candidate?.processed_storage_path;
       if (typeof leaseToken !== "string" || !UUID.test(leaseToken) ||
           typeof path !== "string" || !PATH_PATTERN.test(path) ||
+          (processedPath !== null && processedPath !== undefined &&
+            (typeof processedPath !== "string" || !PATH_PATTERN.test(processedPath))) ||
           !Number.isInteger(attempt) || (attempt as number) < 1 ||
           (attempt as number) > MAX_ATTEMPTS) {
         await admin.rpc("release_listing_media_upload_orphan", {
@@ -99,37 +103,36 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      // The path is validated against the database's owner/listing/file UUID shape.
-      // Storage objects are removed only through the Storage API, never SQL DELETE.
-      const { data: object, error: objectError } = await admin
-        .schema("storage").from("objects")
-        .select("id")
-        .eq("bucket_id", BUCKET)
-        .eq("name", path)
-        .maybeSingle();
+      // Re-check canonical references immediately before deletion. A derivative
+      // linked to listing_media is never removed, even if the reservation is claimed.
+      const targets = [path, ...(typeof processedPath === "string" ? [processedPath] : [])];
+      let failed = false;
+      for (const target of targets) {
+        const { data: linked, error: linkError } = await admin
+          .from("listing_media").select("id").eq("storage_path", target).maybeSingle();
+        if (linkError) { failed = true; break; }
+        if (linked) continue;
 
-      if (objectError) {
+        const { data: object, error: objectError } = await admin
+          .schema("storage").from("objects").select("id")
+          .eq("bucket_id", BUCKET).eq("name", target).maybeSingle();
+        if (objectError) { failed = true; break; }
+
+        if (object) {
+          const { error: removeError } = await admin.storage.from(BUCKET).remove([target]);
+          if (removeError) { failed = true; break; }
+          deleted += 1;
+        } else {
+          alreadyAbsent += 1;
+        }
+      }
+      if (failed) {
         await admin.rpc("release_listing_media_upload_orphan", {
           p_reservation_id: reservationId,
           p_lease_token: leaseToken,
         });
         deferred += 1;
         continue;
-      }
-
-      if (object) {
-        const { error: removeError } = await admin.storage.from(BUCKET).remove([path]);
-        if (removeError) {
-          await admin.rpc("release_listing_media_upload_orphan", {
-            p_reservation_id: reservationId,
-            p_lease_token: leaseToken,
-          });
-          deferred += 1;
-          continue;
-        }
-        deleted += 1;
-      } else {
-        alreadyAbsent += 1;
       }
 
       const { data: completed, error: completeError } = await admin.rpc(

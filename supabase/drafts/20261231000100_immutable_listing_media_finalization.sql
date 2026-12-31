@@ -10,6 +10,7 @@ alter table kala_private.listing_media_upload_reservations
   add column processed_mime_type text,
   add column processed_byte_size bigint,
   add column processed_sha256 text,
+  add column source_cleanup_pending boolean not null default false,
   add constraint listing_media_processed_path_unique unique (processed_storage_path),
   add constraint listing_media_processed_path_shape check (
     processed_storage_path is null or (
@@ -309,7 +310,8 @@ begin
       processed_byte_size = p_byte_size,
       processed_sha256 = p_sha256,
       state = 'consumed',
-      consumed_at = clock_timestamp()
+      consumed_at = clock_timestamp(),
+      source_cleanup_pending = true
   where id = v_reservation.id and state = 'reserved';
 
   return v_new_id;
