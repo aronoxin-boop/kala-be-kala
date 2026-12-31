@@ -88,6 +88,16 @@ jobs:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/video-processing-jobs.sql
+      - name: Prepare concurrent video job claim
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d kala_test < scripts/sql-test/video-processing-concurrency-setup.sql
+      - name: Verify concurrent video workers cannot claim the same job
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          bash scripts/sql-test/video-processing-concurrency.sh
       - name: Compile UUID listing media finalization quota
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
