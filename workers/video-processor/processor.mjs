@@ -1,6 +1,7 @@
 import { spawn as nodeSpawn } from "node:child_process";
-import { constants } from "node:fs";
-import { mkdtemp, mkdir, open, stat, rm } from "node:fs/promises";
+import { constants, createReadStream } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtemp, mkdir, open, stat, lstat, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 
@@ -68,6 +69,12 @@ export function runProcess(binary, args, { timeoutMs, maxBuffer = 1024 * 1024, s
       finish(null, { stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr) });
     });
   });
+}
+
+async function sha256File(path) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest("hex");
 }
 
 function parseRate(value) {
@@ -240,6 +247,8 @@ export async function processVideo({
       posterPath,
       outputBytes: outputInfo.size,
       posterBytes: posterInfo.size,
+      outputSha256: await sha256File(outputPath),
+      posterSha256: await sha256File(posterPath),
       sourceBytes: source.size,
       durationSeconds: outputValidated.duration,
       width: outputValidated.width,
@@ -255,10 +264,19 @@ export async function processVideo({
 }
 
 export async function cleanupVideoResult(result) {
-  if (!result?.outputPath || !result?.posterPath) return;
-  const parent = resolve(result.outputPath, "..");
-  if (resolve(result.posterPath, "..") !== parent || !basename(parent).startsWith("kbb-video-")) {
-    throw new Error("INVALID_WORK_DIRECTORY");
+  if (!result?.outputPath || !result?.posterPath) throw new Error("INVALID_WORK_DIRECTORY");
+  const output = resolve(result.outputPath);
+  const poster = resolve(result.posterPath);
+  const parent = resolve(output, "..");
+  if (resolve(poster, "..") !== parent || basename(parent).length <= "kbb-video-".length ||
+      !basename(parent).startsWith("kbb-video-") || basename(output) !== "normalized.mp4" ||
+      basename(poster) !== "poster-sanitized.webp") throw new Error("INVALID_WORK_DIRECTORY");
+  const directoryInfo = await lstat(parent).catch(error => error.code === "ENOENT" ? null : Promise.reject(error));
+  if (!directoryInfo) return;
+  if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink()) throw new Error("INVALID_WORK_DIRECTORY");
+  for (const file of [output, poster]) {
+    const info = await lstat(file).catch(error => error.code === "ENOENT" ? null : Promise.reject(error));
+    if (info && (!info.isFile() || info.isSymbolicLink())) throw new Error("INVALID_WORK_DIRECTORY");
   }
   await rm(parent, { recursive: true, force: true });
 }

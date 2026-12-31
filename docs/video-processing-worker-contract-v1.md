@@ -64,7 +64,7 @@ Invariants:
 - A stale worker cannot complete a job after its lease has been replaced.
 - Repeated completion with the same job, source checksum and derivative checksums is idempotent.
 - Derivative objects are written to private storage before the database marks the job ready.
-- The database transaction that marks ready must also make only the derivative paths deliverable; it must never point a ready row at the source path.
+- The database transaction that marks ready must also make only the derivative paths deliverable; it must never point a ready row at the source path. The trusted worker computes SHA-256 over the exact local derivative bytes and records both hashes in the manifest. Uploads are create-only; on retry, an existing object is reusable only after the Storage adapter reads it and verifies byte count and SHA-256. Database hashes are worker attestations, not independent Storage-byte verification.
 - A failed derivative write must not create ready metadata.
 - A listing that is deleted, paused, expired or no longer owned at completion cannot be published by a stale worker.
 - Deletion and processing must coordinate so a worker cannot resurrect a deleted listing or media row.
@@ -117,6 +117,8 @@ Worker claims should use a bounded database claim operation with row locking / s
 - Rate-limit job creation and status polling.
 - Expire abandoned reservations and quarantine objects through the existing bounded cleanup approach.
 - Clean partial derivatives if a job fails before its ready transaction.
+- Store lowercase SHA-256 digests for normalized MP4 and sanitized poster; use create-only writes and treat a key collision with a different digest as a hard conflict.
+- A database-stored digest is not proof of remote bytes unless the trusted Storage adapter verifies the object content.
 - Make cleanup idempotent; an already-absent object is success.
 - Keep a small safe audit record (job ID, user/listing IDs, worker version, state, reason code, sizes, durations and timestamps), not file contents or sensitive metadata.
 

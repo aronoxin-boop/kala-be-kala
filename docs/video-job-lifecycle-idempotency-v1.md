@@ -42,7 +42,7 @@ Write private immutable job-scoped keys, e.g.:
 - `video-derived/<job-uuid>/<profile>/normalized.mp4`
 - `video-derived/<job-uuid>/<profile>/poster.webp`
 
-Never use mutable listing-wide keys. Use create-only uploads where supported. If a retry finds an object, verify checksum, size, and profile metadata before reuse; mismatch is a hard conflict.
+Never use mutable listing-wide keys. Use create-only uploads where supported. The worker computes SHA-256 for normalized MP4 and sanitized poster. Persist both lowercase 64-character digests in the manifest. If a retry finds an object, the Storage adapter must read it and verify checksum, size, and profile metadata before reuse; mismatch is a hard conflict. A worker-supplied database hash is an attestation, not independent proof of remote Storage bytes.
 
 Finalization is one fenced transaction: verify processing state, current token, and unexpired lease; verify trusted derivative keys and bounded metadata; upsert manifest under a unique job/profile constraint; mark ready, clear lease, attach manifest to listing; commit together. A crash after upload but before finalization leaves media invisible and recoverable. A lost queue acknowledgement after successful finalization causes redelivery to observe ready and exit without changing the manifest.
 

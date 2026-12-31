@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, readFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -55,6 +56,10 @@ test("worker runs fixed argument arrays, re-probes output and requires sanitized
     assert.equal(result.workerProfile, "kbb-h264-aac-v1");
     assert.equal(result.outputBytes, Buffer.byteLength("normalized-video"));
     assert.equal(result.posterBytes, Buffer.byteLength("sanitized-webp"));
+    assert.equal(result.outputSha256, createHash("sha256").update("normalized-video").digest("hex"));
+    assert.equal(result.posterSha256, createHash("sha256").update("sanitized-webp").digest("hex"));
+    assert.match(result.outputSha256, /^[0-9a-f]{64}$/);
+    assert.match(result.posterSha256, /^[0-9a-f]{64}$/);
     assert.equal(calls.filter(call => call.binary === "ffprobe").length, 2);
     const inputProbe = calls.find(call => call.binary === "ffprobe");
     assert.notEqual(inputProbe.args.at(-1), source);
@@ -68,6 +73,11 @@ test("worker runs fixed argument arrays, re-probes output and requires sanitized
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("cleanup rejects paths outside the exact worker-owned output pair", async () => {
+  await assert.rejects(cleanupVideoResult({ outputPath: "/tmp/kbb-video-test/not-normalized.mp4", posterPath: "/tmp/kbb-video-test/poster-sanitized.webp" }), /INVALID_WORK_DIRECTORY/);
+  await assert.rejects(cleanupVideoResult({ outputPath: "/tmp/kbb-video-test/normalized.mp4", posterPath: "/tmp/other-video/poster-sanitized.webp" }), /INVALID_WORK_DIRECTORY/);
 });
 
 test("worker rejects a symlink source before invoking media tools", async () => {
