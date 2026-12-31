@@ -159,6 +159,7 @@ Deno.serve(async (req: Request) => {
     // The owner UUID and object path are server-derived. The RPC locks the
     // parent listing, verifies ownership/draft status, and enforces count/byte quotas.
     const storagePath = `${user.id}/${input.listingId}/${crypto.randomUUID()}.${input.extension}`;
+    const processedStoragePath = `${user.id}/${input.listingId}/${crypto.randomUUID()}.${input.extension}`;
     const admin = createClient(projectUrl, secret, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
@@ -168,6 +169,7 @@ Deno.serve(async (req: Request) => {
         p_owner_id: user.id,
         p_listing_id: input.listingId,
         p_storage_path: storagePath,
+        p_processed_storage_path: processedStoragePath,
         p_mime_type: input.mimeType,
         p_expected_byte_size: input.byteSize,
       },
@@ -181,6 +183,8 @@ Deno.serve(async (req: Request) => {
       reservationId,
       storagePath,
       maxFileBytes: 52428800,
+      // Kept server-side in the reservation; clients must never write this path.
+      processedPathReserved: true,
       uploadExpiresIn: 900,
       status: "reserved",
     }, origin, allowedOrigins);
