@@ -78,7 +78,12 @@ export function createListingLocalDraftRecovery({ localDraftStore, workflow } = 
         return Object.freeze({ recovered: false, reason: result?.reason ?? "recovery-failed" });
       }
 
-      const completedCount = Array.isArray(result.mediaIds) ? result.mediaIds.length : 0;
+      const completedCount = Array.isArray(result.mediaIds) ? result.mediaIds.length : -1;
+      if (result.draftId?.toLowerCase() !== draft.remoteDraftId.toLowerCase() ||
+          completedCount < 0 || completedCount > files.length ||
+          result.remainingFiles !== files.length - completedCount) {
+        return Object.freeze({ recovered: false, reason: "server-recovery-state-mismatch" });
+      }
       recoveredFiles = files.slice(completedCount);
       recoveredLocalMediaIds = localMediaIds.slice(completedCount);
       return Object.freeze({

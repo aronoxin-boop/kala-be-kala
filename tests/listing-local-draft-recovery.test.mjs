@@ -102,3 +102,15 @@ test("clears the local retry suffix after a controller retry succeeds", async ()
   assert.equal(attempts, 1);
   assert.deepEqual(await h.recovery.resumeRemaining(), { submitted: false, reason: "nothing-to-resume" });
 });
+
+test("fails closed when the server recovery response does not match the local draft queue", async () => {
+  const h = makeHarness({ media: [
+    { id: 12, source: fileA, preparedFile: fileA, status: "ready" },
+  ], workflowOverrides: {
+    recovery: { draftId: "99999999-9999-4999-8999-999999999999", mediaIds: [], remainingFiles: 1 },
+  } });
+  const result = await h.recovery.recover();
+  assert.equal(result.recovered, false);
+  assert.equal(result.reason, "server-recovery-state-mismatch");
+  assert.deepEqual(await h.recovery.resumeRemaining(), { submitted: false, reason: "nothing-to-resume" });
+});
