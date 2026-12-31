@@ -1,6 +1,6 @@
 # Listing media recovery journal v1
 
-Status: the metadata journal, optional UUID media-service integration, and server-side idempotent reservation are implemented on `architecture/blueprint-v1`. The served form is not wired to this workflow.
+Status: the metadata journal, server-side idempotent reservation, and guarded form composition are implemented on `architecture/blueprint-v1`. The page integration is deliberately disabled by `LISTING_MEDIA_SUBMISSION_ENABLED = false` until beta deployment and end-to-end acceptance are complete.
 
 ## Purpose and data boundaries
 
@@ -14,7 +14,8 @@ The journal does not store File/Blob bytes, access tokens, refresh tokens, sessi
 - Each item receives a client-generated UUID request key before any reservation request is sent. The reserve Edge Function validates it and passes it to a service-role-only RPC; a unique owner/listing/request-key index makes retries return the original reservation.
 - The owner UUID comes from the authenticated application context, never from form input.
 - Records expire 24 hours after their most recent successful journal update.
-- The service derives local media IDs from absolute sort order by default; callers may pass explicit `localMediaIds` when their local queue has stable item IDs.
+- The form integration passes the actual IndexedDB queue IDs through `localMediaIds`; the server draft UUID is stored alongside the local draft metadata so a refresh can reconnect to the same unpublished draft.
+- On recovery, the controller compares the server-confirmed next sort order with the preserved local queue and skips media already committed by the server. The UI locks field and media order edits once a server draft ID is attached, preventing local/server ordering drift.
 
 ## State machine
 
@@ -41,8 +42,9 @@ Any mismatch, missing object, unavailable download verification, or invalid jour
 
 ## Known gaps / release blockers
 
-1. **Expired request key:** an expired reservation is returned as an explicit expired response and is never silently replaced. The UI still needs a deliberate reset/reselect path that creates a new local recovery identity when retrying after the 15-minute reservation window.
-2. The served HTML form and its composition root do not yet inject the journal or UUID media service. This is still a tested service capability, not a live user-facing workflow.
+1. **Feature gate remains off:** the page contains the composition and recovery path, but `LISTING_MEDIA_SUBMISSION_ENABLED` is intentionally `false`. The beta project still needs the approved schema, private Storage bucket and policies, Auth configuration, Edge Function deployments/secrets, and real browser/Storage acceptance before this flag may change.
+2. **Expired request key:** an expired reservation is returned as an explicit expired response and is never silently replaced. The UI still needs a deliberate reset/reselect path that creates a new local recovery identity when retrying after the 15-minute reservation window.
+3. The current media service supports normalized JPG, PNG and WebP images only. The guarded form rejects other media before creating a server draft; video processing remains a separate workstream.
 3. The application should pass actual local queue IDs via `localMediaIds` when available and ensure the selected File matches the local draft's stored source/prepared file. If local bytes are missing, ask the user to reselect them; never infer or fabricate a file.
 4. Add end-to-end tests for expired reservation, missing local Blob, IndexedDB quota failure, account switching, and the real Supabase Storage API. The lost-reserve-response contract has isolated service/SQL coverage but is not yet a full browser + Storage end-to-end test.
 5. The service's byte-for-byte recovery check downloads the source object to the browser; this is a deliberate integrity check and has bandwidth/privacy implications. Consider a server-side verification/status endpoint before broad rollout.

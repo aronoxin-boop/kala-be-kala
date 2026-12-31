@@ -3,7 +3,7 @@
  *
  * The local draft store remains the source of File/Blob bytes. This journal
  * stores only the minimum server workflow metadata and a stable client request
- * UUID so reservation can become idempotent on the server.
+ * UUID so the server can make reservation retries idempotent.
  */
 const DATABASE_NAME = "kala-be-kala-media-recovery";
 const DATABASE_VERSION = 1;

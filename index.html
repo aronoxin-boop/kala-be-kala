@@ -352,7 +352,7 @@ textarea {
           onDraftCreated:async id=>{
             await localDraftStore.setRemoteDraftId(id);
             remoteDraftId=id;
-            document.getElementById('clearDraftBtn').disabled=true;
+            setRemoteDraftLock(true);
             renderMediaQueue();
           }
         });
@@ -517,6 +517,7 @@ textarea {
         if(localDraftScope===nextScope&&localDraftScopeReady===nextReady)return false;
         remoteDraftId=null;
         listingMediaRuntime=null;
+        document.getElementById("clearDraftBtn").disabled=false;
         localDraftScopeVersion++;
         localDraftScope=nextScope;
         localDraftScopeReady=nextReady;
@@ -684,13 +685,13 @@ textarea {
           video_ready:'ویدئو آماده',conversion_required:'نیازمند تبدیل',failed:'ناموفق'
         }[entry.status]||entry.status));
         const actions=document.createElement('div');actions.className='media-item-actions';
-        const up=document.createElement('button');up.type='button';up.textContent='↑';up.setAttribute('aria-label','انتقال '+entry.source.name+' به بالا');up.disabled=index===0;up.addEventListener('click',()=>moveMediaItem(entry.id,-1));
-        const down=document.createElement('button');down.type='button';down.textContent='↓';down.setAttribute('aria-label','انتقال '+entry.source.name+' به پایین');down.disabled=index===mediaQueue.length-1;down.addEventListener('click',()=>moveMediaItem(entry.id,1));
+        const up=document.createElement('button');up.type='button';up.textContent='↑';up.setAttribute('aria-label','انتقال '+entry.source.name+' به بالا');up.disabled=Boolean(remoteDraftId)||index===0;up.addEventListener('click',()=>moveMediaItem(entry.id,-1));
+        const down=document.createElement('button');down.type='button';down.textContent='↓';down.setAttribute('aria-label','انتقال '+entry.source.name+' به پایین');down.disabled=Boolean(remoteDraftId)||index===mediaQueue.length-1;down.addEventListener('click',()=>moveMediaItem(entry.id,1));
         actions.append(up,down);
         if(entry.status==='failed'){
           const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.disabled=entry.status==='processing';retry.addEventListener('click',()=>scheduleMediaPreparation(entry.id));actions.appendChild(retry);
         }
-        const remove=document.createElement('button');remove.type='button';remove.className='remove-media';remove.textContent='حذف';remove.setAttribute('aria-label','حذف '+entry.source.name);remove.addEventListener('click',()=>removeMediaItem(entry.id));actions.appendChild(remove);
+        const remove=document.createElement('button');remove.type='button';remove.className='remove-media';remove.textContent='حذف';remove.disabled=Boolean(remoteDraftId);remove.setAttribute('aria-label','حذف '+entry.source.name);remove.addEventListener('click',()=>removeMediaItem(entry.id));actions.appendChild(remove);
         item.appendChild(actions);mediaPreview.appendChild(item);
       });
       setMediaValidity();
@@ -768,6 +769,11 @@ textarea {
     document.getElementById('clearDraftBtn').addEventListener('click',async()=>{if(remoteDraftId){localDraftStatus.textContent='این فرم به پیش‌نویس سروری متصل است؛ برای جلوگیری از گم‌شدن ارتباط بازیابی، پاک‌کردن آن فعلاً غیرفعال است.';return;}if(draftSaveTimer){clearTimeout(draftSaveTimer);draftSaveTimer=null;}isRestoringLocalDraft=true;const form=document.getElementById('adForm');form.reset();categoryAttributeForm.reset();form.querySelectorAll('input,select,textarea').forEach(field=>{field.setCustomValidity('');field.removeAttribute('aria-invalid');});[...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());document.getElementById('cashAmountWrap').hidden=true;document.getElementById('cashAmount').required=false;document.getElementById('mediaFiles').value='';mediaQueue.forEach(item=>{item.cancelled=true;});mediaQueue=[];mediaField.value='';revokeMediaUrls();mediaField.setCustomValidity('');mediaField.removeAttribute('aria-invalid');mediaPreview.replaceChildren();mediaPreview.setAttribute('role','status');mediaPreview.setAttribute('aria-live','polite');const preview=document.getElementById('draftPreview');preview.replaceChildren();preview.hidden=true;const msg=document.getElementById('formMessage');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');msg.textContent='فرم پاک شد؛ می‌توانی آگهی تازه‌ای وارد کنی.';msg.style.cssText='color:#087f78;margin-top:15px';refreshRemove();isRestoringLocalDraft=false;const scopeVersion=localDraftScopeVersion;try{if(!localDraftScopeReady)throw new Error('auth_scope_pending');await localDraftStore.clear();if(scopeVersion!==localDraftScopeVersion)return;updateLocalDraftControls(false);localDraftStatus.textContent='فرم و پیش‌نویس ذخیره‌شده پاک شدند.';}catch{if(scopeVersion!==localDraftScopeVersion)return;localDraftStatus.textContent='فرم پاک شد، اما حذف نسخه ذخیره‌شده انجام نشد.';}});
     // Search filtering is already handled by the marketplace controller's input listener.
     const adForm=document.getElementById('adForm');
+    function setRemoteDraftLock(locked){
+      adForm.querySelectorAll('input,select,textarea').forEach(field=>{field.disabled=locked;});
+      document.getElementById('clearDraftBtn').disabled=locked;
+      deleteLocalDraftBtn.disabled=locked;
+    }
     function refreshListingSafetyWarnings(){
       const target=document.getElementById('listingSafetyWarnings');
       const text=[
@@ -830,6 +836,7 @@ textarea {
       restoreLocalDraftBtn.hidden=!hasDraft;
       deleteLocalDraftBtn.hidden=!hasDraft;
       deleteLocalDraftBtn.disabled=Boolean(remoteDraftId);
+      document.getElementById("clearDraftBtn").disabled=Boolean(remoteDraftId);
     }
     function collectLocalDraftPayload(){
       const fields=serializeListingForm(adForm,{files:[]});
@@ -856,6 +863,7 @@ textarea {
         const fields=payload.fields;
         const hasContent=[fields.title,fields.category,fields.province,fields.city,fields.offeredItem,fields.description,fields.cashAmount].some(value=>value!==''&&value!==null)||fields.wants.length>0||Object.keys(fields.categoryAttributes).length>0||payload.media.length>0;
         if(!hasContent){
+          if(remoteDraftId){localDraftStatus.textContent="این پیش‌نویس به یک رکورد سروری متصل است؛ برای حفظ امکان بازیابی، ذخیره محلی آن پاک نمی‌شود.";return false;}
           await localDraftStore.clear();
           if(scopeVersion!==localDraftScopeVersion)return true;
           updateLocalDraftControls(false);
@@ -925,7 +933,7 @@ textarea {
         if(userEditVersion!==localDraftUserEditVersion){localDraftStatus.textContent='فرم هنگام بررسی پیش‌نویس تغییر کرد؛ برای جلوگیری از جایگزینی اطلاعاتت، بازیابی لغو شد.';return;}
         if(!draft){updateLocalDraftControls(false);localDraftStatus.textContent='پیش‌نویس معتبری برای بازیابی پیدا نشد.';return;}
         remoteDraftId=draft.remoteDraftId??null;
-        document.getElementById("clearDraftBtn").disabled=Boolean(remoteDraftId);
+        setRemoteDraftLock(Boolean(remoteDraftId));
         isRestoringLocalDraft=true;
         try{
           const fields=draft.fields;
@@ -1025,6 +1033,12 @@ textarea {
           return;
         }
         const entries=mediaQueue.filter(item=>item.preparedFile);
+        if(entries.some(item=>!["image/jpeg","image/png","image/webp"].includes(String(item.preparedFile.type??"").toLowerCase()))){
+          const message=document.getElementById('formMessage');
+          message.setAttribute('role','alert');
+          message.textContent='در این مرحله فقط تصویرهای JPG، PNG و WebP آماده‌شده قابل بارگذاری‌اند؛ برای جلوگیری از ایجاد پیش‌نویس ناقص، عملیات متوقف شد.';
+          return;
+        }
         const options={
           files:entries.map(item=>item.preparedFile),
           localMediaIds:entries.map(item=>item.id)
