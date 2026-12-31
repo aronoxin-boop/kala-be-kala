@@ -30,7 +30,8 @@ alter table kala_private.listing_media_upload_reservations
       and processed_byte_size is not null
       and processed_byte_size between 1 and 52428800
       and processed_sha256 is not null
-      and processed_sha256 ~ '^[0-9a-f]{64}
+      and processed_sha256 ~ '^[0-9a-f]{64}$')
+  );
 
 alter table public.listing_media
   add column reservation_id uuid unique
