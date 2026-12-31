@@ -132,6 +132,19 @@ begin
   values ('video-derived-private',v_output,'service-worker'),
          ('video-derived-private',v_poster,'service-worker');
 
+  v_rejected := false;
+  begin
+    perform public.finalize_video_processing_job(
+      v_job,v_retry_claim.lease_token,'video-derived/wrong/normalized.mp4',v_poster,
+      1048576,12.5,1280,720,30,true
+    );
+  exception when invalid_parameter_value then
+    v_rejected := true;
+  end;
+  if not v_rejected then
+    raise exception 'Out-of-scope derivative path was not rejected';
+  end if;
+
   v_ok := public.finalize_video_processing_job(
     v_job,v_retry_claim.lease_token,v_output,v_poster,
     1048576,12.5,1280,720,30,true

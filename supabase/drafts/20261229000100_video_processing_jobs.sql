@@ -322,8 +322,8 @@ begin
   if not found then return false; end if;
 
   v_prefix := 'video-derived/' || p_job_id::text || '/' || v_job.worker_profile || '/';
-  if p_output_storage_path <> v_prefix || p_output_storage_path !~ '/normalized[.]mp4$'
-     or p_poster_storage_path <> v_prefix || p_poster_storage_path !~ '/poster[.]webp$'
+  if p_output_storage_path is distinct from (v_prefix || 'normalized.mp4')
+     or p_poster_storage_path is distinct from (v_prefix || 'poster.webp')
      or p_output_byte_size not between 1 and 26214400
      or p_duration_seconds <= 0 or p_duration_seconds > 30
      or p_width not between 1 and 1920 or p_height not between 1 and 1080
