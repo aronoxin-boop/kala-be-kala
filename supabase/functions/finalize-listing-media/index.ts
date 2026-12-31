@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { MAX_MEDIA_BYTES, validateListingMediaObject } from "../_shared/media-validation.ts";
 import { MAX_SANITIZER_INPUT_BYTES, sanitizeListingImage } from "../_shared/media-image-sanitizer.ts";
 import { isJsonContentType, isPermanentAuthUser, parseAllowedOrigins } from "../_shared/media-delivery.ts";
-import { uploadOrVerifyImmutableImage } from "../_shared/immutable-image-object.ts";
+import { uploadOrVerifyImmutableImage } from "../_shared/immutable-image-object.js";
 
 const BUCKET = "listing-media";
 const MAX_BODY_BYTES = 4096;

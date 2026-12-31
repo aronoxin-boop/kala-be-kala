@@ -177,14 +177,17 @@ returns table(
   state text,
   media_id uuid,
   processed_byte_size bigint,
-  processed_sha256 text
+  processed_sha256 text,
+  finalized_sort_order smallint,
+  content_sha256 text
 )
 language sql
 security invoker
 set search_path = pg_catalog
 as $get$
   select r.id, r.processed_storage_path, r.mime_type, r.expected_byte_size,
-         r.state, m.id, r.processed_byte_size, r.processed_sha256
+         r.state, m.id, r.processed_byte_size, r.processed_sha256,
+         m.sort_order, m.content_sha256
   from kala_private.listing_media_upload_reservations r
   left join public.listing_media m on m.reservation_id = r.id
   where r.owner_id = p_owner_id
