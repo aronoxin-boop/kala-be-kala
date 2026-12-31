@@ -800,6 +800,7 @@ textarea {
       const wasRestoring=isRestoringLocalDraft;
       isRestoringLocalDraft=true;
       try{
+        setRemoteDraftLock(false);
         adForm.reset();
         categoryAttributeForm.reset();
         [...wantedList.querySelectorAll('.wanted-row')].slice(1).forEach(row=>row.remove());
