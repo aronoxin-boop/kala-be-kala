@@ -32,9 +32,10 @@ function makeClient({ failUpload = false } = {}) {
       async invoke(name, options) {
         events.push(name);
         if (name === "reserve-listing-media-upload") {
-          assert.deepEqual(options.body, {
-            listingId, mimeType: "image/jpeg", byteSize: 10,
-          });
+          assert.equal(options.body.listingId, listingId);
+          assert.equal(options.body.mimeType, "image/jpeg");
+          assert.equal(options.body.byteSize, 10);
+          assert.match(options.body.clientRequestId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
           return { data: {
             status: "reserved", reservationId,
             storagePath: `${userId}/${listingId}/${fileId}.jpg`,
