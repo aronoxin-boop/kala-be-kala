@@ -32,6 +32,7 @@ declare
   v_existing kala_private.listing_media_upload_reservations%rowtype;
   v_reservation_id uuid;
   v_storage_path text;
+  v_processed_storage_path text;
   v_extension text;
   v_count integer;
   v_bytes bigint;
@@ -147,14 +148,16 @@ begin
   v_reservation_id := gen_random_uuid();
   v_storage_path := p_owner_id::text || '/' || p_listing_id::text || '/' ||
     gen_random_uuid()::text || '.' || v_extension;
+  v_processed_storage_path := p_owner_id::text || '/' || p_listing_id::text || '/' ||
+    gen_random_uuid()::text || '.' || v_extension;
 
   insert into kala_private.listing_media_upload_reservations(
-    id, owner_id, listing_id, storage_path, mime_type,
+    id, owner_id, listing_id, storage_path, processed_storage_path, mime_type,
     expected_byte_size, state, expires_at, client_request_id
   ) values (
-    v_reservation_id, p_owner_id, p_listing_id, v_storage_path, p_mime_type,
-    p_expected_byte_size, 'reserved', clock_timestamp() + interval '15 minutes',
-    p_client_request_id
+    v_reservation_id, p_owner_id, p_listing_id, v_storage_path,
+    v_processed_storage_path, p_mime_type, p_expected_byte_size, 'reserved',
+    clock_timestamp() + interval '15 minutes', p_client_request_id
   );
 
   return query select v_reservation_id, v_storage_path, 'reserved'::text, null::uuid;
